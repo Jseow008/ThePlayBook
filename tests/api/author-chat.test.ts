@@ -505,6 +505,7 @@ describe('Author Chat API', () => {
             title: "Single guest",
             byline: "Host with Kai",
             credits: [{ name: "Host", is_default_speaker: false }, { name: "Kai", is_default_speaker: true }],
+            speakerName: "Kai",
             voice: "Kai",
         },
         {
@@ -512,9 +513,10 @@ describe('Author Chat API', () => {
             byline: "Host with Kai and Amina",
             credits: [{ name: "Host", is_default_speaker: false }, { name: "Kai", is_default_speaker: false },
                 { name: "Amina", is_default_speaker: false }],
+            speakerName: null,
             voice: "a neutral narrator of this source",
         },
-    ])("uses the catalog voice for $title", async ({ title, byline, credits, voice }) => {
+    ])("uses the catalog voice for $title", async ({ title, byline, credits, speakerName, voice }) => {
         source.mockReturnValueOnce({
             data: { title, author: byline, type: "podcast", content_contributor: credits }, error: null,
         });
@@ -527,6 +529,7 @@ describe('Author Chat API', () => {
         expect(system).toEqual(expect.stringContaining(`You are ${voice}, speaking about "${title}".`));
         expect(system).not.toEqual(expect.stringContaining(byline));
         expect(system).not.toEqual(expect.stringContaining("Client title"));
+        expect(checkAuthorEvidence).toHaveBeenCalledWith(expect.objectContaining({ speakerName }));
         expect(openai).toHaveBeenCalledWith("gpt-6-luna");
     });
 

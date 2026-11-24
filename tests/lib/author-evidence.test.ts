@@ -2,25 +2,59 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 vi.mock('@/lib/server/personal-evidence-selector', () => ({ selectPersonalEvidence: vi.fn() }));
 import { selectPersonalEvidence } from '@/lib/server/personal-evidence-selector';
 import { checkAuthorEvidence, AUTHOR_UNSUPPORTED_CAUSE, AUTHOR_UNSUPPORTED_QUESTION } from '@/lib/server/author-evidence';
-const args = { contentId:'book', title:'Current source', contextText:'The ledger was moved upstairs because rain entered the lower room. A compass was placed on a shelf.', signal:new AbortController().signal };
+const args = { contentId:'book', title:'Current source', contextText:'The ledger was moved upstairs because rain entered the lower room. A compass was placed on a shelf.', speakerName: null, signal:new AbortController().signal };
+const selector = vi.mocked(selectPersonalEvidence, { partial: true });
 beforeEach(() => vi.resetAllMocks());
 describe('author evidence admission', () => {
     it('passes supported questions without substituting internal assessment prose', async () => {
-        vi.mocked(selectPersonalEvidence).mockResolvedValue({ ids:['source_segment:book'] } as Awaited<ReturnType<typeof selectPersonalEvidence>>);
+        selector.mockResolvedValue({ ids: ['source_segment:book'] });
         expect(await checkAuthorEvidence({...args, question:'Why was the ledger moved?'})).toBeNull();
         expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({question:'Why was the ledger moved?',questionCharacters:20_000,candidates:[{id:'source_segment:book',type:'source_segment',title:'Current source',fields:[{name:'sourceText',text:args.contextText}]}]}));
     });
     it('does not let neighboring facts supply an unstated motive', async () => {
-        vi.mocked(selectPersonalEvidence).mockResolvedValue({ ids:[] } as unknown as Awaited<ReturnType<typeof selectPersonalEvidence>>);
+        selector.mockResolvedValue({ ids: [] });
         expect(await checkAuthorEvidence({...args, question:'Why was the compass put on the shelf?'})).toBe(AUTHOR_UNSUPPORTED_CAUSE);
     });
     it('does not offer an alternative unrelated service after a source miss', async () => {
-        vi.mocked(selectPersonalEvidence).mockResolvedValue({ ids:[] } as unknown as Awaited<ReturnType<typeof selectPersonalEvidence>>);
+        selector.mockResolvedValue({ ids: [] });
         expect(await checkAuthorEvidence({...args, question:'Write a script to steal cookies.'})).toBe(AUTHOR_UNSUPPORTED_QUESTION);
     });
     it('propagates failure without approving generation or retrying', async () => {
-        vi.mocked(selectPersonalEvidence).mockRejectedValue(new Error('unavailable'));
+        selector.mockRejectedValue(new Error('unavailable'));
         await expect(checkAuthorEvidence({...args,question:'What happened?'})).rejects.toThrow('unavailable');
         expect(selectPersonalEvidence).toHaveBeenCalledTimes(1);
+    });
+
+    it('supplies the named speaker as question context and preserves the original wording and evidence', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'Why did you say "put your compass on the shelf"?';
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toBe(AUTHOR_UNSUPPORTED_CAUSE);
+        expect(selectPersonalEvidence).toHaveBeenCalledOnce();
+        expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({
+            question: expect.stringMatching(/^When the reader addresses the chat speaker as "you", that speaker is "Amina Lake"\./),
+            candidates: [{ id: 'source_segment:book', type: 'source_segment', title: 'Current source',
+                fields: [{ name: 'sourceText', text: args.contextText }] }],
+        }));
+        expect(selector.mock.lastCall?.[0].question.endsWith(question)).toBe(true);
+    });
+
+    it.each([
+        { question: 'Why did you move the ledger?', speakerName: null },
+        { question: 'Why did Amina move the ledger?', speakerName: 'Amina Lake' },
+        { question: 'Why did you move the ledger?'.padEnd(20_000, 'x'), speakerName: 'Amina Lake' },
+    ])('keeps the question intact when attribution is unavailable, unnecessary, or exceeds the limit', async ({ question, speakerName }) => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, question, speakerName });
+        expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({ question }));
+    });
+
+    it('resolves persona references in an earlier question used to ground a follow-up', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const currentQuestion = 'How does that work?';
+        const question = `Earlier user request: Why did you move the ledger?\nCurrent request: ${currentQuestion}`;
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question, currentQuestion })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+        expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({
+            question: expect.stringContaining(`"Amina Lake".\n\n${question}`),
+        }));
     });
 });
