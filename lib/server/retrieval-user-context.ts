@@ -5,11 +5,13 @@ type UserContextMessage = { role: "user" | "assistant"; content: string };
 export const FOLLOW_UP_CLARIFICATION = "Which topic, theme, or point should I find support for? Name it in your question so I can check your current saved evidence.";
 const MAX_PRIOR_USER_TURNS = 3;
 const MAX_SEMANTIC_QUESTION_CHARACTERS = 2_000;
+const AUTHOR_CHAT_FOLLOW_UP = /^(?:(?:how|why) (?:does|did|can|could|would|will) (?:that|this) (?:show up|play out|apply|matter|work)|what (?:does|would|will) (?:that|this) look like)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when)\b)/i;
 
 // Only explicit conversational references inherit history. "These notes" and
 // "my library" refer to the current data scope, not an earlier conversation.
-function refersToEarlierTurn(question: string): boolean {
-    return /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
+function refersToEarlierTurn(question: string, authorChat: boolean): boolean {
+    return (authorChat && AUTHOR_CHAT_FOLLOW_UP.test(question.trim()))
+        || /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
         || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(question)
         || /\b(?:that|this|same|previous|earlier|last) (?:note|reflection|highlight|(?:highlighted )?passage|quotation|quote|extract|entry|record|capture)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
         || /\b(?:that|same|previous|earlier) (?:reading|reading session|study session|exercise|practice|example|argument|distinction|habit)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
@@ -58,10 +60,10 @@ function resolveRecordReference(question: string, topicRequest: string): string 
 }
 
 /** User history resolves the request only. It never supplies factual evidence. */
-export function contextualizeUserQuestion(messages: readonly UserContextMessage[]) {
+export function contextualizeUserQuestion(messages: readonly UserContextMessage[], { authorChat = false } = {}) {
     const userTurns = messages.slice(-20).filter((message) => message.role === "user");
     const currentQuestion = userTurns.at(-1)?.content ?? "";
-    const isContextual = refersToEarlierTurn(currentQuestion);
+    const isContextual = refersToEarlierTurn(currentQuestion, authorChat);
     const inventoryFollowup = isLibraryAuthorFollowup(currentQuestion);
     const requiresPassageEvidence = isContextual && (
         /\b(support|supports|supporting|cite|perspective|theme|idea|compare|contrast|overlap|evidence|passage|quote|quotation|extract)\b/i.test(currentQuestion)
@@ -76,7 +78,7 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
         if (/^(?:thanks?|thank you|ok(?:ay)?|got it)[.!]?$/i.test(message.content.trim())) continue;
         if (prior.length === MAX_PRIOR_USER_TURNS) break;
         prior.unshift(message.content);
-        if (!refersToEarlierTurn(message.content)) {
+        if (!refersToEarlierTurn(message.content, authorChat)) {
             foundTopic = namesUserTopic(message.content) || (inventoryFollowup && detectAskIntent(message.content) === "library_metadata");
             topicRequest = message.content;
             break; // Never cross a newer independent question to revive an old topic.

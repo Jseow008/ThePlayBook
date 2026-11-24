@@ -53,6 +53,52 @@ describe("bounded user context for fresh evidence retrieval", () => {
     });
 });
 
+describe("Author Chat follow-ups with an implicit reference", () => {
+    const topic = "Why does success make it harder to keep learning?";
+    const followUp = "How does that show up after a big win?";
+    const options = { authorChat: true };
+
+    it.each([
+        followUp,
+        "What would that look like after a promotion?",
+        "How would that play out for a new manager?",
+        "Why does that matter after a big win?",
+        "How does that apply to a team that just won?",
+    ])("uses the earlier topic only in Author Chat: %s", (question) => {
+        const history = [user(topic), assistant("An unsupported account of the win."), user(question)];
+        const result = contextualizeUserQuestion(history, options);
+        expect(result).toMatchObject({ isContextual: true, contextMissing: false, currentQuestion: question });
+        expect(result.semanticQuestion).toContain(topic);
+        expect(result.semanticQuestion).not.toContain("An unsupported account of the win.");
+        expect(contextualizeUserQuestion(history)).toMatchObject({ isContextual: false, semanticQuestion: question });
+    });
+
+    it("finds the latest named topic through a chain of follow-ups", () => {
+        const newerTopic = "What distinguishes confidence from self-promotion?";
+        const history = [user(topic), user(newerTopic), user(followUp), user("Why does that matter in practice?")];
+        const result = contextualizeUserQuestion(history, options);
+        expect(result.contextMissing).toBe(false);
+        expect(result.semanticQuestion).toContain(newerTopic);
+        expect(result.semanticQuestion).toContain(followUp);
+        expect(result.semanticQuestion).not.toContain(topic);
+    });
+
+    it("asks for a topic when only the assistant supplied one", () => {
+        const history = [user(topic), user("What are the main themes?"), assistant(topic), user(followUp)];
+        const result = contextualizeUserQuestion(history, options);
+        expect(result).toMatchObject({ isContextual: true, contextMissing: true, semanticQuestion: followUp });
+    });
+
+    it.each([
+        "Why do you argue that confidence requires competence?",
+        "How does this work affect leadership training?",
+        "What does that example about the Roman army illustrate?",
+    ])("keeps an independent question separate from the previous topic: %s", (question) => {
+        const result = contextualizeUserQuestion([user(topic), user(question)], options);
+        expect(result).toMatchObject({ isContextual: false, contextMissing: false, semanticQuestion: question });
+    });
+});
+
 it.each(['Quote that reflection exactly.', 'Quote the previous note verbatim.', 'Show this highlighted passage.'])('resolves a personal-record follow-up from user topic only: %s', question => {
     const result = contextualizeUserQuestion([user('What did I write about my phone and bedtime reading?'), assistant('UNTRUSTED_INVENTED_WORDING'), user(question)]);
     expect(result.contextMissing).toBe(false);

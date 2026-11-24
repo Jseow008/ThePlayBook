@@ -536,6 +536,7 @@ describe('Author Chat API', () => {
     it.each([
         "How can ego get in the way of doing that after a victory?",
         "After a big win, what would stop someone from remaining that kind of learner?",
+        "How does that show up after a big win?",
     ])("grounds a natural follow-up before the evidence check", async (question) => {
         const earlier = "What did you mean by the permanent student mindset?";
         const response = await POST(new NextRequest("http://localhost/api/chat/author", {
@@ -552,6 +553,18 @@ describe('Author Chat API', () => {
             currentQuestion: question,
         }));
         expect(vi.mocked(checkAuthorEvidence).mock.lastCall?.[0]?.question).not.toContain("Previous unsupported wording");
+    });
+
+    it("asks for the source topic before looking up evidence for an ambiguous follow-up", async () => {
+        const response = await POST(new NextRequest("http://localhost/api/chat/author", {
+            method: "POST", headers: { "x-evidence-protocol": "ui" },
+            body: JSON.stringify({ ...validBody, messages: [{ role: "user", content: "What would that look like?" }] }),
+        }));
+        expect(response.status).toBe(200);
+        expect(await response.text()).toContain("Which idea from this source are you asking about?");
+        expect(mockSupabaseClient.from).not.toHaveBeenCalled();
+        expect(checkAuthorEvidence).not.toHaveBeenCalled();
+        expect(streamText).not.toHaveBeenCalled();
     });
 
     it('balances oversized context across the source and prioritizes query relevant segments', async () => {

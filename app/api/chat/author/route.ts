@@ -17,7 +17,7 @@ import { recordAiRouteAbuse } from "@/lib/server/security-telemetry";
 import { admitAiUsage, getQuotaExceededMessage } from "@/lib/server/ai-usage-quota";
 import { retrievalTextResponse } from "@/lib/server/retrieval-response";
 import { checkAuthorEvidence } from "@/lib/server/author-evidence";
-import { contextualizeUserQuestion, FOLLOW_UP_CLARIFICATION } from "@/lib/server/retrieval-user-context";
+import { contextualizeUserQuestion } from "@/lib/server/retrieval-user-context";
 
 export const maxDuration = 60;
 
@@ -312,8 +312,10 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         // --- Sliding Context Window: only keep last N messages ---
         const messages = allMessages.slice(-MAX_HISTORY_MESSAGES);
 
-        const questionContext = contextualizeUserQuestion(allMessages);
-        if (questionContext.contextMissing) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, "ui");
+        const questionContext = contextualizeUserQuestion(allMessages, { authorChat: true });
+        if (questionContext.contextMissing) {
+            return retrievalTextResponse("Which idea from this source are you asking about? Name it and I can check what the source says.", "ui");
+        }
 
         const catalog = supabase as unknown as SupabaseClient<Database>;
         const [{ data: source, error: sourceError }, { data: segments, error: segError }] = await Promise.all([
