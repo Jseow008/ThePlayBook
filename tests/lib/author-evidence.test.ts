@@ -31,7 +31,7 @@ describe('author evidence admission', () => {
         expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toBe(AUTHOR_UNSUPPORTED_CAUSE);
         expect(selectPersonalEvidence).toHaveBeenCalledOnce();
         expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({
-            question: expect.stringMatching(/^When the reader addresses the chat speaker as "you", that speaker is "Amina Lake"\./),
+            question: expect.stringMatching(/^Verified catalog speaker: "Amina Lake"\./),
             candidates: [{ id: 'source_segment:book', type: 'source_segment', title: 'Current source',
                 fields: [{ name: 'sourceText', text: args.contextText }] }],
         }));
@@ -54,7 +54,17 @@ describe('author evidence admission', () => {
         const question = `Earlier user request: Why did you move the ledger?\nCurrent request: ${currentQuestion}`;
         expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question, currentQuestion })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
         expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({
-            question: expect.stringContaining(`"Amina Lake".\n\n${question}`),
+            question: expect.stringContaining(`This identifies the speaker addressed as "you" in this chat.\n\n${question}`),
         }));
+    });
+
+    it('makes the application boundary explicit without admitting an unsupported factual premise', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'How would that apply to the relocation you ordered in May 1998?';
+        expect(await checkAuthorEvidence({ ...args, question })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+        const input = selector.mock.lastCall?.[0].question;
+        expect(input).toContain('Preserve any factual premise');
+        expect(input?.endsWith(question)).toBe(true);
+        expect(selectPersonalEvidence).toHaveBeenCalledOnce();
     });
 });

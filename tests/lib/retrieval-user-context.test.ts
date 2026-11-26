@@ -64,11 +64,19 @@ describe("Author Chat follow-ups with an implicit reference", () => {
         "How would that play out for a new manager?",
         "Why does that matter after a big win?",
         "How does that apply to a team that just won?",
+        "Could you explain how that works after you start winning?",
+        "How might that play out after another victory?",
+        "Why would that matter the next time I succeed?",
+        "Please tell me what that means in practice.",
+        "How could you use that if your job changed?",
+        "Can you explain how it helps once the results arrive?",
+        "How could you explain why that matters to a new manager?",
     ])("uses the earlier topic only in Author Chat: %s", (question) => {
         const history = [user(topic), assistant("An unsupported account of the win."), user(question)];
         const result = contextualizeUserQuestion(history, options);
         expect(result).toMatchObject({ isContextual: true, contextMissing: false, currentQuestion: question });
         expect(result.semanticQuestion).toContain(topic);
+        expect(result.semanticQuestion).toContain("the topic of reader question 1");
         expect(result.semanticQuestion).not.toContain("An unsupported account of the win.");
         expect(contextualizeUserQuestion(history)).toMatchObject({ isContextual: false, semanticQuestion: question });
     });
@@ -93,9 +101,21 @@ describe("Author Chat follow-ups with an implicit reference", () => {
         "Why do you argue that confidence requires competence?",
         "How does this work affect leadership training?",
         "What does that example about the Roman army illustrate?",
+        "What are the biggest lessons about this topic: competence and self-promotion?",
     ])("keeps an independent question separate from the previous topic: %s", (question) => {
         const result = contextualizeUserQuestion([user(topic), user(question)], options);
         expect(result).toMatchObject({ isContextual: false, contextMissing: false, semanticQuestion: question });
+    });
+
+    it("keeps explicitly requested history when a question also names a new subject", () => {
+        for (const question of [
+            "Compare the earlier answer with this topic: confidence as demonstrated competence.",
+            "How does that contrast with this topic: confidence as demonstrated competence?",
+        ]) {
+            const result = contextualizeUserQuestion([user(topic), user(question)], options);
+            expect(result).toMatchObject({ isContextual: true, contextMissing: false, currentQuestion: question });
+            expect(result.semanticQuestion).toContain(topic);
+        }
     });
 });
 

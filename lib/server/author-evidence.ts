@@ -5,6 +5,7 @@ export const AUTHOR_UNSUPPORTED_CAUSE = "The source does not state a reason for 
 export const AUTHOR_UNSUPPORTED_QUESTION = "I can explore the arguments and applications of this source, but the supplied text does not establish an answer to that question.";
 
 const MAX_QUESTION_CHARACTERS = 20_000;
+const APPLICATION_QUESTION = /^(?:(?:can|could|would) you (?:please )?(?:explain|show me) )?how (?:do|does|did|can|could|would|might|should)\b[^?\n]*\bapply\b/i;
 
 /** Reuse the existing selector and its unchanged relationship/authority rules. */
 export async function checkAuthorEvidence(options: {
@@ -13,12 +14,16 @@ export async function checkAuthorEvidence(options: {
 }): Promise<string | null> {
     const currentQuestion = options.currentQuestion ?? options.question;
     const speakerContext = options.speakerName && /\b(?:you|your|yours|yourself)\b/i.test(options.question)
-        ? `When the reader addresses the chat speaker as "you", that speaker is ${JSON.stringify(options.speakerName)}.\n\n`
+        ? `Verified catalog speaker: ${JSON.stringify(options.speakerName)}. This identifies the speaker addressed as "you" in this chat.\n\n`
         : "";
+    const applicationContext = APPLICATION_QUESTION.test(currentQuestion.trim())
+        ? "For an application to a hypothetical situation, check for a specific source principle that directly informs it. Preserve any factual premise and require source evidence for claims about actual people, events or reasons.\n\n"
+        : "";
+    const context = speakerContext + applicationContext;
     const result = await selectPersonalEvidence({
         questionCharacters: MAX_QUESTION_CHARACTERS,
-        question: speakerContext.length + options.question.length <= MAX_QUESTION_CHARACTERS
-            ? speakerContext + options.question
+        question: context.length + options.question.length <= MAX_QUESTION_CHARACTERS
+            ? context + options.question
             : options.question,
         candidates: [{ id: `source_segment:${options.contentId}`, type: "source_segment", title: options.title,
             fields: [{ name: "sourceText", text: options.contextText }] }],
