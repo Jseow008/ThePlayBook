@@ -456,7 +456,7 @@ describe('Author Chat API', () => {
         expect(spendingRpc).not.toHaveBeenCalled();
     });
 
-    it('uses the lower author output cap and last 4 messages only', async () => {
+    it('uses the lower author output cap and sends only the current independent request', async () => {
         const req = new NextRequest(new URL('http://localhost/api/chat/author'), {
             method: 'POST', headers: { 'x-evidence-protocol': 'ui' },
             body: JSON.stringify({
@@ -474,10 +474,7 @@ describe('Author Chat API', () => {
         expect(smoothStream).toHaveBeenCalledWith({ delayInMs: 20, chunking: 'word' });
         expect(streamText).toHaveBeenCalledWith(expect.objectContaining({
             maxOutputTokens: 400,
-            messages: Array.from({ length: 7 }, (_, index) => ({
-                role: index % 2 === 0 ? 'user' : 'assistant',
-                content: `author-message-${index + 1}`,
-            })).slice(-4),
+            messages: [{ role: 'user', content: 'author-message-7' }],
         }));
     });
 
@@ -552,7 +549,11 @@ describe('Author Chat API', () => {
             question: expect.stringContaining(earlier),
             currentQuestion: question,
         }));
-        expect(vi.mocked(checkAuthorEvidence).mock.lastCall?.[0]?.question).not.toContain("Previous unsupported wording");
+        const resolved = vi.mocked(checkAuthorEvidence).mock.lastCall?.[0]?.question;
+        expect(resolved).not.toContain("Previous unsupported wording");
+        expect(streamText).toHaveBeenCalledWith(expect.objectContaining({
+            messages: [{ role: "user", content: resolved }],
+        }));
     });
 
     it("asks for the source topic before looking up evidence for an ambiguous follow-up", async () => {

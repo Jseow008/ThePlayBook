@@ -8,13 +8,21 @@ const MAX_SEMANTIC_QUESTION_CHARACTERS = 2_000;
 // The demonstrative is the subject or object of the inquiry. A noun phrase
 // like "this work describes" or a conjunction like "argue that" is independent.
 const AUTHOR_CHAT_LEAD_IN = /^(?:(?:how )?(?:can|could|would|will) you (?:please )?|please )(?:explain|tell me|show me)\s+/i;
-const AUTHOR_CHAT_FOLLOW_UP = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|can|could|would|will|might|should) )?(?:(?:that|this|it) (?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)? like|means?|help(?:s|ed)?|change(?:s|d)?|contrasts?|compares?|relates?)|you (?:apply|use|mean by) (?:that|this|it))(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
+const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|can|could|would|will|might|should) )?/i;
+const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)? like|means?|change(?:s|d)?|contrasts?|compares?|relates?)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
+const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:help|affect|support)(?:s|ed)?|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
 const AUTHOR_CHAT_NAMED_TOPIC = /\b(?:this|that) (?:topic|idea|point|theme)\s*:\s*(?=\S)/gi;
+
+function isAuthorChatReference(question: string) {
+    const inquiry = question.trim().replace(AUTHOR_CHAT_LEAD_IN, "");
+    const clause = inquiry.replace(AUTHOR_CHAT_INTERROGATIVE, "");
+    return clause !== inquiry && (AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) || AUTHOR_CHAT_REFERENCE.test(clause));
+}
 
 // Only explicit conversational references inherit history. "These notes" and
 // "my library" refer to the current data scope, not an earlier conversation.
 function refersToEarlierTurn(question: string, authorChat: boolean): boolean {
-    return (authorChat && AUTHOR_CHAT_FOLLOW_UP.test(question.trim().replace(AUTHOR_CHAT_LEAD_IN, "")))
+    return (authorChat && isAuthorChatReference(question))
         || /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
         || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(
             authorChat ? question.replace(AUTHOR_CHAT_NAMED_TOPIC, "") : question)

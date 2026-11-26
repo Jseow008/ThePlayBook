@@ -67,4 +67,37 @@ describe('author evidence admission', () => {
         expect(input?.endsWith(question)).toBe(true);
         expect(selectPersonalEvidence).toHaveBeenCalledOnce();
     });
+
+    it('separates independent parts while preserving the full request and source constraints', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const question = 'Why was the compass put on the shelf, and what caused the ledger to be moved?';
+        expect(await checkAuthorEvidence({ ...args, question })).toBeNull();
+        const check = `${question}\n\nPart to check on its own (the full request supplies context):\n`;
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
+            `${check}Why was the compass put on the shelf`,
+            `${check}what caused the ledger to be moved?`,
+        ]);
+    });
+
+    it('does not admit a combined question when neither part is supported', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        expect(await checkAuthorEvidence({ ...args, question: 'Why was the compass put on the shelf, and who put it there?' }))
+            .toBe(AUTHOR_UNSUPPORTED_CAUSE);
+    });
+
+    it('can check the actual attribution of a reason without endorsing the proposed one', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'What did Nora say was the reason for Kai using written feedback?';
+        expect(await checkAuthorEvidence({ ...args, question })).toBe(AUTHOR_UNSUPPORTED_CAUSE);
+        expect(selectPersonalEvidence).toHaveBeenCalledTimes(2);
+        expect(selector.mock.lastCall?.[0].question).toContain(question);
+        expect(selector.mock.lastCall?.[0].question).toContain('What reason for Kai using written feedback does the source directly give, and who states that reason?');
+    });
+
+    it('leaves quoted text intact for the evidence check', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'Where did the source say "wait, and what happens next?"';
+        await checkAuthorEvidence({ ...args, question });
+        expect(selector.mock.lastCall?.[0].question).toEqual(question);
+    });
 });

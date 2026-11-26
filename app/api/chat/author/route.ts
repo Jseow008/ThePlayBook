@@ -45,9 +45,6 @@ const AuthorChatBodySchema = z.object({
 // Cost & Abuse Constants
 // ---------------------------------------------------------------------------
 
-/** Only send the last N messages as conversation history (sliding window). */
-const MAX_HISTORY_MESSAGES = 4;
-
 /** Max chars of source material injected into the system prompt. */
 const MAX_CONTEXT_CHARS = 12_000;
 
@@ -309,13 +306,11 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
             return apiError("VALIDATION_ERROR", "Conversation is too long. Please start a new chat.", 400, requestId);
         }
 
-        // --- Sliding Context Window: only keep last N messages ---
-        const messages = allMessages.slice(-MAX_HISTORY_MESSAGES);
-
         const questionContext = contextualizeUserQuestion(allMessages, { authorChat: true });
         if (questionContext.contextMissing) {
             return retrievalTextResponse("Which idea from this source are you asking about? Name it and I can check what the source says.", "ui");
         }
+        const resolvedQuestion = questionContext.semanticQuestion;
 
         const catalog = supabase as unknown as SupabaseClient<Database>;
         const [{ data: source, error: sourceError }, { data: segments, error: segError }] = await Promise.all([
@@ -408,7 +403,7 @@ Rules:
         let unsupported: string | null;
         try {
             unsupported = await checkAuthorEvidence({ contentId, title: contentTitle, contextText,
-                question: questionContext.semanticQuestion, currentQuestion: questionContext.currentQuestion, speakerName, signal });
+                question: resolvedQuestion, currentQuestion: questionContext.currentQuestion, speakerName, signal });
         } catch (error) {
             const failure = aiSpendingFailureResponse(error);
             if (failure) return failure;
@@ -428,9 +423,7 @@ Rules:
             maxRetries: 0,
             model: aiModel,
             system: systemPrompt,
-            messages: questionContext.isContextual
-                ? [...messages.slice(0, -1), { role: "user", content: questionContext.semanticQuestion }]
-                : messages,
+            messages: [{ role: "user", content: resolvedQuestion }],
             maxOutputTokens: MAX_OUTPUT_TOKENS,
             providerOptions: INTERACTIVE_AI_PROVIDER_OPTIONS,
             abortSignal: signal,
