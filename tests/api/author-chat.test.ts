@@ -531,6 +531,30 @@ describe('Author Chat API', () => {
     });
 
     it.each([
+        ['Discussion lets participants trade suggestions.', 'Relevant remarks in the source come from Amina Lake.'],
+        ['Amina said discussion lets participants trade suggestions.', ''],
+    ])('retains verified speaker attribution in the delivered stream', async (answer, attribution) => {
+        vi.mocked(checkAuthorEvidence).mockResolvedValueOnce({ speakers: ['Amina Lake'] });
+        const response = await POST(new NextRequest('http://localhost/api/chat/author', {
+            method: 'POST', headers: { 'x-evidence-protocol': 'ui' }, body: JSON.stringify(validBody),
+        }));
+        expect(response.status).toBe(200);
+        const transforms = vi.mocked(streamText).mock.lastCall?.[0]?.experimental_transform;
+        if (!Array.isArray(transforms)) throw new Error('Expected an attribution transform');
+        const stream = new ReadableStream({ start(controller) {
+            controller.enqueue({ type: 'text-delta', id: 'answer', text: answer });
+            controller.enqueue({ type: 'text-end', id: 'answer' });
+            controller.close();
+        } }).pipeThrough(transforms[1]({ tools: {}, stopStream: () => {} }));
+        const reader = stream.getReader();
+        const deltas: string[] = [];
+        for (let part = await reader.read(); !part.done; part = await reader.read()) {
+            if (part.value.type === 'text-delta') deltas.push(part.value.text.trim());
+        }
+        expect(deltas).toEqual(attribution ? [answer, attribution] : [answer]);
+    });
+
+    it.each([
         "How can ego get in the way of doing that after a victory?",
         "After a big win, what would stop someone from remaining that kind of learner?",
         "How does that show up after a big win?",

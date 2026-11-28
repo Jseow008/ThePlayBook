@@ -8,7 +8,7 @@ import { aiRateLimit } from "@/lib/server/ai-rate-limit";
 import { afterResponse } from "@/lib/server/after-response";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { smoothStream, streamText } from "ai";
+import { smoothStream, streamText, type StreamTextTransform, type TextStreamPart, type ToolSet } from "ai";
 import { z } from "zod";
 import { apiError, getRequestId, logApiError } from "@/lib/server/api";
 import { captureServerAnalyticsEvent } from "@/lib/server/analytics";
@@ -178,6 +178,29 @@ function buildSourceContext(segments: SourceSegment[], latestUserMessage: string
             return formatted.slice(0, perSegmentBudget - truncationMarker.length) + truncationMarker;
         })
         .join(separator);
+}
+
+function retainSourceAttribution(speakers: readonly string[]): StreamTextTransform<ToolSet> {
+    return () => {
+        let text = "";
+        return new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+            transform(part, controller) {
+                if (part.type === "text-delta") text += part.text;
+                if (part.type === "text-end" && text.trim()) {
+                    const words = new Set(text.toLowerCase().match(/[\p{L}\p{M}]+/gu));
+                    const missing = speakers.filter(name => {
+                        const firstName = name.toLowerCase().match(/[\p{L}\p{M}]+/u)?.[0];
+                        return firstName && !words.has(firstName);
+                    });
+                    if (missing.length) {
+                        controller.enqueue({ type: "text-delta", id: part.id,
+                            text: `\n\nRelevant remarks in the source come from ${new Intl.ListFormat("en").format(missing)}.` });
+                    }
+                }
+                controller.enqueue(part);
+            },
+        });
+    };
 }
 
 // ---------------------------------------------------------------------------
@@ -400,10 +423,11 @@ Rules:
         }
 
         signal.throwIfAborted();
-        let unsupported: string | null;
+        let evidence: Awaited<ReturnType<typeof checkAuthorEvidence>>;
         try {
-            unsupported = await checkAuthorEvidence({ contentId, title: contentTitle, contextText,
-                question: resolvedQuestion, currentQuestion: questionContext.currentQuestion, speakerName, signal });
+            evidence = await checkAuthorEvidence({ contentId, title: contentTitle, contextText,
+                question: resolvedQuestion, currentQuestion: questionContext.currentQuestion, speakerName,
+                contributors: source.content_contributor?.map(contributor => contributor.name), signal });
         } catch (error) {
             const failure = aiSpendingFailureResponse(error);
             if (failure) return failure;
@@ -411,7 +435,7 @@ Rules:
             // Never treat a failed relevance check as an authorized answer.
             return apiError("RETRIEVAL_UNAVAILABLE", "The source could not be checked completely. Please try again.", 503, requestId);
         }
-        if (unsupported) return retrievalTextResponse(unsupported, "ui");
+        if (typeof evidence === "string") return retrievalTextResponse(evidence, "ui");
 
         // --- Stream ---
         const reservation = await reserveAiProviderCall({
@@ -419,6 +443,7 @@ Rules:
             maxOutputTokens: MAX_OUTPUT_TOKENS, signal,
         });
         signal.throwIfAborted();
+        const smoothing = smoothStream({ delayInMs: 20, chunking: "word" });
         const result = streamText({
             maxRetries: 0,
             model: aiModel,
@@ -427,7 +452,7 @@ Rules:
             maxOutputTokens: MAX_OUTPUT_TOKENS,
             providerOptions: INTERACTIVE_AI_PROVIDER_OPTIONS,
             abortSignal: signal,
-            experimental_transform: smoothStream({ delayInMs: 20, chunking: "word" }),
+            experimental_transform: evidence ? [smoothing, retainSourceAttribution(evidence.speakers)] : smoothing,
             onFinish: async ({ usage }) => {
                 await reservation.record(usage);
                 if (allMessages.filter((message) => message.role === "user").length === 1) {
