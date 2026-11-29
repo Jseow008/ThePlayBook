@@ -15,6 +15,8 @@ const FACET_REFERENCE = /\b(?:there|then|his|him|her|their|that idea|that view|t
 const NAMED_SUBJECT = /\b[dD](?:id|oes) (\p{Lu}[\p{L}\p{M}'’-]*(?: \p{Lu}[\p{L}\p{M}'’-]*)*)(?=\s+\p{Ll})/u;
 const SUBJECT_REFERENCE = /\b(?:he|she|his|him)\b|\bher\b(?=\s+(?:own|views?|thinking|reason|choice|qualities|confidence|work|ideas?|beliefs?)\b)/gi;
 const SOURCE_HOST_QUESTION = /^who (?:hosted|hosts) (?:the|this) (?:talk|discussion|conversation|podcast|episode|interview|panel)\?$/i;
+const PREFERRED_METHOD = /^(?:which|what) (method|approach|technique|practice) did ([\p{L}][\p{L}\p{M}'’ -]+?) (?:prefer|favou?r)\?$/iu;
+const SPECIFIC_APPLICATION = /[\p{N}"“”`]|\b(?:exact|first|last|wrote|said|letter|diary|reported|recorded)\b/iu;
 const FEEDBACK_OUTCOME = /^(?:what|how) (?:did|does|would|could|can)\b[^?\n]*\b(?:achiev(?:e|es|ed)|accomplish(?:es|ed)?|do(?:es)?|enabl(?:e|es|ed)|allow(?:s|ed)?|help(?:s|ed)?|improv(?:e|es|ed)|(?:make|makes|made) possible)\b[^?\n]*\?$/i;
 const FEEDBACK_PRIVACY = /\b(private|confidential) (?=(?:(?:written|anonymous) )?(?:feedback|responses?|comments?|submissions?)\b)/i;
 const EXACT_FEEDBACK = /\b(?:exact|verbatim|word[ -]for[ -]word)\b/i;
@@ -64,6 +66,9 @@ function facetAlternative(question: string, precedingPart: string | undefined, s
     const place = speakerName && precedingPart && STUDY_REFERENCE.test(precedingPart) ? OUTLOOK_CHANGE_THERE.exec(question) : null;
     if (place) return { question: `${place[1]} during your studies?`, requiresPrivacy: false,
         limitation: "The source describes the change during the period of study. It doesn’t say how the change can be attributed to that specific place." };
+    const method = PREFERRED_METHOD.exec(question);
+    if (method) return { question: `What ${method[1]} does the source describe ${method[2]} using?`, requiresPrivacy: false,
+        limitation: `The source describes ${quoteQuestion(method[2])}’s ${method[1]}. It doesn’t establish a preference between methods.` };
 }
 
 function quoteQuestion(question: string) {
@@ -160,13 +165,22 @@ export async function checkAuthorEvidence(options: {
         if (question.length > MAX_QUESTION_CHARACTERS) return;
         return { ...fallback, question, answerQuestion };
     });
-    const [results, partial, attribution, checkedAlternatives] = await Promise.all([
+    const [initialResults, partial, attribution, checkedAlternatives] = await Promise.all([
         Promise.all(scopedQuestions.map(question => checkFacet(question))), alternativeResult, speakerResult,
         Promise.all(facetPlans.map(async plan => plan && { ...plan, evidence: await checkFacet(plan.question) })),
     ]);
     const alternatives = checkedAlternatives.map(plan => plan?.evidence.ids.length ? plan : undefined);
     const speakers = attributed.filter(item => attribution?.ids.includes(item.candidate.id)).map(item => item.name);
     const attributionInfo = speakers.length ? { speakers } : null;
+    if (!isolated && attributionInfo && topic && CONTEXTUAL_APPLICATION.test(currentQuestion)
+        && !SPECIFIC_APPLICATION.test(currentQuestion)) return attributionInfo;
+    // Retry a failed read once only when no independent result can answer the reader.
+    let results = initialResults;
+    if (!results.some(result => result.ids.length) && !partial?.ids.length && !alternatives.some(Boolean)
+        && results.some(result => result.failure && result.failure.code !== "DEADLINE_EXCEEDED")) {
+        results = await Promise.all(results.map((result, index) => result.failure && result.failure.code !== "DEADLINE_EXCEEDED"
+            ? checkFacet(scopedQuestions[index]) : result));
+    }
     const privacyEvidencePossible = PRIVACY_LANGUAGE.test(options.contextText);
     // Anonymity alone does not establish who can see a response.
     const supported = results.map((result, index) => result.ids.length > 0 && (!facetPlans[index]?.requiresPrivacy || privacyEvidencePossible));

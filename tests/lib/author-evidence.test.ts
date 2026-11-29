@@ -182,9 +182,35 @@ describe('author evidence admission', () => {
     });
 
     it('reports an unavailable check if no facet has confirmed evidence', async () => {
-        selector.mockRejectedValueOnce(new PersonalEvidenceSelectionError('UNAVAILABLE')).mockResolvedValueOnce({ ids: [] });
+        selector.mockRejectedValueOnce(new PersonalEvidenceSelectionError('UNAVAILABLE')).mockResolvedValueOnce({ ids: [] })
+            .mockRejectedValueOnce(new PersonalEvidenceSelectionError('UNAVAILABLE'));
         await expect(checkAuthorEvidence({ ...args, question: 'Who made the compass, and who moved the ledger?' }))
             .rejects.toMatchObject({ code: 'UNAVAILABLE' });
+        expect(selector).toHaveBeenCalledTimes(3);
+    });
+
+    it('recovers once from a malformed selection without inventing evidence', async () => {
+        selector.mockRejectedValueOnce(new PersonalEvidenceSelectionError('INVALID_SELECTION')).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        expect(await checkAuthorEvidence({ ...args, question: 'What moved the ledger?' })).toBeNull();
+        expect(selector).toHaveBeenCalledTimes(2);
+    });
+
+    it('can give a documented method when the source does not establish a comparison of preferences', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: question.includes('describe Kai using') ? ['source_segment:book'] : [] }));
+        expect(await checkAuthorEvidence({ ...args, question: 'Which method did Kai prefer?' })).toMatchObject({
+            answerQuestion: 'What method does the source describe Kai using?',
+            limitations: [expect.stringContaining('preference between methods')],
+        });
+    });
+
+    it('can use a directly supported contributor remark for a clearly hypothetical follow-up', async () => {
+        selector.mockImplementation(async ({ candidates }) => ({ ids: candidates.filter(candidate => candidate.id.includes(':remark:')).map(candidate => candidate.id) }));
+        const currentQuestion = 'What might it mean when people remember the same event differently?';
+        const result = await checkAuthorEvidence({ ...args, contributors: ['Theo Vega', 'Mara Young'],
+            contextText: 'Theo Vega said a debrief lets people compare observations.',
+            question: `Earlier user request: What are the ways to collect observations?\nCurrent request: ${currentQuestion}`, currentQuestion,
+        });
+        expect(result).toEqual({ speakers: ['Theo Vega'] });
     });
 
     it('can check the actual attribution of a reason without endorsing the proposed one', async () => {
