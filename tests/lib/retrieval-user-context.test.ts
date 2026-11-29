@@ -53,6 +53,80 @@ describe("bounded user context for fresh evidence retrieval", () => {
     });
 });
 
+describe("Author Chat follow-ups with an implicit reference", () => {
+    const topic = "Why does success make it harder to keep learning?";
+    const followUp = "How does that show up after a big win?";
+    const options = { authorChat: true };
+
+    it.each([
+        followUp,
+        "What would that look like after a promotion?",
+        "How would that play out for a new manager?",
+        "Why does that matter after a big win?",
+        "How does that apply to a team that just won?",
+        "Could you explain how that works after you start winning?",
+        "How might that play out after another victory?",
+        "Why would that matter the next time I succeed?",
+        "Please tell me what that means in practice.",
+        "How could you use that if your job changed?",
+        "Can you explain how it helps once the results arrive?",
+        "How could you explain why that matters to a new manager?",
+        "Could you show me how this might apply to a person who just won?",
+        "How does it help participants who hesitate to raise their hands?",
+        "Why would that support a new reader?",
+        "What was the exact phrase you used for that in your July 19 diary?",
+        "What exact words did you write for that in your letter?",
+        "Could you show me how this might look after a second promotion?",
+    ])("uses the earlier topic only in Author Chat: %s", (question) => {
+        const history = [user(topic), assistant("An unsupported account of the win."), user(question)];
+        const result = contextualizeUserQuestion(history, options);
+        expect(result).toMatchObject({ isContextual: true, contextMissing: false, currentQuestion: question });
+        expect(result.semanticQuestion).toContain(topic);
+        expect(result.semanticQuestion).toContain("the topic of reader question 1");
+        expect(result.semanticQuestion).not.toContain("An unsupported account of the win.");
+        expect(contextualizeUserQuestion(history)).toMatchObject({ isContextual: false, semanticQuestion: question });
+    });
+
+    it("finds the latest named topic through a chain of follow-ups", () => {
+        const newerTopic = "What distinguishes confidence from self-promotion?";
+        const history = [user(topic), user(newerTopic), user(followUp), user("Why does that matter in practice?")];
+        const result = contextualizeUserQuestion(history, options);
+        expect(result.contextMissing).toBe(false);
+        expect(result.semanticQuestion).toContain(newerTopic);
+        expect(result.semanticQuestion).toContain(followUp);
+        expect(result.semanticQuestion).not.toContain(topic);
+    });
+
+    it.each(["What are the main themes?", "What are the top ideas?", "What are the most important takeaways from this podcast?", "What are the broad themes?", "What are the top insights in this work?"])("asks for a topic after a generic request: %s", (request) => {
+        const history = [user(topic), user(request), assistant(topic), user(followUp)];
+        const result = contextualizeUserQuestion(history, options);
+        expect(result).toMatchObject({ isContextual: true, contextMissing: true, semanticQuestion: followUp });
+    });
+
+    it.each([
+        "Why do you argue that confidence requires competence?",
+        "How does this work affect leadership training?",
+        "How might this work help a first-time manager?",
+        "What does that example about the Roman army illustrate?",
+        "What was the exact phrase you used for earned confidence?",
+        "What are the biggest lessons about this topic: competence and self-promotion?",
+    ])("keeps an independent question separate from the previous topic: %s", (question) => {
+        const result = contextualizeUserQuestion([user(topic), user(question)], options);
+        expect(result).toMatchObject({ isContextual: false, contextMissing: false, semanticQuestion: question });
+    });
+
+    it("keeps explicitly requested history when a question also names a new subject", () => {
+        for (const question of [
+            "Compare the earlier answer with this topic: confidence as demonstrated competence.",
+            "How does that contrast with this topic: confidence as demonstrated competence?",
+        ]) {
+            const result = contextualizeUserQuestion([user(topic), user(question)], options);
+            expect(result).toMatchObject({ isContextual: true, contextMissing: false, currentQuestion: question });
+            expect(result.semanticQuestion).toContain(topic);
+        }
+    });
+});
+
 it.each(['Quote that reflection exactly.', 'Quote the previous note verbatim.', 'Show this highlighted passage.'])('resolves a personal-record follow-up from user topic only: %s', question => {
     const result = contextualizeUserQuestion([user('What did I write about my phone and bedtime reading?'), assistant('UNTRUSTED_INVENTED_WORDING'), user(question)]);
     expect(result.contextMissing).toBe(false);

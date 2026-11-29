@@ -456,7 +456,7 @@ describe('Author Chat API', () => {
         expect(spendingRpc).not.toHaveBeenCalled();
     });
 
-    it('uses the lower author output cap and last 4 messages only', async () => {
+    it('uses the lower author output cap and sends only the current independent request', async () => {
         const req = new NextRequest(new URL('http://localhost/api/chat/author'), {
             method: 'POST', headers: { 'x-evidence-protocol': 'ui' },
             body: JSON.stringify({
@@ -474,10 +474,7 @@ describe('Author Chat API', () => {
         expect(smoothStream).toHaveBeenCalledWith({ delayInMs: 20, chunking: 'word' });
         expect(streamText).toHaveBeenCalledWith(expect.objectContaining({
             maxOutputTokens: 400,
-            messages: Array.from({ length: 7 }, (_, index) => ({
-                role: index % 2 === 0 ? 'user' : 'assistant',
-                content: `author-message-${index + 1}`,
-            })).slice(-4),
+            messages: [{ role: 'user', content: 'author-message-7' }],
         }));
     });
 
@@ -505,6 +502,7 @@ describe('Author Chat API', () => {
             title: "Single guest",
             byline: "Host with Kai",
             credits: [{ name: "Host", is_default_speaker: false }, { name: "Kai", is_default_speaker: true }],
+            speakerName: "Kai",
             voice: "Kai",
         },
         {
@@ -512,9 +510,10 @@ describe('Author Chat API', () => {
             byline: "Host with Kai and Amina",
             credits: [{ name: "Host", is_default_speaker: false }, { name: "Kai", is_default_speaker: false },
                 { name: "Amina", is_default_speaker: false }],
+            speakerName: null,
             voice: "a neutral narrator of this source",
         },
-    ])("uses the catalog voice for $title", async ({ title, byline, credits, voice }) => {
+    ])("uses the catalog voice for $title", async ({ title, byline, credits, speakerName, voice }) => {
         source.mockReturnValueOnce({
             data: { title, author: byline, type: "podcast", content_contributor: credits }, error: null,
         });
@@ -527,12 +526,51 @@ describe('Author Chat API', () => {
         expect(system).toEqual(expect.stringContaining(`You are ${voice}, speaking about "${title}".`));
         expect(system).not.toEqual(expect.stringContaining(byline));
         expect(system).not.toEqual(expect.stringContaining("Client title"));
+        expect(checkAuthorEvidence).toHaveBeenCalledWith(expect.objectContaining({ speakerName }));
         expect(openai).toHaveBeenCalledWith("gpt-6-luna");
+    });
+
+    it.each([
+        ['Discussion lets participants trade suggestions.', 'Relevant remarks in the source come from Amina Lake.'],
+        ['Amina said discussion lets participants trade suggestions.', ''],
+    ])('retains verified speaker attribution in the delivered stream', async (answer, attribution) => {
+        vi.mocked(checkAuthorEvidence).mockResolvedValueOnce({ speakers: ['Amina Lake'] });
+        const response = await POST(new NextRequest('http://localhost/api/chat/author', {
+            method: 'POST', headers: { 'x-evidence-protocol': 'ui' }, body: JSON.stringify(validBody),
+        }));
+        expect(response.status).toBe(200);
+        const transforms = vi.mocked(streamText).mock.lastCall?.[0]?.experimental_transform;
+        if (!Array.isArray(transforms)) throw new Error('Expected an attribution transform');
+        const stream = new ReadableStream({ start(controller) {
+            controller.enqueue({ type: 'text-delta', id: 'answer', text: answer });
+            controller.enqueue({ type: 'text-end', id: 'answer' });
+            controller.close();
+        } }).pipeThrough(transforms[1]({ tools: {}, stopStream: () => {} }));
+        const reader = stream.getReader();
+        const deltas: string[] = [];
+        for (let part = await reader.read(); !part.done; part = await reader.read()) {
+            if (part.value.type === 'text-delta') deltas.push(part.value.text.trim());
+        }
+        expect(deltas).toEqual(attribution ? [answer, attribution] : [answer]);
+    });
+
+    it('passes only the admitted question to the model and supplies the gap outside its prompt', async () => {
+        const answerQuestion = 'What effect did legal studies have?';
+        vi.mocked(checkAuthorEvidence).mockResolvedValueOnce({ answerQuestion,
+            limitations: ['The source doesn’t establish when the decision was made.'] });
+        const response = await POST(new NextRequest('http://localhost/api/chat/author', {
+            method: 'POST', headers: { 'x-evidence-protocol': 'ui' }, body: JSON.stringify(validBody),
+        }));
+        expect(response.status).toBe(200);
+        const options = vi.mocked(streamText).mock.lastCall?.[0];
+        expect(options?.messages).toEqual([{ role: 'user', content: answerQuestion }]);
+        expect(options?.system).not.toContain('when the decision was made');
     });
 
     it.each([
         "How can ego get in the way of doing that after a victory?",
         "After a big win, what would stop someone from remaining that kind of learner?",
+        "How does that show up after a big win?",
     ])("grounds a natural follow-up before the evidence check", async (question) => {
         const earlier = "What did you mean by the permanent student mindset?";
         const response = await POST(new NextRequest("http://localhost/api/chat/author", {
@@ -548,7 +586,23 @@ describe('Author Chat API', () => {
             question: expect.stringContaining(earlier),
             currentQuestion: question,
         }));
-        expect(vi.mocked(checkAuthorEvidence).mock.lastCall?.[0]?.question).not.toContain("Previous unsupported wording");
+        const resolved = vi.mocked(checkAuthorEvidence).mock.lastCall?.[0]?.question;
+        expect(resolved).not.toContain("Previous unsupported wording");
+        expect(streamText).toHaveBeenCalledWith(expect.objectContaining({
+            messages: [{ role: "user", content: resolved }],
+        }));
+    });
+
+    it("asks for the source topic before looking up evidence for an ambiguous follow-up", async () => {
+        const response = await POST(new NextRequest("http://localhost/api/chat/author", {
+            method: "POST", headers: { "x-evidence-protocol": "ui" },
+            body: JSON.stringify({ ...validBody, messages: [{ role: "user", content: "What would that look like?" }] }),
+        }));
+        expect(response.status).toBe(200);
+        expect(await response.text()).toContain("Which idea from this source are you asking about?");
+        expect(mockSupabaseClient.from).not.toHaveBeenCalled();
+        expect(checkAuthorEvidence).not.toHaveBeenCalled();
+        expect(streamText).not.toHaveBeenCalled();
     });
 
     it('balances oversized context across the source and prioritizes query relevant segments', async () => {

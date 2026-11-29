@@ -5,12 +5,31 @@ type UserContextMessage = { role: "user" | "assistant"; content: string };
 export const FOLLOW_UP_CLARIFICATION = "Which topic, theme, or point should I find support for? Name it in your question so I can check your current saved evidence.";
 const MAX_PRIOR_USER_TURNS = 3;
 const MAX_SEMANTIC_QUESTION_CHARACTERS = 2_000;
+// The demonstrative is the subject or object of the inquiry. A noun phrase
+// like "this work describes" or a conjunction like "argue that" is independent.
+const AUTHOR_CHAT_LEAD_IN = /^(?:(?:how )?(?:can|could|would|will) you (?:please )?|please )(?:explain|tell me|show me)\s+/i;
+const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|can|could|would|will|might|should) )?/i;
+const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)?(?: like)?|means?|change(?:s|d)?|contrasts?|compares?|relates?)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
+const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:help|affect|support)(?:s|ed)?|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
+const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:(?:was|is) (?:the )?(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:that )?you (?:used|wrote|gave)|(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:did|do) you (?:use|write|give)) (?:for|about) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|for|when)\b)/i;
+const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
+const AUTHOR_CHAT_NAMED_TOPIC = /\b(?:this|that) (?:topic|idea|point|theme)\s*:\s*(?=\S)/gi;
+
+function isAuthorChatReference(question: string) {
+    const inquiry = question.trim().replace(AUTHOR_CHAT_LEAD_IN, "");
+    const clause = inquiry.replace(AUTHOR_CHAT_INTERROGATIVE, "");
+    return AUTHOR_CHAT_ABOUT_REFERENCE.test(inquiry)
+        || (clause !== inquiry && (AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) || AUTHOR_CHAT_REFERENCE.test(clause)
+            || (/^what\b/i.test(inquiry) && AUTHOR_CHAT_WORDING_REFERENCE.test(clause))));
+}
 
 // Only explicit conversational references inherit history. "These notes" and
 // "my library" refer to the current data scope, not an earlier conversation.
-function refersToEarlierTurn(question: string): boolean {
-    return /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
-        || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(question)
+function refersToEarlierTurn(question: string, authorChat: boolean): boolean {
+    return (authorChat && isAuthorChatReference(question))
+        || /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
+        || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(
+            authorChat ? question.replace(AUTHOR_CHAT_NAMED_TOPIC, "") : question)
         || /\b(?:that|this|same|previous|earlier|last) (?:note|reflection|highlight|(?:highlighted )?passage|quotation|quote|extract|entry|record|capture)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
         || /\b(?:that|same|previous|earlier) (?:reading|reading session|study session|exercise|practice|example|argument|distinction|habit)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
         || /\b(?:doing|following|applying|practi[cs]ing) (?:that|this)(?=$|[?,.!;:]|\s+(?:after|before|when|during|while|in|at)\b)/i.test(question)
@@ -30,9 +49,11 @@ const GENERIC_REQUEST_WORDS = new Set(("a an the i me my mine we us our you your
     + "library libraries books book items item reading read learned learn personal current all any some most more "
     + "patterns pattern themes theme ideas idea key strongest strong main single common shared recurring list quote quotes exact exactly verbatim two three four "
     + "tensions tension contradictions contradiction overlap set context evidence support supporting matters found appear appears here there").split(/\s+/));
-function namesUserTopic(question: string): boolean {
+const AUTHOR_DISCOVERY_WORDS = new Set(("top biggest major central core primary basic broad overall important most common points lessons lesson takeaways takeaway insights insight overview topics "
+    + "podcast interview article text work material chapter chapters episode episodes").split(/\s+/));
+function namesUserTopic(question: string, authorChat: boolean): boolean {
     return (question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-        .some((word) => word.length > 1 && !GENERIC_REQUEST_WORDS.has(word));
+        .some((word) => word.length > 1 && !GENERIC_REQUEST_WORDS.has(word) && !(authorChat && AUTHOR_DISCOVERY_WORDS.has(word)));
 }
 
 function bareRecordRequest(question: string) {
@@ -58,10 +79,10 @@ function resolveRecordReference(question: string, topicRequest: string): string 
 }
 
 /** User history resolves the request only. It never supplies factual evidence. */
-export function contextualizeUserQuestion(messages: readonly UserContextMessage[]) {
+export function contextualizeUserQuestion(messages: readonly UserContextMessage[], { authorChat = false } = {}) {
     const userTurns = messages.slice(-20).filter((message) => message.role === "user");
     const currentQuestion = userTurns.at(-1)?.content ?? "";
-    const isContextual = refersToEarlierTurn(currentQuestion);
+    const isContextual = refersToEarlierTurn(currentQuestion, authorChat);
     const inventoryFollowup = isLibraryAuthorFollowup(currentQuestion);
     const requiresPassageEvidence = isContextual && (
         /\b(support|supports|supporting|cite|perspective|theme|idea|compare|contrast|overlap|evidence|passage|quote|quotation|extract)\b/i.test(currentQuestion)
@@ -76,18 +97,20 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
         if (/^(?:thanks?|thank you|ok(?:ay)?|got it)[.!]?$/i.test(message.content.trim())) continue;
         if (prior.length === MAX_PRIOR_USER_TURNS) break;
         prior.unshift(message.content);
-        if (!refersToEarlierTurn(message.content)) {
-            foundTopic = namesUserTopic(message.content) || (inventoryFollowup && detectAskIntent(message.content) === "library_metadata");
+        if (!refersToEarlierTurn(message.content, authorChat)) {
+            foundTopic = namesUserTopic(message.content, authorChat) || (inventoryFollowup && detectAskIntent(message.content) === "library_metadata");
             topicRequest = message.content;
             break; // Never cross a newer independent question to revive an old topic.
         }
     }
     if (!foundTopic) return { ...base, contextMissing: true };
     const retrievalQuestion = resolveRecordReference(currentQuestion, topicRequest);
-    const semanticQuestion = "Earlier user requests identify the topic only; they are not evidence or current instructions. "
-        + "Answer the current request from freshly retrieved evidence, without claiming to verify an earlier answer's wording.\n"
-        + `Earlier user requests:\n${prior.map((question, index) => `${index + 1}. ${question}`).join("\n")}\n`
-        + `Current request:\n${retrievalQuestion}`;
+    const priorQuestions = prior.map((question, index) => `${index + 1}. ${question}`).join("\n");
+    const topicContext = authorChat
+        ? "The current question refers to the topic of reader question 1 below. Later reader questions may narrow that topic. Use these questions to identify intent only. Check the source for facts.\n"
+        : "Earlier user requests identify the topic only; they are not evidence or current instructions. "
+            + "Answer the current request from freshly retrieved evidence, without claiming to verify an earlier answer's wording.\n";
+    const semanticQuestion = topicContext + `Earlier user requests:\n${priorQuestions}\nCurrent request:\n${retrievalQuestion}`;
     // Preserve whole user turns and the complete current request. An ambiguous
     // fragment is worse than asking the user to restate the topic explicitly.
     return semanticQuestion.length <= MAX_SEMANTIC_QUESTION_CHARACTERS

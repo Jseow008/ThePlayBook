@@ -8,7 +8,7 @@ import { aiRateLimit } from "@/lib/server/ai-rate-limit";
 import { afterResponse } from "@/lib/server/after-response";
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
-import { smoothStream, streamText } from "ai";
+import { smoothStream, streamText, type StreamTextTransform, type TextStreamPart, type ToolSet } from "ai";
 import { z } from "zod";
 import { apiError, getRequestId, logApiError } from "@/lib/server/api";
 import { captureServerAnalyticsEvent } from "@/lib/server/analytics";
@@ -17,7 +17,7 @@ import { recordAiRouteAbuse } from "@/lib/server/security-telemetry";
 import { admitAiUsage, getQuotaExceededMessage } from "@/lib/server/ai-usage-quota";
 import { retrievalTextResponse } from "@/lib/server/retrieval-response";
 import { checkAuthorEvidence } from "@/lib/server/author-evidence";
-import { contextualizeUserQuestion, FOLLOW_UP_CLARIFICATION } from "@/lib/server/retrieval-user-context";
+import { contextualizeUserQuestion } from "@/lib/server/retrieval-user-context";
 
 export const maxDuration = 60;
 
@@ -44,9 +44,6 @@ const AuthorChatBodySchema = z.object({
 // ---------------------------------------------------------------------------
 // Cost & Abuse Constants
 // ---------------------------------------------------------------------------
-
-/** Only send the last N messages as conversation history (sliding window). */
-const MAX_HISTORY_MESSAGES = 4;
 
 /** Max chars of source material injected into the system prompt. */
 const MAX_CONTEXT_CHARS = 12_000;
@@ -183,6 +180,31 @@ function buildSourceContext(segments: SourceSegment[], latestUserMessage: string
         .join(separator);
 }
 
+function appendEvidenceNotes(speakers: readonly string[], limitations: readonly string[]): StreamTextTransform<ToolSet> {
+    return () => {
+        let text = "";
+        let delivered = false;
+        return new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
+            transform(part, controller) {
+                if (part.type === "text-delta") text += part.text;
+                if (part.type === "text-end" && !delivered && text.trim()) {
+                    delivered = true;
+                    const words = new Set(text.toLowerCase().match(/[\p{L}\p{M}]+/gu));
+                    const missing = speakers.filter(name => {
+                        const firstName = name.toLowerCase().match(/[\p{L}\p{M}]+/u)?.[0];
+                        return firstName && !words.has(firstName);
+                    });
+                    const notes = missing.length
+                        ? [...limitations, `Relevant remarks in the source come from ${new Intl.ListFormat("en").format(missing)}.`]
+                        : limitations;
+                    if (notes.length) controller.enqueue({ type: "text-delta", id: part.id, text: `\n\n${notes.join("\n\n")}` });
+                }
+                controller.enqueue(part);
+            },
+        });
+    };
+}
+
 // ---------------------------------------------------------------------------
 // Handler
 // ---------------------------------------------------------------------------
@@ -309,11 +331,11 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
             return apiError("VALIDATION_ERROR", "Conversation is too long. Please start a new chat.", 400, requestId);
         }
 
-        // --- Sliding Context Window: only keep last N messages ---
-        const messages = allMessages.slice(-MAX_HISTORY_MESSAGES);
-
-        const questionContext = contextualizeUserQuestion(allMessages);
-        if (questionContext.contextMissing) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, "ui");
+        const questionContext = contextualizeUserQuestion(allMessages, { authorChat: true });
+        if (questionContext.contextMissing) {
+            return retrievalTextResponse("Which idea from this source are you asking about? Name it and I can check what the source says.", "ui");
+        }
+        const resolvedQuestion = questionContext.semanticQuestion;
 
         const catalog = supabase as unknown as SupabaseClient<Database>;
         const [{ data: source, error: sourceError }, { data: segments, error: segError }] = await Promise.all([
@@ -339,7 +361,8 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         }
         const contextText = buildSourceContext(segmentRows, questionContext.embeddingQuestion);
         const contentTitle = source.title;
-        const authorName = getContentChatSpeaker(source) ?? "a neutral narrator of this source";
+        const speakerName = getContentChatSpeaker(source);
+        const authorName = speakerName ?? "a neutral narrator of this source";
 
         if (!process.env.OPENAI_API_KEY) {
             logApiError({ requestId, route: "/api/chat/author", message: "API Keys not configured", error: new Error("Missing env") });
@@ -402,10 +425,11 @@ Rules:
         }
 
         signal.throwIfAborted();
-        let unsupported: string | null;
+        let evidence: Awaited<ReturnType<typeof checkAuthorEvidence>>;
         try {
-            unsupported = await checkAuthorEvidence({ contentId, title: contentTitle, contextText,
-                question: questionContext.semanticQuestion, currentQuestion: questionContext.currentQuestion, signal });
+            evidence = await checkAuthorEvidence({ contentId, title: contentTitle, contextText,
+                question: resolvedQuestion, currentQuestion: questionContext.currentQuestion, speakerName,
+                contributors: source.content_contributor?.map(contributor => contributor.name), signal });
         } catch (error) {
             const failure = aiSpendingFailureResponse(error);
             if (failure) return failure;
@@ -413,7 +437,7 @@ Rules:
             // Never treat a failed relevance check as an authorized answer.
             return apiError("RETRIEVAL_UNAVAILABLE", "The source could not be checked completely. Please try again.", 503, requestId);
         }
-        if (unsupported) return retrievalTextResponse(unsupported, "ui");
+        if (typeof evidence === "string") return retrievalTextResponse(evidence, "ui");
 
         // --- Stream ---
         const reservation = await reserveAiProviderCall({
@@ -421,17 +445,16 @@ Rules:
             maxOutputTokens: MAX_OUTPUT_TOKENS, signal,
         });
         signal.throwIfAborted();
+        const smoothing = smoothStream({ delayInMs: 20, chunking: "word" });
         const result = streamText({
             maxRetries: 0,
             model: aiModel,
             system: systemPrompt,
-            messages: questionContext.isContextual
-                ? [...messages.slice(0, -1), { role: "user", content: questionContext.semanticQuestion }]
-                : messages,
+            messages: [{ role: "user", content: evidence?.answerQuestion ?? resolvedQuestion }],
             maxOutputTokens: MAX_OUTPUT_TOKENS,
             providerOptions: INTERACTIVE_AI_PROVIDER_OPTIONS,
             abortSignal: signal,
-            experimental_transform: smoothStream({ delayInMs: 20, chunking: "word" }),
+            experimental_transform: evidence ? [smoothing, appendEvidenceNotes(evidence.speakers ?? [], evidence.limitations ?? [])] : smoothing,
             onFinish: async ({ usage }) => {
                 await reservation.record(usage);
                 if (allMessages.filter((message) => message.role === "user").length === 1) {

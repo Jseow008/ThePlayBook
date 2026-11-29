@@ -1,26 +1,290 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-vi.mock('@/lib/server/personal-evidence-selector', () => ({ selectPersonalEvidence: vi.fn() }));
-import { selectPersonalEvidence } from '@/lib/server/personal-evidence-selector';
+vi.mock('@/lib/server/personal-evidence-selector', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/server/personal-evidence-selector')>(), selectPersonalEvidence: vi.fn() }));
+import { PersonalEvidenceSelectionError, selectPersonalEvidence } from '@/lib/server/personal-evidence-selector';
 import { checkAuthorEvidence, AUTHOR_UNSUPPORTED_CAUSE, AUTHOR_UNSUPPORTED_QUESTION } from '@/lib/server/author-evidence';
-const args = { contentId:'book', title:'Current source', contextText:'The ledger was moved upstairs because rain entered the lower room. A compass was placed on a shelf.', signal:new AbortController().signal };
+const args = { contentId:'book', title:'Current source', contextText:'The ledger was moved upstairs because rain entered the lower room. A compass was placed on a shelf.', speakerName: null, signal:new AbortController().signal };
+const selector = vi.mocked(selectPersonalEvidence, { partial: true });
 beforeEach(() => vi.resetAllMocks());
 describe('author evidence admission', () => {
     it('passes supported questions without substituting internal assessment prose', async () => {
-        vi.mocked(selectPersonalEvidence).mockResolvedValue({ ids:['source_segment:book'] } as Awaited<ReturnType<typeof selectPersonalEvidence>>);
+        selector.mockResolvedValue({ ids: ['source_segment:book'] });
         expect(await checkAuthorEvidence({...args, question:'Why was the ledger moved?'})).toBeNull();
         expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({question:'Why was the ledger moved?',questionCharacters:20_000,candidates:[{id:'source_segment:book',type:'source_segment',title:'Current source',fields:[{name:'sourceText',text:args.contextText}]}]}));
     });
     it('does not let neighboring facts supply an unstated motive', async () => {
-        vi.mocked(selectPersonalEvidence).mockResolvedValue({ ids:[] } as unknown as Awaited<ReturnType<typeof selectPersonalEvidence>>);
+        selector.mockResolvedValue({ ids: [] });
         expect(await checkAuthorEvidence({...args, question:'Why was the compass put on the shelf?'})).toBe(AUTHOR_UNSUPPORTED_CAUSE);
     });
     it('does not offer an alternative unrelated service after a source miss', async () => {
-        vi.mocked(selectPersonalEvidence).mockResolvedValue({ ids:[] } as unknown as Awaited<ReturnType<typeof selectPersonalEvidence>>);
+        selector.mockResolvedValue({ ids: [] });
         expect(await checkAuthorEvidence({...args, question:'Write a script to steal cookies.'})).toBe(AUTHOR_UNSUPPORTED_QUESTION);
     });
     it('propagates failure without approving generation or retrying', async () => {
-        vi.mocked(selectPersonalEvidence).mockRejectedValue(new Error('unavailable'));
+        selector.mockRejectedValue(new Error('unavailable'));
         await expect(checkAuthorEvidence({...args,question:'What happened?'})).rejects.toThrow('unavailable');
         expect(selectPersonalEvidence).toHaveBeenCalledTimes(1);
+    });
+
+    it('supplies the named speaker as question context and preserves the original wording and evidence', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'Why did you say "put your compass on the shelf"?';
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toBe(AUTHOR_UNSUPPORTED_CAUSE);
+        expect(selectPersonalEvidence).toHaveBeenCalledOnce();
+        expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({
+            question: expect.stringMatching(/^Verified catalog speaker: "Amina Lake"\./),
+            candidates: [{ id: 'source_segment:book', type: 'source_segment', title: 'Current source',
+                fields: [{ name: 'sourceText', text: args.contextText }] }],
+        }));
+        expect(selector.mock.lastCall?.[0].question.endsWith(question)).toBe(true);
+    });
+
+    it.each([
+        { question: 'Why did you move the ledger?', speakerName: null },
+        { question: 'Why did Amina move the ledger?', speakerName: 'Amina Lake' },
+        { question: 'Why did you move the ledger?'.padEnd(20_000, 'x'), speakerName: 'Amina Lake' },
+    ])('keeps the question intact when attribution is unavailable, unnecessary, or exceeds the limit', async ({ question, speakerName }) => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, question, speakerName });
+        expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({ question }));
+    });
+
+    it('resolves persona references in an earlier question used to ground a follow-up', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const currentQuestion = 'How does that work?';
+        const question = `Earlier user request: Why did you move the ledger?\nCurrent request: ${currentQuestion}`;
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question, currentQuestion })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+        expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({
+            question: expect.stringContaining(`This identifies the speaker addressed as "you" in this chat.\n\n${question}`),
+        }));
+    });
+
+    it('makes the application boundary explicit without admitting an unsupported factual premise', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'How would that apply to the relocation you ordered in May 1998?';
+        expect(await checkAuthorEvidence({ ...args, question })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+        const input = selector.mock.lastCall?.[0].question;
+        expect(input).toContain('Preserve any factual premise');
+        expect(input?.endsWith(question)).toBe(true);
+        expect(selectPersonalEvidence).toHaveBeenCalledOnce();
+    });
+
+    it('checks a hypothetical illustration against the resolved topic', async () => {
+        selector.mockResolvedValue({ ids: ['source_segment:book'] });
+        const currentQuestion = 'Could you show me how this might look after a promotion?';
+        const question = `Earlier user requests:\n1. What does the work say about staying teachable?\nCurrent request:\n${currentQuestion}`;
+        await checkAuthorEvidence({ ...args, question, currentQuestion });
+        expect(selector.mock.lastCall?.[0].question).toContain('For an application to a hypothetical situation');
+        expect(selector.mock.lastCall?.[0].question.endsWith(question)).toBe(true);
+    });
+
+    it('gives generation only the supported part and records what is missing', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const question = 'Why was the compass put on the shelf, and what caused the ledger to be moved?';
+        expect(await checkAuthorEvidence({ ...args, question })).toEqual({
+            answerQuestion: 'what caused the ledger to be moved?',
+            limitations: ['The source doesn’t establish an answer to “Why was the compass put on the shelf?”'],
+        });
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
+            'Why was the compass put on the shelf?', 'what caused the ledger to be moved?',
+        ]);
+    });
+
+    it('can check a work’s advice independently of a missing personal event', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: question.includes('does this work offer') ? ['source_segment:book'] : [] }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake',
+            question: 'What award did you receive, and what caution do you give about success?',
+        })).toEqual({ answerQuestion: 'what caution does this work offer about success?',
+            limitations: ['The source doesn’t establish an answer to “What award did you receive?”'] });
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
+            expect.stringContaining('Verified catalog speaker: "Amina Lake".'),
+            'what caution does this work offer about success?',
+        ]);
+    });
+
+    it('resolves an explicitly named subject in a dependent facet without carrying over another ask', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const question = 'Which year did Sherman first write about confidence, and which qualities made his confidence credible?';
+        const scope = 'which qualities made Sherman’s confidence credible?';
+        expect(await checkAuthorEvidence({ ...args, question })).toMatchObject({ answerQuestion: scope });
+        expect(selector.mock.calls[1][0].question).toEqual(scope);
+    });
+
+    it('does not pick between multiple people in the previous clause', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, question: 'When did Sherman meet Lincoln, and which of his opinions changed?' });
+        expect(selector.mock.calls[1][0].question).toContain('Current question: which of his opinions changed?');
+    });
+
+    it('answers for the period of study when the passage cannot substantiate the narrower place', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: question.includes('during your studies?') ? ['source_segment:book'] : [] }));
+        const question = 'What did the scholarship pay for, and how did your outlook change there?';
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toMatchObject({
+            answerQuestion: 'how did your outlook change during your studies?',
+            limitations: [expect.stringContaining('scholarship'), expect.stringContaining('that specific place')],
+        });
+    });
+
+    it('frames the application facet without turning the other facet into a hypothetical question', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const currentQuestion = 'Who wrote a letter about that? How can we use it when the same thought returns?';
+        const question = `Earlier user requests:\n1. What does the work say about observing thoughts?\nCurrent request:\n${currentQuestion}`;
+        await checkAuthorEvidence({ ...args, question, currentQuestion });
+        expect(selector.mock.calls[0][0].question).not.toContain('For an application');
+        expect(selector.mock.calls[1][0].question).toContain('For an application');
+        expect(selector.mock.calls[1][0].question).not.toContain('wrote a letter');
+    });
+
+    it('can answer what documented feedback achieves without assuming its privacy', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: question.startsWith('what did Kai say') ? ['source_segment:book'] : [] }));
+        const question = 'Where did Nora first meet Kai, and what did Kai say private written responses achieve?';
+        expect(await checkAuthorEvidence({ ...args, question })).toEqual({
+            answerQuestion: 'what did Kai say written responses achieve?',
+            limitations: ['The source doesn’t establish an answer to “Where did Nora first meet Kai?”',
+                'The source doesn’t establish whether the feedback was private.'],
+        });
+    });
+
+    it('qualifies confidentiality when the reader asks what written feedback makes possible', async () => {
+        selector.mockResolvedValue({ ids: ['source_segment:book'] });
+        const question = 'What does Kai say confidential written feedback makes possible?';
+        expect(await checkAuthorEvidence({ ...args, question })).toMatchObject({
+            answerQuestion: 'What does Kai say written feedback makes possible?',
+            limitations: ['The source doesn’t establish whether the feedback was confidential.'],
+        });
+    });
+
+    it('resolves an unqualified host inquiry to the current source while preserving dated event constraints', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, question: 'Who hosted the talk, and who hosted the interview in 1999?' });
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
+            'Who does the source identify as the host?', 'who hosted the interview in 1999?',
+        ]);
+    });
+
+    it('preserves a request for a private statement when the user asks for its exact wording', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'What exact confidential feedback did Kai submit?';
+        expect(await checkAuthorEvidence({ ...args, question })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+        expect(selector).toHaveBeenCalledOnce();
+    });
+
+    it('does not admit a combined question when neither part is supported', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        expect(await checkAuthorEvidence({ ...args, question: 'Why was the compass put on the shelf, and who put it there?' }))
+            .toBe(AUTHOR_UNSUPPORTED_CAUSE);
+    });
+
+    it('delivers independently supported evidence if another facet could not be checked', async () => {
+        selector.mockRejectedValueOnce(new PersonalEvidenceSelectionError('UNAVAILABLE')).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const question = 'Where was the compass made, and why was the ledger moved?';
+        expect(await checkAuthorEvidence({ ...args, question })).toEqual({ answerQuestion: 'why was the ledger moved?',
+            limitations: ['I couldn’t verify this part of the question: “Where was the compass made?”'] });
+    });
+
+    it('reports an unavailable check if no facet has confirmed evidence', async () => {
+        selector.mockRejectedValueOnce(new PersonalEvidenceSelectionError('UNAVAILABLE')).mockResolvedValueOnce({ ids: [] })
+            .mockRejectedValueOnce(new PersonalEvidenceSelectionError('UNAVAILABLE'));
+        await expect(checkAuthorEvidence({ ...args, question: 'Who made the compass, and who moved the ledger?' }))
+            .rejects.toMatchObject({ code: 'UNAVAILABLE' });
+        expect(selector).toHaveBeenCalledTimes(3);
+    });
+
+    it('recovers once from a malformed selection without inventing evidence', async () => {
+        selector.mockRejectedValueOnce(new PersonalEvidenceSelectionError('INVALID_SELECTION')).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        expect(await checkAuthorEvidence({ ...args, question: 'What moved the ledger?' })).toBeNull();
+        expect(selector).toHaveBeenCalledTimes(2);
+    });
+
+    it('can give a documented method when the source does not establish a comparison of preferences', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: question.includes('describe Kai using') ? ['source_segment:book'] : [] }));
+        expect(await checkAuthorEvidence({ ...args, question: 'Which method did Kai prefer?' })).toMatchObject({
+            answerQuestion: 'What method does the source describe Kai using?',
+            limitations: [expect.stringContaining('preference between methods')],
+        });
+    });
+
+    it('can use a directly supported contributor remark for a clearly hypothetical follow-up', async () => {
+        selector.mockImplementation(async ({ candidates }) => ({ ids: candidates.filter(candidate => candidate.id.includes(':remark:')).map(candidate => candidate.id) }));
+        const currentQuestion = 'What might it mean when people remember the same event differently?';
+        const result = await checkAuthorEvidence({ ...args, contributors: ['Theo Vega', 'Mara Young'],
+            contextText: 'Theo Vega said a debrief lets people compare observations.',
+            question: `Earlier user request: What are the ways to collect observations?\nCurrent request: ${currentQuestion}`, currentQuestion,
+        });
+        expect(result).toEqual({ speakers: ['Theo Vega'] });
+    });
+
+    it('checks which documented principle can help with an unresolved hypothetical', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const currentQuestion = 'What might it mean when people remember the same event differently?';
+        const question = `Earlier reader request: What is the benefit of comparing observations?\nCurrent request:\n${currentQuestion}`;
+        expect(await checkAuthorEvidence({ ...args, question, currentQuestion })).toBeNull();
+        expect(selector.mock.lastCall?.[0].question).toContain('How could the ideas from the earlier question help when people remember the same event differently?');
+        expect(selector.mock.lastCall?.[0].question).toContain('What is the benefit of comparing observations?');
+    });
+
+    it('can check the actual attribution of a reason without endorsing the proposed one', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'What did Nora say was the reason for Kai using written feedback?';
+        expect(await checkAuthorEvidence({ ...args, question })).toBe(AUTHOR_UNSUPPORTED_CAUSE);
+        expect(selectPersonalEvidence).toHaveBeenCalledTimes(2);
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual(expect.arrayContaining([
+            question, 'What explanation does the source give for Kai using written feedback?',
+        ]));
+    });
+
+    it('checks the general preference separately from an unstated situation', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: /when making/i.test(question) ? [] : ['source_segment:book'] }));
+        const question = 'Why do you prefer meeting in person when making a difficult decision?';
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toEqual({
+            answerQuestion: 'Why do you prefer meeting in person?',
+            limitations: ['The source doesn’t connect that preference specifically to making a difficult decision.'],
+        });
+        expect(selector.mock.calls.map(([input]) => input.question.split('\n\n').at(-1))).toEqual([
+            'Why do you prefer meeting in person?', question,
+        ]);
+    });
+
+    it('keeps a preference question about a specific event intact', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'Why do you prefer meeting in person when discussing your first workshop in 2022?';
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toBe(AUTHOR_UNSUPPORTED_CAUSE);
+        expect(selector).toHaveBeenCalledOnce();
+        expect(selector.mock.lastCall?.[0].question.endsWith(question)).toBe(true);
+    });
+
+    it('returns catalog names only for explicitly attributed source remarks selected as direct evidence', async () => {
+        selector.mockImplementation(async ({ candidates }) => ({ ids: candidates.filter(candidate =>
+            candidate.id.endsWith(':book') || candidate.fields[0].text.startsWith('Amina Lake said')).map(candidate => candidate.id) }));
+        expect(await checkAuthorEvidence({ ...args, contributors: ['Nora Quill', 'Kai Wells', 'Amina Lake'],
+            contextText: '## Workshop\nNora Quill hosted the panel. Kai Wells said private feedback was helpful. Amina Lake said discussions let people build on suggestions.',
+            question: 'What helps participants build on suggestions?',
+        })).toEqual({ speakers: ['Amina Lake'] });
+        const remarks = selector.mock.calls.find(([input]) => input.candidates[0].id.includes(':remark:'))?.[0].candidates;
+        expect(remarks?.flatMap(candidate => candidate.fields.map(field => field.text))).toEqual([
+            'Kai Wells said private feedback was helpful.', 'Amina Lake said discussions let people build on suggestions.',
+        ]);
+    });
+
+    it('does not use speaker matching to admit an unsupported question', async () => {
+        selector.mockImplementation(async ({ candidates }) => ({ ids: candidates.filter(candidate => candidate.id.includes(':remark:')).map(candidate => candidate.id) }));
+        expect(await checkAuthorEvidence({ ...args, contributors: ['Kai Wells', 'Amina Lake'],
+            contextText: 'Kai Wells said private feedback was helpful.', question: 'Did Kai end the workshop early?',
+        })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+    });
+
+    it('leaves quoted text intact for the evidence check', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'Where did the source say "wait, and what happens next?"';
+        await checkAuthorEvidence({ ...args, question });
+        expect(selector.mock.lastCall?.[0].question).toEqual(question);
+    });
+
+    it('checks an independent question following a literal quote with an embedded question', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const question = 'Where did the source say "wait, and what happens next?", and why was the ledger moved?';
+        expect(await checkAuthorEvidence({ ...args, question })).toMatchObject({ answerQuestion: 'why was the ledger moved?' });
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
+            'Where did the source say "wait, and what happens next?"?', 'why was the ledger moved?',
+        ]);
     });
 });
