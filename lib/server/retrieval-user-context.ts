@@ -11,12 +11,14 @@ const AUTHOR_CHAT_LEAD_IN = /^(?:(?:how )?(?:can|could|would|will) you (?:please
 const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|can|could|would|will|might|should) )?/i;
 const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)? like|means?|change(?:s|d)?|contrasts?|compares?|relates?)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
 const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:help|affect|support)(?:s|ed)?|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
+const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:was|is) (?:the )?(?:exact )?(?:wording|phrase|sentence|quote|quotation) (?:that )?you (?:used|wrote|gave) (?:for|about) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|for|when)\b)/i;
 const AUTHOR_CHAT_NAMED_TOPIC = /\b(?:this|that) (?:topic|idea|point|theme)\s*:\s*(?=\S)/gi;
 
 function isAuthorChatReference(question: string) {
     const inquiry = question.trim().replace(AUTHOR_CHAT_LEAD_IN, "");
     const clause = inquiry.replace(AUTHOR_CHAT_INTERROGATIVE, "");
-    return clause !== inquiry && (AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) || AUTHOR_CHAT_REFERENCE.test(clause));
+    return clause !== inquiry && (AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) || AUTHOR_CHAT_REFERENCE.test(clause)
+        || (/^what\b/i.test(inquiry) && AUTHOR_CHAT_WORDING_REFERENCE.test(clause)));
 }
 
 // Only explicit conversational references inherit history. "These notes" and

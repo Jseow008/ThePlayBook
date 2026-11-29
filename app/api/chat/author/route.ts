@@ -180,22 +180,24 @@ function buildSourceContext(segments: SourceSegment[], latestUserMessage: string
         .join(separator);
 }
 
-function retainSourceAttribution(speakers: readonly string[]): StreamTextTransform<ToolSet> {
+function appendEvidenceNotes(speakers: readonly string[], limitations: readonly string[]): StreamTextTransform<ToolSet> {
     return () => {
         let text = "";
+        let delivered = false;
         return new TransformStream<TextStreamPart<ToolSet>, TextStreamPart<ToolSet>>({
             transform(part, controller) {
                 if (part.type === "text-delta") text += part.text;
-                if (part.type === "text-end" && text.trim()) {
+                if (part.type === "text-end" && !delivered && text.trim()) {
+                    delivered = true;
                     const words = new Set(text.toLowerCase().match(/[\p{L}\p{M}]+/gu));
                     const missing = speakers.filter(name => {
                         const firstName = name.toLowerCase().match(/[\p{L}\p{M}]+/u)?.[0];
                         return firstName && !words.has(firstName);
                     });
-                    if (missing.length) {
-                        controller.enqueue({ type: "text-delta", id: part.id,
-                            text: `\n\nRelevant remarks in the source come from ${new Intl.ListFormat("en").format(missing)}.` });
-                    }
+                    const notes = missing.length
+                        ? [...limitations, `Relevant remarks in the source come from ${new Intl.ListFormat("en").format(missing)}.`]
+                        : limitations;
+                    if (notes.length) controller.enqueue({ type: "text-delta", id: part.id, text: `\n\n${notes.join("\n\n")}` });
                 }
                 controller.enqueue(part);
             },
@@ -448,11 +450,11 @@ Rules:
             maxRetries: 0,
             model: aiModel,
             system: systemPrompt,
-            messages: [{ role: "user", content: resolvedQuestion }],
+            messages: [{ role: "user", content: evidence?.answerQuestion ?? resolvedQuestion }],
             maxOutputTokens: MAX_OUTPUT_TOKENS,
             providerOptions: INTERACTIVE_AI_PROVIDER_OPTIONS,
             abortSignal: signal,
-            experimental_transform: evidence ? [smoothing, retainSourceAttribution(evidence.speakers)] : smoothing,
+            experimental_transform: evidence ? [smoothing, appendEvidenceNotes(evidence.speakers ?? [], evidence.limitations ?? [])] : smoothing,
             onFinish: async ({ usage }) => {
                 await reservation.record(usage);
                 if (allMessages.filter((message) => message.role === "user").length === 1) {

@@ -74,6 +74,7 @@ describe("Author Chat follow-ups with an implicit reference", () => {
         "Could you show me how this might apply to a person who just won?",
         "How does it help participants who hesitate to raise their hands?",
         "Why would that support a new reader?",
+        "What was the exact phrase you used for that in your July 19 diary?",
     ])("uses the earlier topic only in Author Chat: %s", (question) => {
         const history = [user(topic), assistant("An unsupported account of the win."), user(question)];
         const result = contextualizeUserQuestion(history, options);
@@ -105,6 +106,7 @@ describe("Author Chat follow-ups with an implicit reference", () => {
         "How does this work affect leadership training?",
         "How might this work help a first-time manager?",
         "What does that example about the Roman army illustrate?",
+        "What was the exact phrase you used for earned confidence?",
         "What are the biggest lessons about this topic: competence and self-promotion?",
     ])("keeps an independent question separate from the previous topic: %s", (question) => {
         const result = contextualizeUserQuestion([user(topic), user(question)], options);

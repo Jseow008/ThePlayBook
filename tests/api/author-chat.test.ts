@@ -554,6 +554,19 @@ describe('Author Chat API', () => {
         expect(deltas).toEqual(attribution ? [answer, attribution] : [answer]);
     });
 
+    it('passes only the admitted question to the model and supplies the gap outside its prompt', async () => {
+        const answerQuestion = 'What effect did legal studies have?';
+        vi.mocked(checkAuthorEvidence).mockResolvedValueOnce({ answerQuestion,
+            limitations: ['The source doesn’t establish when the decision was made.'] });
+        const response = await POST(new NextRequest('http://localhost/api/chat/author', {
+            method: 'POST', headers: { 'x-evidence-protocol': 'ui' }, body: JSON.stringify(validBody),
+        }));
+        expect(response.status).toBe(200);
+        const options = vi.mocked(streamText).mock.lastCall?.[0];
+        expect(options?.messages).toEqual([{ role: 'user', content: answerQuestion }]);
+        expect(options?.system).not.toContain('when the decision was made');
+    });
+
     it.each([
         "How can ego get in the way of doing that after a victory?",
         "After a big win, what would stop someone from remaining that kind of learner?",

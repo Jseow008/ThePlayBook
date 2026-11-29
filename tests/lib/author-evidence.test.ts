@@ -68,15 +68,24 @@ describe('author evidence admission', () => {
         expect(selectPersonalEvidence).toHaveBeenCalledOnce();
     });
 
-    it('separates independent parts while preserving the full request and source constraints', async () => {
+    it('gives generation only the supported part and records what is missing', async () => {
         selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
         const question = 'Why was the compass put on the shelf, and what caused the ledger to be moved?';
-        expect(await checkAuthorEvidence({ ...args, question })).toBeNull();
-        const check = `${question}\n\nPart to check on its own (the full request supplies context):\n`;
+        expect(await checkAuthorEvidence({ ...args, question })).toEqual({
+            answerQuestion: 'what caused the ledger to be moved?',
+            limitations: ['The source doesn’t establish an answer to “Why was the compass put on the shelf?”'],
+        });
         expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
-            `${check}Why was the compass put on the shelf`,
-            `${check}what caused the ledger to be moved?`,
+            'Why was the compass put on the shelf?', 'what caused the ledger to be moved?',
         ]);
+    });
+
+    it('can check a work’s advice independently of a missing personal event', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: question.includes('does this work offer') ? ['source_segment:book'] : [] }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake',
+            question: 'What award did you receive, and what caution do you give about success?',
+        })).toEqual({ answerQuestion: 'what caution does this work offer about success?',
+            limitations: ['The source doesn’t establish an answer to “What award did you receive?”'] });
     });
 
     it('does not admit a combined question when neither part is supported', async () => {
@@ -98,7 +107,10 @@ describe('author evidence admission', () => {
     it('checks the general preference separately from an unstated situation', async () => {
         selector.mockImplementation(async ({ question }) => ({ ids: /when making/i.test(question) ? [] : ['source_segment:book'] }));
         const question = 'Why do you prefer meeting in person when making a difficult decision?';
-        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toBeNull();
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toEqual({
+            answerQuestion: 'Why do you prefer meeting in person?',
+            limitations: ['The source doesn’t connect that preference specifically to making a difficult decision.'],
+        });
         expect(selector.mock.calls.map(([input]) => input.question.split('\n\n').at(-1))).toEqual([
             'Why do you prefer meeting in person?', question,
         ]);
