@@ -97,7 +97,7 @@ describe("Author Chat follow-ups with an implicit reference", () => {
         expect(result.semanticQuestion).not.toContain(topic);
     });
 
-    it.each(["What are the main themes?", "What are the top ideas?", "What are the most important takeaways from this podcast?"])("asks for a topic after a generic request: %s", (request) => {
+    it.each(["What are the main themes?", "What are the top ideas?", "What are the most important takeaways from this podcast?", "What are the broad themes?", "What are the top insights in this work?"])("asks for a topic after a generic request: %s", (request) => {
         const history = [user(topic), user(request), assistant(topic), user(followUp)];
         const result = contextualizeUserQuestion(history, options);
         expect(result).toMatchObject({ isContextual: true, contextMissing: true, semanticQuestion: followUp });

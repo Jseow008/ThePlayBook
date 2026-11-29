@@ -49,7 +49,7 @@ const GENERIC_REQUEST_WORDS = new Set(("a an the i me my mine we us our you your
     + "library libraries books book items item reading read learned learn personal current all any some most more "
     + "patterns pattern themes theme ideas idea key strongest strong main single common shared recurring list quote quotes exact exactly verbatim two three four "
     + "tensions tension contradictions contradiction overlap set context evidence support supporting matters found appear appears here there").split(/\s+/));
-const AUTHOR_DISCOVERY_WORDS = new Set(("top biggest major central core primary basic overall important most common points lessons lesson takeaways takeaway "
+const AUTHOR_DISCOVERY_WORDS = new Set(("top biggest major central core primary basic broad overall important most common points lessons lesson takeaways takeaway insights insight overview topics "
     + "podcast interview article text work material chapter chapters episode episodes").split(/\s+/));
 function namesUserTopic(question: string, authorChat: boolean): boolean {
     return (question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])

@@ -213,6 +213,15 @@ describe('author evidence admission', () => {
         expect(result).toEqual({ speakers: ['Theo Vega'] });
     });
 
+    it('checks which documented principle can help with an unresolved hypothetical', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const currentQuestion = 'What might it mean when people remember the same event differently?';
+        const question = `Earlier reader request: What is the benefit of comparing observations?\nCurrent request:\n${currentQuestion}`;
+        expect(await checkAuthorEvidence({ ...args, question, currentQuestion })).toBeNull();
+        expect(selector.mock.lastCall?.[0].question).toContain('How could the ideas from the earlier question help when people remember the same event differently?');
+        expect(selector.mock.lastCall?.[0].question).toContain('What is the benefit of comparing observations?');
+    });
+
     it('can check the actual attribution of a reason without endorsing the proposed one', async () => {
         selector.mockResolvedValue({ ids: [] });
         const question = 'What did Nora say was the reason for Kai using written feedback?';

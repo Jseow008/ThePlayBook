@@ -7,6 +7,7 @@ export const AUTHOR_UNSUPPORTED_QUESTION = "I can explore the arguments and appl
 const MAX_QUESTION_CHARACTERS = 20_000;
 const APPLICATION_QUESTION = /^(?:(?:(?:can|could|would) you (?:please )?|please )(?:explain|show me|tell me) )?how\b[^?\n]*\b(?:apply\b|(?:can|could|would|might|should) (?:you|I|we) use\b)/i;
 const CONTEXTUAL_APPLICATION = /^(?:(?:(?:can|could|would) you (?:please )?|please )(?:explain|show me|tell me) )?(?:how|what) (?:(?:this|that|it) (?:could|would|might)|(?:could|would|might) (?:this|that|it)) (?:look|help|work|mean|matter|show up|play out)\b/i;
+const CONDITIONAL_MEANING = /^what (?:could|would|might) (?:this|that|it) mean ((?:when|if) [^?\n]+)\?$/i;
 const APPLICATION_CONTEXT = "For an application to a hypothetical situation, check for a specific source principle that directly informs it. Preserve any factual premise and require source evidence for claims about actual people, events or reasons.\n\n";
 const REASON_ATTRIBUTION = /^what (?:did ([^?\n]+?) say (?:was|is) the reason|reason did ([^?\n]+?) give) for ([^?\n]+)\?$/i;
 const SOURCE_IDEA = /^(what (?:advice|caution|guidance|lesson|warning)) do you (?:give|offer) ((?:about|on) [^?\n]+)\?$/i;
@@ -18,7 +19,7 @@ const SOURCE_HOST_QUESTION = /^who (?:hosted|hosts) (?:the|this) (?:talk|discuss
 const PREFERRED_METHOD = /^(?:which|what) (method|approach|technique|practice) did ([\p{L}][\p{L}\p{M}'’ -]+?) (?:prefer|favou?r)\?$/iu;
 const SPECIFIC_APPLICATION = /[\p{N}"“”`]|\b(?:exact|first|last|wrote|said|letter|diary|reported|recorded)\b/iu;
 const FEEDBACK_OUTCOME = /^(?:what|how) (?:did|does|would|could|can)\b[^?\n]*\b(?:achiev(?:e|es|ed)|accomplish(?:es|ed)?|do(?:es)?|enabl(?:e|es|ed)|allow(?:s|ed)?|help(?:s|ed)?|improv(?:e|es|ed)|(?:make|makes|made) possible)\b[^?\n]*\?$/i;
-const FEEDBACK_PRIVACY = /\b(private|confidential) (?=(?:(?:written|anonymous) )?(?:feedback|responses?|comments?|submissions?)\b)/i;
+const FEEDBACK_PRIVACY = /\b(private|confidential) (?=(?:(?:written|anonymous) )?(?:feedback|responses?|comments?|submissions?|replies|answers?)\b)/i;
 const EXACT_FEEDBACK = /\b(?:exact|verbatim|word[ -]for[ -]word)\b/i;
 const PRIVACY_LANGUAGE = /\b(?:privat(?:e|ely)|confidential(?:ly|ity)?|restricted access|only (?:the |their )?[^.!?\n]{1,35} (?:could |can )?(?:read|view|see|access))\b/i;
 const STUDY_REFERENCE = /\b(?:studies|studying|scholarship|bursary|tuition|school|university|college|academy|degree|education|course)\b/i;
@@ -172,8 +173,8 @@ export async function checkAuthorEvidence(options: {
     const alternatives = checkedAlternatives.map(plan => plan?.evidence.ids.length ? plan : undefined);
     const speakers = attributed.filter(item => attribution?.ids.includes(item.candidate.id)).map(item => item.name);
     const attributionInfo = speakers.length ? { speakers } : null;
-    if (!isolated && attributionInfo && topic && CONTEXTUAL_APPLICATION.test(currentQuestion)
-        && !SPECIFIC_APPLICATION.test(currentQuestion)) return attributionInfo;
+    const boundedApplication = !isolated && topic && CONTEXTUAL_APPLICATION.test(currentQuestion) && !SPECIFIC_APPLICATION.test(currentQuestion);
+    if (boundedApplication && attributionInfo) return attributionInfo;
     // Retry a failed read once only when no independent result can answer the reader.
     let results = initialResults;
     if (!results.some(result => result.ids.length) && !partial?.ids.length && !alternatives.some(Boolean)
@@ -201,6 +202,16 @@ export async function checkAuthorEvidence(options: {
     if (partial?.ids.length && alternative && limitation) {
         return { ...attributionInfo, answerQuestion: alternative, limitations: [results[0].failure
             ? `I couldn’t verify this part of the question: “${quoteQuestion(currentQuestion)}”` : limitation] };
+    }
+    const situation = boundedApplication ? CONDITIONAL_MEANING.exec(currentQuestion)?.[1] : undefined;
+    if (situation) {
+        const applicationQuestion = `${topic}How could the ideas from the earlier question help ${situation}?`;
+        const clarifiedScope = APPLICATION_CONTEXT + speakerContext(applicationQuestion) + applicationQuestion;
+        if (clarifiedScope.length <= MAX_QUESTION_CHARACTERS) {
+            const evidence = await checkFacet(clarifiedScope);
+            if (evidence.ids.length) return attributionInfo;
+            if (evidence.failure) throw evidence.failure;
+        }
     }
     const failure = results.find(result => result.failure)?.failure ?? partial?.failure
         ?? checkedAlternatives.find(plan => plan?.evidence.failure)?.evidence.failure;
