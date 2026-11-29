@@ -9,16 +9,18 @@ const MAX_SEMANTIC_QUESTION_CHARACTERS = 2_000;
 // like "this work describes" or a conjunction like "argue that" is independent.
 const AUTHOR_CHAT_LEAD_IN = /^(?:(?:how )?(?:can|could|would|will) you (?:please )?|please )(?:explain|tell me|show me)\s+/i;
 const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|can|could|would|will|might|should) )?/i;
-const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)? like|means?|change(?:s|d)?|contrasts?|compares?|relates?)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
+const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)?(?: like)?|means?|change(?:s|d)?|contrasts?|compares?|relates?)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
 const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:help|affect|support)(?:s|ed)?|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
-const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:was|is) (?:the )?(?:exact )?(?:wording|phrase|sentence|quote|quotation) (?:that )?you (?:used|wrote|gave) (?:for|about) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|for|when)\b)/i;
+const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:(?:was|is) (?:the )?(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:that )?you (?:used|wrote|gave)|(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:did|do) you (?:use|write|give)) (?:for|about) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|for|when)\b)/i;
+const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
 const AUTHOR_CHAT_NAMED_TOPIC = /\b(?:this|that) (?:topic|idea|point|theme)\s*:\s*(?=\S)/gi;
 
 function isAuthorChatReference(question: string) {
     const inquiry = question.trim().replace(AUTHOR_CHAT_LEAD_IN, "");
     const clause = inquiry.replace(AUTHOR_CHAT_INTERROGATIVE, "");
-    return clause !== inquiry && (AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) || AUTHOR_CHAT_REFERENCE.test(clause)
-        || (/^what\b/i.test(inquiry) && AUTHOR_CHAT_WORDING_REFERENCE.test(clause)));
+    return AUTHOR_CHAT_ABOUT_REFERENCE.test(inquiry)
+        || (clause !== inquiry && (AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) || AUTHOR_CHAT_REFERENCE.test(clause)
+            || (/^what\b/i.test(inquiry) && AUTHOR_CHAT_WORDING_REFERENCE.test(clause))));
 }
 
 // Only explicit conversational references inherit history. "These notes" and
@@ -47,9 +49,11 @@ const GENERIC_REQUEST_WORDS = new Set(("a an the i me my mine we us our you your
     + "library libraries books book items item reading read learned learn personal current all any some most more "
     + "patterns pattern themes theme ideas idea key strongest strong main single common shared recurring list quote quotes exact exactly verbatim two three four "
     + "tensions tension contradictions contradiction overlap set context evidence support supporting matters found appear appears here there").split(/\s+/));
-function namesUserTopic(question: string): boolean {
+const AUTHOR_DISCOVERY_WORDS = new Set(("top biggest major central core primary basic overall important most common points lessons lesson takeaways takeaway "
+    + "podcast interview article text work material chapter chapters episode episodes").split(/\s+/));
+function namesUserTopic(question: string, authorChat: boolean): boolean {
     return (question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
-        .some((word) => word.length > 1 && !GENERIC_REQUEST_WORDS.has(word));
+        .some((word) => word.length > 1 && !GENERIC_REQUEST_WORDS.has(word) && !(authorChat && AUTHOR_DISCOVERY_WORDS.has(word)));
 }
 
 function bareRecordRequest(question: string) {
@@ -94,7 +98,7 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
         if (prior.length === MAX_PRIOR_USER_TURNS) break;
         prior.unshift(message.content);
         if (!refersToEarlierTurn(message.content, authorChat)) {
-            foundTopic = namesUserTopic(message.content) || (inventoryFollowup && detectAskIntent(message.content) === "library_metadata");
+            foundTopic = namesUserTopic(message.content, authorChat) || (inventoryFollowup && detectAskIntent(message.content) === "library_metadata");
             topicRequest = message.content;
             break; // Never cross a newer independent question to revive an old topic.
         }
