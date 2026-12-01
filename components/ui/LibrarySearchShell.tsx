@@ -117,14 +117,15 @@ function LibrarySearchContent({ children }: { children: ReactNode }) {
                         <div className={LIBRARY_CARD_GRID_CLASS}>
                             {results.map((item) => (
                                 <div key={item.id}>
-                                    <ContentCard
-                                        item={item}
-                                        navigationMode={readingSet.has(item.id) ? "resume" : "preview"}
-                                        titleDensity="app-compact"
-                                    />
-                                    {item.audio_url?.trim() && (
-                                        <div className="mt-2"><AudioListenLink item={item} /></div>
-                                    )}
+                                    <div className="relative">
+                                        <ContentCard
+                                            item={item}
+                                            navigationMode={readingSet.has(item.id) ? "resume" : "preview"}
+                                            titleDensity="app-compact"
+                                            hasMobileAudioShortcut={Boolean(item.audio_url?.trim())}
+                                        />
+                                        <AudioListenLink item={item} />
+                                    </div>
                                     <ul className="mt-2 flex flex-wrap gap-1" aria-label={`Library status for ${item.title}`}>
                                         {readingSet.has(item.id) && <li className="rounded-full bg-secondary/60 px-2 py-0.5 text-xs text-foreground">In progress</li>}
                                         {savedSet.has(item.id) && <li className="rounded-full bg-secondary/60 px-2 py-0.5 text-xs text-foreground">Saved</li>}
