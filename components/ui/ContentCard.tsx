@@ -40,6 +40,7 @@ interface ContentCardProps {
     showRemoveMenu?: boolean;
     hideProgressBar?: boolean;
     hideBookmark?: boolean;
+    hasMobileAudioShortcut?: boolean;
     enableUserState?: boolean;
     passage?: { id: string; match: string };
     navigationMode?: "preview" | "resume" | "read";
@@ -195,6 +196,7 @@ function BaseContentCard({
     secondaryRemoveIcon = "trash",
     showRemoveMenu = false,
     hideBookmark = false,
+    hasMobileAudioShortcut = false,
     isBookmarked = false,
     progressPercentage = 0,
     showProgress = false,
@@ -482,6 +484,7 @@ function BaseContentCard({
                         <div
                             className={cn(
                                 "space-y-0.5 transition-opacity duration-200 motion-reduce:transition-none",
+                                hasMobileAudioShortcut && "max-md:pr-10",
                                 showDesktopQuickActions
                                     && "md:group-hover:opacity-0 md:group-focus-within:opacity-0",
                             )}
@@ -517,7 +520,7 @@ function BaseContentCard({
                                     </span>
                                 ) : null}
                                 {hasAudioSummary ? (
-                                    <span className="flex items-center gap-1.5 whitespace-nowrap">
+                                    <span className={cn("flex items-center gap-1.5 whitespace-nowrap", hasMobileAudioShortcut && "max-md:hidden")}>
                                         <span className="opacity-40">•</span>
                                         <Headphones className="size-3 text-white/70" aria-hidden="true" />
                                         <span className="sr-only">Audio summary available</span>

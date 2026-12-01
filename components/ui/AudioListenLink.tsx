@@ -10,10 +10,10 @@ export function AudioListenLink({ item }: { item: { id: string; title: string; a
             prefetch={false}
             href={`${buildReadPath(item)}#audio-player`}
             aria-label={`Open audio player for ${item.title}`}
-            className="focus-ring touch-target-44 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-border/70 bg-secondary/30 px-3 text-sm font-medium text-foreground transition-colors hover:border-border hover:bg-secondary/60"
+            className="focus-ring touch-target-44 absolute bottom-1.5 right-1.5 z-40 flex size-11 md:static md:mt-2 md:h-auto md:min-h-11 md:w-full items-center justify-center gap-2 rounded-full border border-border/70 bg-neutral-900 text-white md:bg-secondary/30 md:px-3 text-sm font-medium md:text-foreground transition-colors hover:border-border hover:bg-neutral-800 md:hover:bg-secondary/60"
         >
             <Headphones className="size-4" aria-hidden="true" />
-            <span>Open audio player</span>
+            <span className="hidden md:inline">Open audio player</span>
         </Link>
     );
 }
