@@ -31,8 +31,9 @@ Landing-page work defaults to polish in `components/ui/LandingPage.tsx`, `app/gl
 2. Use separate Codex-managed worktrees for parallel tasks when practical; isolation does not replace scope checks.
 3. Commit only intended files. Before opening a PR and again before enabling auto-merge, inspect `git log --oneline origin/main..HEAD` and `git diff --name-status origin/main...HEAD`.
 4. Push and open a ready-for-review PR. Verify its GitHub file list with `gh pr diff <number> --name-only`; use `git diff --stat origin/main...HEAD` for local summary statistics.
-5. After `PR scope` passes and scope inspection is clean, enable squash auto-merge with `gh pr merge <number> --auto --squash`. Required `validate` and `Security Validation` checks run in the background and gate merging.
-6. Do not wait for post-merge checks unless deployment monitoring was requested or a required check fails.
+5. For changes affecting Library, sync or Notes, run the [three P1 browser journeys](docs/OPS.md#p1-library-sync-and-notes-release-checks) against the release candidate and record the result in the PR before enabling auto-merge.
+6. After `PR scope` passes and scope inspection is clean, enable squash auto-merge with `gh pr merge <number> --auto --squash`. Required `validate` and `Security Validation` checks run in the background and gate merging.
+7. Do not wait for post-merge checks unless deployment monitoring was requested or a required check fails.
 
 Auto-merge does not authorize production database changes. Follow the [database-facing release gate](docs/OPS.md#22-disposable-hosted-database-verification), including the reviewed production dry-run and explicit authorization before `db push`. For application/type updates whose migration is already applied, record that fact in the PR; do not reapply it or repeat the full database rollout.
 
