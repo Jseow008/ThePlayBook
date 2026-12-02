@@ -2,9 +2,14 @@
 
 import { useActionState, useId, useState } from "react";
 import { saveContentContributors } from "@/app/admin/content/[id]/edit/contributors";
-import { CONTRIBUTOR_ROLES, isContributorRole, type ContentContributor } from "@/lib/content-contributors";
+import { CONTRIBUTOR_ROLES, getContentChatSpeaker, isContributorRole, type ContentContributor } from "@/lib/content-contributors";
 
-export function ContentContributors({ contentId, initial }: { contentId: string; initial: ContentContributor[] }) {
+export function ContentContributors({ contentId, initial, contentType, byline }: {
+    contentId: string;
+    initial: ContentContributor[];
+    contentType: string;
+    byline?: string | null;
+}) {
     const labelPrefix = useId();
     const [rows, setRows] = useState(initial);
     const [speaker, setSpeaker] = useState(initial.find((person) => person.is_default_speaker)?.id ?? "");
@@ -12,6 +17,11 @@ export function ContentContributors({ contentId, initial }: { contentId: string;
         saveContentContributors.bind(null, contentId), { status: "idle" },
     );
     const control = "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900";
+    const automaticSpeaker = getContentChatSpeaker({
+        type: contentType, author: byline ?? null,
+        content_contributor: rows.flatMap(({ name, role }, position) =>
+            name.trim() ? [{ name: name.trim(), role, position, is_default_speaker: false }] : []),
+    });
 
     function update(id: string, changes: Pick<ContentContributor, "name"> | Pick<ContentContributor, "role">) {
         setRows((current) => current.map((person) => person.id === id ? { ...person, ...changes } : person));
@@ -20,7 +30,7 @@ export function ContentContributors({ contentId, initial }: { contentId: string;
     return (
         <form className="rounded-lg border border-zinc-200 bg-white p-4 sm:p-6" action={save}>
             <h2 className="font-semibold text-zinc-900">Contributors and chat speaker</h2>
-            <p className="mt-1 text-sm text-zinc-600">Add the credited participants. Choose a speaker whose views the source clearly attributes to them.</p>
+            <p className="mt-1 text-sm text-zinc-600">Author Chat uses the credited roles to choose a speaker. Select a contributor here to override it.</p>
             <input type="hidden" name="contributors" value={JSON.stringify(rows.map(({ id, name, role }) => ({
                 name, role, is_default_speaker: speaker === id,
             })))} />
@@ -57,7 +67,7 @@ export function ContentContributors({ contentId, initial }: { contentId: string;
                 <div className="max-w-sm">
                     <label htmlFor={labelPrefix + "-speaker"} className="text-sm text-zinc-700">Default chat speaker</label>
                     <select id={labelPrefix + "-speaker"} className={control} value={speaker} onChange={(event) => setSpeaker(event.target.value)}>
-                        <option value="">No designated contributor</option>
+                        <option value="">Automatic ({automaticSpeaker ?? "source discussion"})</option>
                         {rows.map((person, index) => (
                             <option key={person.id} value={person.id}>{person.name.trim() || `Contributor ${index + 1}`}</option>
                         ))}

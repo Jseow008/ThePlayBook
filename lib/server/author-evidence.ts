@@ -12,7 +12,7 @@ const APPLICATION_CONTEXT = "For an application to a hypothetical situation, che
 const REASON_ATTRIBUTION = /^what (?:did ([^?\n]+?) say (?:was|is) the reason|reason did ([^?\n]+?) give) for ([^?\n]+)\?$/i;
 const SOURCE_IDEA = /^(what (?:advice|caution|guidance|lesson|warning)) do you (?:give|offer) ((?:about|on) [^?\n]+)\?$/i;
 const ELLIPTICAL_REASON = /^what reason did [^?\n]+ give\?$/i;
-const FACET_REFERENCE = /\b(?:there|then|his|him|her|their|that idea|that view|that decision|the same (?:event|decision|view))\b|\b(?:did|does|was|were) (?:he|she|it|they)\b/i;
+const FACET_REFERENCE = /^why\?$|\b(?:there|then|his|him|her|their|that idea|that view|that decision|the same (?:event|decision|view))\b|\b(?:did|does|was|were) (?:he|she|it|they)\b/i;
 const COMPARISON_REFERENCE = /^(?:what (?:was|is) (?:that|this|the) comparison|what did (?:that|this|the) comparison (?:find|show|reveal)|how (?:(?:are|were) (?:they|the two) different|(?:do|did) (?:they|the two) (?:compare|differ)))\?$/i;
 const ATTRIBUTED_COMPARISON = /^(?:(?:was|is) [^?\n]+? who|(?:did|does) [^?\n]+?) (?:compare[ds]?|contrast(?:ed|s)?) ([^?\n]+)\?$/i;
 const CONCEPT_CREDIT = /^(?:was|is) [^?\n]+? (?:the )?(?:researcher|author|speaker|person|guest|host) who ((?:identified|introduced|coined|developed|discovered) ([^?\n]+))\?$/i;
@@ -119,6 +119,7 @@ type FacetEvidence = { ids: readonly string[]; failure?: PersonalEvidenceSelecti
 export async function checkAuthorEvidence(options: {
     contentId: string; title: string; contextText: string; question: string; currentQuestion?: string; speakerName: string | null;
     scopeToCausalPassages?: boolean;
+    neutralNarration?: boolean;
     contributors?: readonly string[];
     signal: AbortSignal; generate?: PersonalEvidenceSelectionGenerator;
 }): Promise<string | AuthorEvidenceAnswer | null> {
@@ -167,7 +168,7 @@ export async function checkAuthorEvidence(options: {
     };
 
     const contributors = options.contributors ?? [];
-    const attributed = !options.speakerName && contributors.length > 1
+    const attributed = (options.neutralNarration || !options.speakerName) && contributors.length > 1
         ? attributedCandidates(options.contentId, options.title, options.contextText, contributors) : [];
     const independent = options.question === currentQuestion && parts.length === 0;
     const reason = independent ? REASON_ATTRIBUTION.exec(currentQuestion) : null;
@@ -199,7 +200,7 @@ export async function checkAuthorEvidence(options: {
     const speakers = attributed.filter(item => attribution?.ids.includes(item.candidate.id)).map(item => item.name);
     const attributionInfo = speakers.length ? { speakers } : null;
     const boundedApplication = !isolated && topic && CONTEXTUAL_APPLICATION.test(currentQuestion) && !SPECIFIC_APPLICATION.test(currentQuestion);
-    if (boundedApplication && attributionInfo) return attributionInfo;
+    if (boundedApplication && speakers.length) return attributionInfo;
     // Retry a failed read once only when no independent result can answer the reader.
     let results = initialResults;
     if (!results.some(result => result.ids.length) && !partial?.ids.length && !alternatives.some(Boolean)

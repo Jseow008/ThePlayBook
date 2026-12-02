@@ -72,6 +72,20 @@ describe("AuthorChat", () => {
         expect(screen.getByRole("dialog", { name: "Chat with Dana White persona" })).toBeInTheDocument();
     });
 
+    it("labels individual replies when the verified speaker changes", () => {
+        vi.mocked(useChat).mockReturnValue({
+            messages: [
+                { id: "first", role: "assistant", metadata: { authorChatSpeaker: "Kai Wells" }, parts: [{ type: "text", text: "A first reply" }] },
+                { id: "second", role: "assistant", metadata: { authorChatSpeaker: "Amina Lake" }, parts: [{ type: "text", text: "A second reply" }] },
+            ],
+            sendMessage: vi.fn(), status: "ready", error: null,
+        } as unknown as ReturnType<typeof useChat>);
+        render(<AuthorChat {...defaultProps} chatSpeaker="Kai Wells" />);
+        expect(screen.getByRole("dialog", { name: "Chat with Amina Lake persona" })).toBeInTheDocument();
+        expect(screen.getByText("Kai Wells")).toBeInTheDocument();
+        expect(screen.getAllByText("Amina Lake")).toHaveLength(2);
+    });
+
     it("keeps the failed question retryable without presenting its partial answer as complete", async () => {
         const regenerate = vi.fn();
         const setMessages = vi.fn();

@@ -6,6 +6,15 @@ const args = { contentId:'book', title:'Current source', contextText:'The ledger
 const selector = vi.mocked(selectPersonalEvidence, { partial: true });
 beforeEach(() => vi.resetAllMocks());
 describe('author evidence admission', () => {
+    it('keeps the topic for an attached why question', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, question: 'When should a group hold planning meetings, and why?' });
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
+            'When should a group hold planning meetings?',
+            'Earlier clause for reference: When should a group hold planning meetings?\nCurrent question: why?',
+        ]);
+    });
+
     it('passes supported questions without substituting internal assessment prose', async () => {
         selector.mockResolvedValue({ ids: ['source_segment:book'] });
         expect(await checkAuthorEvidence({...args, question:'Why was the ledger moved?'})).toBeNull();

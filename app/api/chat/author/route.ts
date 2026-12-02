@@ -3,7 +3,7 @@ import { withChatDeadline, CHAT_INCOMPLETE_MESSAGE } from "@/lib/server/chat-dea
 import { withAiSpendingScope, markAiSpendingAuthenticated, aiSpendingFailureResponse, reserveAiProviderCall } from "@/lib/server/ai-spending";
 import { isAuthSessionMissingError, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
-import { getContentChatSpeaker } from "@/lib/content-contributors";
+import { getAuthorChatVoice, getContentSpeakerCredits, nameComparisonSpeaker } from "@/lib/content-contributors";
 import { aiRateLimit } from "@/lib/server/ai-rate-limit";
 import { afterResponse } from "@/lib/server/after-response";
 import { createClient } from "@/lib/supabase/server";
@@ -335,12 +335,10 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         if (questionContext.contextMissing) {
             return retrievalTextResponse("Which idea from this source are you asking about? Name it and I can check what the source says.", "ui");
         }
-        const resolvedQuestion = questionContext.semanticQuestion;
-
         const catalog = supabase as unknown as SupabaseClient<Database>;
         const [{ data: source, error: sourceError }, { data: segments, error: segError }] = await Promise.all([
             catalog.from("content_item")
-                .select("author, title, type, content_contributor(name, is_default_speaker)")
+                .select("author, title, type, content_contributor(name, role, position, is_default_speaker)")
                 .eq("id", contentId).eq("status", "verified").is("deleted_at", null)
                 .abortSignal(signal).maybeSingle(),
             catalog.from("segment")
@@ -359,11 +357,18 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         if (!source || !segmentRows.some((segment) => segment.markdown_body.trim())) {
             return retrievalTextResponse("I don't have source material for this work yet, so I can't answer from its text.", "ui");
         }
-        const availableContext = buildSourceContext(segmentRows, questionContext.embeddingQuestion);
         const contentTitle = source.title;
-        const speakerName = getContentChatSpeaker(source);
-        const authorName = questionContext.authorUseNeutralNarrator ? "a neutral narrator of this source"
-            : speakerName ?? "a neutral narrator of this source";
+        const voice = getAuthorChatVoice(source, allMessages.filter(message => message.role === "user").map(message => message.content),
+            questionContext.isContextual);
+        const speakerName = voice.speaker;
+        const replySpeaker = voice.comparison || questionContext.authorUseNeutralNarrator ? null : speakerName;
+        const authorName = replySpeaker ?? "a neutral narrator of this source";
+        const originalQuestion = questionContext.currentQuestion;
+        const currentQuestion = voice.comparison && speakerName ? nameComparisonSpeaker(originalQuestion, speakerName) : originalQuestion;
+        const resolveComparison = (question: string) => currentQuestion !== originalQuestion && question.endsWith(originalQuestion)
+            ? question.slice(0, -originalQuestion.length) + currentQuestion : question;
+        const resolvedQuestion = resolveComparison(questionContext.semanticQuestion);
+        const availableContext = buildSourceContext(segmentRows, resolveComparison(questionContext.embeddingQuestion));
 
         if (!process.env.OPENAI_API_KEY) {
             logApiError({ requestId, route: "/api/chat/author", message: "API Keys not configured", error: new Error("Missing env") });
@@ -407,9 +412,10 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         let evidence: Awaited<ReturnType<typeof checkAuthorEvidence>>;
         try {
             evidence = await checkAuthorEvidence({ contentId, title: contentTitle, contextText: availableContext,
-                question: resolvedQuestion, currentQuestion: questionContext.currentQuestion, speakerName,
+                question: resolvedQuestion, currentQuestion, speakerName,
+                neutralNarration: replySpeaker === null,
                 scopeToCausalPassages: questionContext.authorResolvedAction,
-                contributors: source.content_contributor?.map(contributor => contributor.name), signal });
+                contributors: getContentSpeakerCredits(source).map(contributor => contributor.name), signal });
         } catch (error) {
             const failure = aiSpendingFailureResponse(error);
             if (failure) return failure;
@@ -479,6 +485,7 @@ Rules:
         });
 
         return result.toUIMessageStreamResponse({
+            messageMetadata: ({ part }) => part.type === "start" ? { authorChatSpeaker: replySpeaker } : undefined,
             onError: (error) => {
                 logApiError({ requestId, route: "/api/chat/author", message: "AI generation stream failed", error });
                 return CHAT_INCOMPLETE_MESSAGE;
