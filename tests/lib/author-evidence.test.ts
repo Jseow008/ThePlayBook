@@ -148,6 +148,14 @@ describe('author evidence admission', () => {
         expect(selector.mock.calls[1][0].candidates.map(candidate => candidate.fields[0].text)).toEqual([comparison, unrelated]);
     });
 
+    it('uses the selected causal passage without attributing an adjacent event’s rationale', async () => {
+        const available = '## First decision\nMira put the maps inside because rain was expected.\n\n---\n\n## Second decision\nJules moved the chairs because the floor was wet.';
+        const question = 'Earlier user requests:\n1. Where did Jules move the chairs?\nCurrent request:\nWhy did Jules move the chairs?';
+        selector.mockResolvedValueOnce({ ids: ['source_segment:book:1'] });
+        await expect(checkAuthorEvidence({ ...args, contextText: available, question, currentQuestion: 'What prompted him to do that?', scopeToCausalPassages: true }))
+            .resolves.toEqual({ sourceContext: '## Second decision\nJules moved the chairs because the floor was wet.' });
+    });
+
     it('checks the actual attribution of a concept independently of a proposed speaker', async () => {
         const credit = 'Who does the source identify as the person who introduced the route model?';
         selector.mockImplementation(async ({ question }) => ({
@@ -156,6 +164,24 @@ describe('author evidence admission', () => {
         await expect(checkAuthorEvidence({ ...args,
             question: 'Was Jules the researcher who introduced the route model, and what does the route model describe?',
         })).resolves.toMatchObject({ answerQuestion: `${credit}\nwhat does the route model describe?` });
+    });
+
+    it('keeps the named concept in a dependent follow-up without taking the proposed credit as a premise', async () => {
+        const credit = 'Who does the source identify as the person who introduced the route model?';
+        const concept = 'when is the route model useful?';
+        selector.mockImplementation(async ({ question }) => ({ ids: question === credit || question === concept ? ['source_segment:book'] : [] }));
+        await expect(checkAuthorEvidence({ ...args,
+            question: 'Was Jules the researcher who introduced the route model, and when is it useful?',
+        })).resolves.toMatchObject({ answerQuestion: `${credit}\n${concept}` });
+    });
+
+    it('checks a yes-or-no question about a missing date separately from a supported researcher', async () => {
+        const question = 'Who introduced the route model, and did the authors give a date for the first use?';
+        selector.mockImplementation(async ({ question }) => ({ ids: question.startsWith('Who introduced') ? ['source_segment:book'] : [] }));
+        await expect(checkAuthorEvidence({ ...args, question })).resolves.toMatchObject({
+            answerQuestion: 'Who introduced the route model?',
+            limitations: ['The source doesn’t establish an answer to “did the authors give a date for the first use?”'],
+        });
     });
 
     it('carries the subjects forward in a dependent difference question', async () => {

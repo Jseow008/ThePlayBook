@@ -15,16 +15,35 @@ const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:(?:was|is) (?:the )?(?:exact )?(?:wor
 const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
 const AUTHOR_CHAT_CAUSAL_LEAD = /^(?:why (?:(?:exactly|specifically) )?(?:did|does|do|would|might|should) |what (?:made|prompted|led) )/i;
 const AUTHOR_CHAT_CAUSAL_SUBJECT = /^(?:[\p{L}\p{M}]+(?:['’.-][\p{L}\p{M}]+)? ){1,5}$/u;
-const AUTHOR_CHAT_ACTION_REFERENCE = /\b(?:do|choose|pick|make|take|decide on|go with|recommend|suggest) (?:it|(?:that|this)(?: (?:choice|decision|move|step|option))?)[.?!]*$/i;
+const AUTHOR_CHAT_REPORTED_ACTION = /^(?:what|when|where|why|how) did (?!you\b|I\b|we\b)\p{L}/iu;
+const AUTHOR_CHAT_ACTION_REFERENCE = /\b(?:do|choose|pick|make|take|decide on|go with|recommend|suggest) (?:it|(?:that|this)(?: (?:choice|decision|move|step|option|(?:(?:meeting|office|workplace) )?(?:setup|arrangement|format)))?)[.?!]*$/i;
 const AUTHOR_CHAT_DECISION_REFERENCE = /^what (?:prompted|motivated|explains|led to) (?:that|this) (?:choice|decision|move|step|action|recommendation|suggestion)[.?!]*$/i;
 const AUTHOR_CHAT_GUIDANCE_TOPIC = /\b(?:should|advice|advis(?:e|es|ed)|recommend(?:s|ed|ation)?|suggest(?:s|ed)?)\b/i;
+const AUTHOR_CHAT_REASON_TOPIC = /^what (?:was|is) ([^?\n]+?)['’]s (?:reason|rationale) for ([^?\n]+)\?$/i;
+const AUTHOR_CHAT_EVENT_TOPIC = /^([Ww]here|[Ww]hen) did (\p{Lu}[\p{L}\p{M}’'-]*(?: \p{Lu}[\p{L}\p{M}’'-]*)*) [^?\n]+\?$/u;
 const AUTHOR_CHAT_NAMED_TOPIC = /\b(?:this|that) (?:topic|idea|point|theme)\s*:\s*(?=\S)/gi;
 
-function isAuthorCausalReference(inquiry: string) {
+function authorCausalSubject(inquiry: string) {
     const causalAction = inquiry.replace(AUTHOR_CHAT_CAUSAL_LEAD, "");
     const action = causalAction !== inquiry ? AUTHOR_CHAT_ACTION_REFERENCE.exec(causalAction) : null;
-    return AUTHOR_CHAT_DECISION_REFERENCE.test(inquiry)
-        || (action !== null && AUTHOR_CHAT_CAUSAL_SUBJECT.test(causalAction.slice(0, action.index)));
+    const subject = action ? causalAction.slice(0, action.index) : "";
+    return AUTHOR_CHAT_CAUSAL_SUBJECT.test(subject) ? subject.trim() : null;
+}
+
+function isAuthorCausalReference(inquiry: string) {
+    return AUTHOR_CHAT_DECISION_REFERENCE.test(inquiry) || authorCausalSubject(inquiry) !== null;
+}
+
+function resolveAuthorCause(topic: string, subject: string | null): string | undefined {
+    const reason = AUTHOR_CHAT_REASON_TOPIC.exec(topic);
+    const event = AUTHOR_CHAT_EVENT_TOPIC.exec(topic);
+    const previousActor = reason?.[1] ?? event?.[2];
+    if (!previousActor) return;
+    const actor = subject?.replace(/ to$/i, "").toLowerCase();
+    if (actor && !/^(?:he|she|they|him|her|them)$/.test(actor) && actor !== previousActor.toLowerCase()) return;
+    if (reason) return `What reason does the source give for ${reason[2]}?`;
+    const choice = event?.[1].toLowerCase() === "where" ? "choice of location" : "timing";
+    return `What reason does the source give for ${previousActor}’s ${choice} in reader question 1?`;
 }
 
 function isAuthorChatReference(question: string) {
@@ -97,11 +116,17 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
     const userTurns = messages.slice(-20).filter((message) => message.role === "user");
     const currentQuestion = userTurns.at(-1)?.content ?? "";
     const isContextual = refersToEarlierTurn(currentQuestion, authorChat);
+    const inquiry = currentQuestion.trim().replace(AUTHOR_CHAT_LEAD_IN, "");
+    const actionSubject = authorChat ? authorCausalSubject(inquiry) : null;
+    const authorUseNeutralNarrator = authorChat && (actionSubject !== null
+        ? !/^(?:I|you|we|me|us)(?: to)?$/i.test(actionSubject)
+        : AUTHOR_CHAT_REPORTED_ACTION.test(inquiry));
     const inventoryFollowup = isLibraryAuthorFollowup(currentQuestion);
     const requiresPassageEvidence = isContextual && (
         /\b(support|supports|supporting|cite|perspective|theme|idea|compare|contrast|overlap|evidence|passage|quote|quotation|extract)\b/i.test(currentQuestion)
         || (!inventoryFollowup && /\b(sources?)\b/i.test(currentQuestion)));
-    const base = { currentQuestion, semanticQuestion: currentQuestion, embeddingQuestion: currentQuestion, isContextual, contextMissing: false, requiresPassageEvidence };
+    const base = { currentQuestion, semanticQuestion: currentQuestion, embeddingQuestion: currentQuestion, isContextual,
+        contextMissing: false, requiresPassageEvidence, authorUseNeutralNarrator, authorResolvedAction: false };
     if (!isContextual) return base;
 
     const prior: string[] = [];
@@ -118,11 +143,11 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
         }
     }
     if (!foundTopic) return { ...base, contextMissing: true };
-    const asksAboutGuidance = authorChat && AUTHOR_CHAT_GUIDANCE_TOPIC.test(topicRequest)
-        && isAuthorCausalReference(currentQuestion.trim().replace(AUTHOR_CHAT_LEAD_IN, ""));
-    const retrievalQuestion = asksAboutGuidance
-        ? "What reason does the source give for the recommendation in reader question 1?"
-        : resolveRecordReference(currentQuestion, topicRequest);
+    const causalQuestion = authorChat && isAuthorCausalReference(inquiry);
+    const resolvedCause = causalQuestion ? resolveAuthorCause(topicRequest, actionSubject) : undefined;
+    const asksAboutGuidance = causalQuestion && AUTHOR_CHAT_GUIDANCE_TOPIC.test(topicRequest);
+    const retrievalQuestion = asksAboutGuidance ? "What reason does the source give for the recommendation in reader question 1?"
+        : resolvedCause ?? resolveRecordReference(currentQuestion, topicRequest);
     const priorQuestions = prior.map((question, index) => `${index + 1}. ${question}`).join("\n");
     const topicContext = authorChat
         ? "The current question refers to the topic of reader question 1 below. Later reader questions may narrow that topic. Use these questions to identify intent only. Check the source for facts.\n"
@@ -133,6 +158,7 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
     // fragment is worse than asking the user to restate the topic explicitly.
     return semanticQuestion.length <= MAX_SEMANTIC_QUESTION_CHARACTERS
         // Embeddings search for the user's topic, not the selector's grounding instructions.
-        ? { ...base, semanticQuestion, embeddingQuestion: [...prior, retrievalQuestion].join("\n") }
+        ? { ...base, semanticQuestion, embeddingQuestion: [...prior, retrievalQuestion].join("\n"),
+            authorResolvedAction: Boolean(resolvedCause) && !asksAboutGuidance }
         : { ...base, contextMissing: true };
 }

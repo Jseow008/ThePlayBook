@@ -531,6 +531,27 @@ describe('Author Chat API', () => {
     });
 
     it.each([
+        ["Why did they do that?", "a neutral narrator of this source"],
+        ["What did the relay team give the runners?", "a neutral narrator of this source"],
+        ["Why did you do that?", "Amina Lake"],
+        ["What did you give the runners?", "Amina Lake"],
+    ])("uses the reader's requested perspective for %s", async (question, voice) => {
+        source.mockReturnValueOnce({
+            data: { title: "The Relay", author: "Amina Lake", type: "book", content_contributor: [] }, error: null,
+        });
+        const response = await POST(new NextRequest("http://localhost/api/chat/author", {
+            method: "POST", headers: { "x-evidence-protocol": "ui" },
+            body: JSON.stringify({ ...validBody, messages: [
+                { role: "user", content: "How were the meters used in the relay?" },
+                { role: "assistant", content: "The team put them on the runners." },
+                { role: "user", content: question },
+            ] }),
+        }));
+        expect(response.status).toBe(200);
+        expect(vi.mocked(streamText).mock.lastCall?.[0]?.system).toContain(`You are ${voice}, speaking about "The Relay".`);
+    });
+
+    it.each([
         ['Discussion lets participants trade suggestions.', 'Relevant remarks in the source come from Amina Lake.'],
         ['Amina said discussion lets participants trade suggestions.', ''],
     ])('retains verified speaker attribution in the delivered stream', async (answer, attribution) => {

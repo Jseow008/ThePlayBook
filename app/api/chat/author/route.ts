@@ -362,7 +362,8 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         const availableContext = buildSourceContext(segmentRows, questionContext.embeddingQuestion);
         const contentTitle = source.title;
         const speakerName = getContentChatSpeaker(source);
-        const authorName = speakerName ?? "a neutral narrator of this source";
+        const authorName = questionContext.authorUseNeutralNarrator ? "a neutral narrator of this source"
+            : speakerName ?? "a neutral narrator of this source";
 
         if (!process.env.OPENAI_API_KEY) {
             logApiError({ requestId, route: "/api/chat/author", message: "API Keys not configured", error: new Error("Missing env") });
@@ -407,6 +408,7 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         try {
             evidence = await checkAuthorEvidence({ contentId, title: contentTitle, contextText: availableContext,
                 question: resolvedQuestion, currentQuestion: questionContext.currentQuestion, speakerName,
+                scopeToCausalPassages: questionContext.authorResolvedAction,
                 contributors: source.content_contributor?.map(contributor => contributor.name), signal });
         } catch (error) {
             const failure = aiSpendingFailureResponse(error);

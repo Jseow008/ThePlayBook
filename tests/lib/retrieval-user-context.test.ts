@@ -132,6 +132,37 @@ describe("Author Chat follow-ups with an implicit reference", () => {
     });
 
     it.each([
+        ["Why did they do that?", true],
+        ["What made her choose that?", true],
+        ["Why did you choose that?", false],
+        ["What prompted you to do that?", false],
+    ])("preserves the actor perspective in an Author Chat follow-up: %s", (question, neutral) => {
+        expect(contextualizeUserQuestion([user("What choice was made about running in the relay?"), user(question)], options))
+            .toMatchObject({ contextMissing: false, authorUseNeutralNarrator: neutral });
+    });
+
+    it.each([
+        ["What was the relay team’s reason for testing runner positions with the wind meters?", "What made the relay team choose that?",
+            "What reason does the source give for testing runner positions with the wind meters?"],
+        ["Where did Lila North move the coaching sessions?", "What prompted her to do that?",
+            "What reason does the source give for Lila North’s choice of location in reader question 1?"],
+        ["When did Lila North move the coaching sessions?", "What prompted her to do that?",
+            "What reason does the source give for Lila North’s timing in reader question 1?"],
+        ["What do you recommend for difficult team decisions?", "Why did you choose that meeting setup?",
+            "What reason does the source give for the recommendation in reader question 1?"],
+    ])("resolves the question to the reported action or recommendation: %s", (anchor, question, resolved) => {
+        const result = contextualizeUserQuestion([user(anchor), user(question)], options);
+        expect(result).toMatchObject({ contextMissing: false, currentQuestion: question, embeddingQuestion: `${anchor}\n${resolved}` });
+        expect(result.semanticQuestion.endsWith(resolved)).toBe(true);
+    });
+
+    it("does not resolve a new named actor to the prior actor’s event", () => {
+        const question = "Why did Tess Vale do that?";
+        const result = contextualizeUserQuestion([user("Where did Lila North move the coaching sessions?"), user(question)], options);
+        expect(result.semanticQuestion.endsWith(question)).toBe(true);
+    });
+
+    it.each([
         "Why do you argue that confidence requires competence?",
         "Why did you choose that method for organizing notes?",
         "How does this work affect leadership training?",
