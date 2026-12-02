@@ -567,6 +567,17 @@ describe('Author Chat API', () => {
         expect(options?.system).not.toContain('when the decision was made');
     });
 
+    it('passes the evidence-selected comparison sections to the answer model', async () => {
+        const sourceContext = '## Comparison\nThe northern route takes twice as long.';
+        vi.mocked(checkAuthorEvidence).mockResolvedValueOnce({ sourceContext });
+        const response = await POST(new NextRequest('http://localhost/api/chat/author', {
+            method: 'POST', headers: { 'x-evidence-protocol': 'ui' }, body: JSON.stringify(validBody),
+        }));
+        expect(response.status).toBe(200);
+        const system = vi.mocked(streamText).mock.lastCall?.[0]?.system;
+        expect(system).toContain(`<SOURCE_MATERIAL_START>\n${sourceContext}\n<SOURCE_MATERIAL_END>`);
+    });
+
     it.each([
         "How can ego get in the way of doing that after a victory?",
         "After a big win, what would stop someone from remaining that kind of learner?",

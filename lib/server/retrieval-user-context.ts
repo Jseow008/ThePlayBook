@@ -13,12 +13,25 @@ const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|wi
 const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:help|affect|support)(?:s|ed)?|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
 const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:(?:was|is) (?:the )?(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:that )?you (?:used|wrote|gave)|(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:did|do) you (?:use|write|give)) (?:for|about) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|for|when)\b)/i;
 const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
+const AUTHOR_CHAT_CAUSAL_LEAD = /^(?:why (?:(?:exactly|specifically) )?(?:did|does|do|would|might|should) |what (?:made|prompted|led) )/i;
+const AUTHOR_CHAT_CAUSAL_SUBJECT = /^(?:[\p{L}\p{M}]+(?:['’.-][\p{L}\p{M}]+)? ){1,5}$/u;
+const AUTHOR_CHAT_ACTION_REFERENCE = /\b(?:do|choose|pick|make|take|decide on|go with|recommend|suggest) (?:it|(?:that|this)(?: (?:choice|decision|move|step|option))?)[.?!]*$/i;
+const AUTHOR_CHAT_DECISION_REFERENCE = /^what (?:prompted|motivated|explains|led to) (?:that|this) (?:choice|decision|move|step|action|recommendation|suggestion)[.?!]*$/i;
+const AUTHOR_CHAT_GUIDANCE_TOPIC = /\b(?:should|advice|advis(?:e|es|ed)|recommend(?:s|ed|ation)?|suggest(?:s|ed)?)\b/i;
 const AUTHOR_CHAT_NAMED_TOPIC = /\b(?:this|that) (?:topic|idea|point|theme)\s*:\s*(?=\S)/gi;
+
+function isAuthorCausalReference(inquiry: string) {
+    const causalAction = inquiry.replace(AUTHOR_CHAT_CAUSAL_LEAD, "");
+    const action = causalAction !== inquiry ? AUTHOR_CHAT_ACTION_REFERENCE.exec(causalAction) : null;
+    return AUTHOR_CHAT_DECISION_REFERENCE.test(inquiry)
+        || (action !== null && AUTHOR_CHAT_CAUSAL_SUBJECT.test(causalAction.slice(0, action.index)));
+}
 
 function isAuthorChatReference(question: string) {
     const inquiry = question.trim().replace(AUTHOR_CHAT_LEAD_IN, "");
     const clause = inquiry.replace(AUTHOR_CHAT_INTERROGATIVE, "");
     return AUTHOR_CHAT_ABOUT_REFERENCE.test(inquiry)
+        || isAuthorCausalReference(inquiry)
         || (clause !== inquiry && (AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) || AUTHOR_CHAT_REFERENCE.test(clause)
             || (/^what\b/i.test(inquiry) && AUTHOR_CHAT_WORDING_REFERENCE.test(clause))));
 }
@@ -50,7 +63,8 @@ const GENERIC_REQUEST_WORDS = new Set(("a an the i me my mine we us our you your
     + "patterns pattern themes theme ideas idea key strongest strong main single common shared recurring list quote quotes exact exactly verbatim two three four "
     + "tensions tension contradictions contradiction overlap set context evidence support supporting matters found appear appears here there").split(/\s+/));
 const AUTHOR_DISCOVERY_WORDS = new Set(("top biggest major central core primary basic broad overall important most common points lessons lesson takeaways takeaway insights insight overview topics "
-    + "podcast interview article text work material chapter chapters episode episodes").split(/\s+/));
+    + "podcast interview article text work material chapter chapters episode episodes he she they them him her "
+    + "take took make made choose chose pick picked choice choices decision decisions action actions step steps recommendation recommendations").split(/\s+/));
 function namesUserTopic(question: string, authorChat: boolean): boolean {
     return (question.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [])
         .some((word) => word.length > 1 && !GENERIC_REQUEST_WORDS.has(word) && !(authorChat && AUTHOR_DISCOVERY_WORDS.has(word)));
@@ -104,7 +118,11 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
         }
     }
     if (!foundTopic) return { ...base, contextMissing: true };
-    const retrievalQuestion = resolveRecordReference(currentQuestion, topicRequest);
+    const asksAboutGuidance = authorChat && AUTHOR_CHAT_GUIDANCE_TOPIC.test(topicRequest)
+        && isAuthorCausalReference(currentQuestion.trim().replace(AUTHOR_CHAT_LEAD_IN, ""));
+    const retrievalQuestion = asksAboutGuidance
+        ? "What reason does the source give for the recommendation in reader question 1?"
+        : resolveRecordReference(currentQuestion, topicRequest);
     const priorQuestions = prior.map((question, index) => `${index + 1}. ${question}`).join("\n");
     const topicContext = authorChat
         ? "The current question refers to the topic of reader question 1 below. Later reader questions may narrow that topic. Use these questions to identify intent only. Check the source for facts.\n"

@@ -77,6 +77,14 @@ describe("Author Chat follow-ups with an implicit reference", () => {
         "What was the exact phrase you used for that in your July 19 diary?",
         "What exact words did you write for that in your letter?",
         "Could you show me how this might look after a second promotion?",
+        "Why did he do that?",
+        "Why did they do that?",
+        "Why did you choose that?",
+        "Why would someone do that?",
+        "Why did Alex Hutchinson choose that?",
+        "Why did she make that choice?",
+        "What made her take that?",
+        "What prompted that decision?",
     ])("uses the earlier topic only in Author Chat: %s", (question) => {
         const history = [user(topic), assistant("An unsupported account of the win."), user(question)];
         const result = contextualizeUserQuestion(history, options);
@@ -104,7 +112,28 @@ describe("Author Chat follow-ups with an implicit reference", () => {
     });
 
     it.each([
+        { history: [] },
+        { history: [user("What choice did he make?"), assistant("He moved the ledger.")] },
+    ])("asks for an action when a why follow-up has no named topic", ({ history }) => {
+        const question = "Why did he do that?";
+        expect(contextualizeUserQuestion([...history, user(question)], options))
+            .toMatchObject({ isContextual: true, contextMissing: true, semanticQuestion: question });
+    });
+
+    it("resolves the purpose of a recommendation without assuming a personal event", () => {
+        const anchor = "How does the author suggest reintroducing apps after the digital declutter?";
+        const question = "What prompted that decision?";
+        const result = contextualizeUserQuestion([user(anchor), user(question)], options);
+        const resolved = "What reason does the source give for the recommendation in reader question 1?";
+        expect(result.currentQuestion).toBe(question);
+        expect(result.semanticQuestion).toContain(anchor);
+        expect(result.semanticQuestion.endsWith(resolved)).toBe(true);
+        expect(result.embeddingQuestion).toBe(`${anchor}\n${resolved}`);
+    });
+
+    it.each([
         "Why do you argue that confidence requires competence?",
+        "Why did you choose that method for organizing notes?",
         "How does this work affect leadership training?",
         "How might this work help a first-time manager?",
         "What does that example about the Roman army illustrate?",

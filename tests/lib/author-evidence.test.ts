@@ -115,6 +115,80 @@ describe('author evidence admission', () => {
         expect(selector.mock.calls[1][0].question).toContain('Current question: which of his opinions changed?');
     });
 
+    it('preserves a dependent comparison while verifying its proposed speaker separately', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: ['source_segment:book'] });
+        const question = 'Was Jules the guest who compared how long the north and south routes took? What was that comparison?';
+        const scope = 'What does the source say when comparing how long the north and south routes took? Name the people explicitly credited for the relevant actions or remarks, if the source identifies them.';
+        expect(await checkAuthorEvidence({ ...args, question })).toMatchObject({ answerQuestion: scope });
+        expect(selector.mock.calls.map(([input]) => input.question)).toEqual([
+            'Was Jules the guest who compared how long the north and south routes took?',
+            scope,
+        ]);
+    });
+
+    it('retains a preceding topic for other dependent comparison questions', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const question = 'Where does the book discuss the north and south routes? What did that comparison show?';
+        await checkAuthorEvidence({ ...args, question });
+        expect(selector.mock.calls[1][0].question).toBe(
+            'Earlier clause for reference: Where does the book discuss the north and south routes?\nCurrent question: What did that comparison show?',
+        );
+    });
+
+    it('uses only verified comparison sections in generation', async () => {
+        const comparison = '## Routes\nMira compared the north and south routes.';
+        const unrelated = '## Travel\nJules discussed lodging.';
+        selector.mockImplementation(async ({ question }) => ({
+            ids: question.startsWith('What does the source say when comparing') ? ['source_segment:book:0'] : [],
+        }));
+        const question = 'Was Jules the guest who compared how long the north and south routes took? What was that comparison?';
+        expect(await checkAuthorEvidence({ ...args, question, contextText: `${comparison}\n\n---\n\n${unrelated}` })).toMatchObject({
+            sourceContext: comparison,
+        });
+        expect(selector.mock.calls[1][0].candidates.map(candidate => candidate.fields[0].text)).toEqual([comparison, unrelated]);
+    });
+
+    it('checks the actual attribution of a concept independently of a proposed speaker', async () => {
+        const credit = 'Who does the source identify as the person who introduced the route model?';
+        selector.mockImplementation(async ({ question }) => ({
+            ids: question === credit || question === 'what does the route model describe?' ? ['source_segment:book'] : [],
+        }));
+        await expect(checkAuthorEvidence({ ...args,
+            question: 'Was Jules the researcher who introduced the route model, and what does the route model describe?',
+        })).resolves.toMatchObject({ answerQuestion: `${credit}\nwhat does the route model describe?` });
+    });
+
+    it('carries the subjects forward in a dependent difference question', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, question: 'What do the north and south approaches mean, and how are they different?' });
+        expect(selector.mock.calls[1][0].question).toBe(
+            'Earlier clause for reference: What do the north and south approaches mean?\nCurrent question: how are they different?',
+        );
+    });
+
+    it('gives the documented rationale without assuming the origin of a method', async () => {
+        const question = 'Why did you choose that method for protecting the ledger?';
+        const answerQuestion = 'What rationale does the source give for using the method for protecting the ledger?';
+        selector.mockImplementation(async (input) => ({ ids: input.question === answerQuestion ? ['source_segment:book'] : [] }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toEqual({
+            answerQuestion,
+            limitations: ['The source doesn’t establish a personal reason for choosing that method.'],
+        });
+    });
+
+    it('applies the documented method rationale to one part of a compound question', async () => {
+        const question = 'Why did you choose that method for protecting the ledger, and what day did you start?';
+        const answerQuestion = 'What rationale does the source give for using the method for protecting the ledger?';
+        selector.mockImplementation(async (input) => ({ ids: input.question === answerQuestion ? ['source_segment:book'] : [] }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question })).toEqual({
+            answerQuestion,
+            limitations: [
+                'The source doesn’t establish a personal reason for choosing that method.',
+                'The source doesn’t establish an answer to “what day did you start?”',
+            ],
+        });
+    });
+
     it('answers for the period of study when the passage cannot substantiate the narrower place', async () => {
         selector.mockImplementation(async ({ question }) => ({ ids: question.includes('during your studies?') ? ['source_segment:book'] : [] }));
         const question = 'What did the scholarship pay for, and how did your outlook change there?';
