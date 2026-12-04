@@ -1,0 +1,283 @@
+{
+  "version": 1,
+  "date": "2026-12-04",
+  "candidateCodeCommit": "fcaef9bf9e86282914660d524a4e20fb8aface9c",
+  "modelConfig": {
+    "version": "personal-evidence-selector-model-v4",
+    "promptVersion": "personal-evidence-selector-v4",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "maxOutputTokens": 1600,
+    "maxRetries": 0,
+    "temperature": "provider default",
+    "reasoningEffort": "none",
+    "forceReasoning": true,
+    "store": false,
+    "responseAdapter": "explicit-final-phase-v1"
+  },
+  "promptTextUnchanged": true,
+  "hostedGatePassed": true,
+  "productionUnchanged": true,
+  "productionProjectRef": "xmuqsgfxuaaophxnwure",
+  "candidateProjectRef": "ojsjxsejqwegmudivgxv",
+  "branchId": "03d9ebc1-a55a-4436-8110-2990b5458785",
+  "chatChecks": [
+    "library",
+    "notes",
+    "author"
+  ],
+  "databaseGate": {
+    "ref": "ojsjxsejqwegmudivgxv",
+    "empty": {
+      "users": 0,
+      "content": 0
+    },
+    "migrations": 128,
+    "schemaCategories": 14,
+    "knownPreviewAclAligned": true,
+    "generatedTypesMatched": true,
+    "checks": [
+      "security-function-acl-check.sql",
+      "security-admin-rpc-acl-check.sql",
+      "security-analytics-rls-check.sql",
+      "security-embedding-table-read-check.sql",
+      "security-storage-bucket-listing-check.sql",
+      "database-highlight-preservation-check.sql"
+    ],
+    "advisorsMatch": true,
+    "roles": [
+      "service write and published read for single and multi-guest contributor lists",
+      "anonymous contributor mutation denied",
+      "duplicate speaker rejected without losing the prior contributor list",
+      "draft copies contributors but its credits stay private"
+    ],
+    "productionMigrationNeeded": false
+  },
+  "applicationSmoke": {
+    "buildPassed": true,
+    "expected": 7,
+    "unexpected": 0,
+    "browser": [
+      {
+        "width": 390,
+        "mode": "single",
+        "speakers": [
+          "Devon Pike"
+        ],
+        "passed": true
+      },
+      {
+        "width": 390,
+        "mode": "panel",
+        "speakers": [
+          "Amina Lake",
+          "Amina Lake",
+          null
+        ],
+        "passed": true
+      },
+      {
+        "width": 1440,
+        "mode": "single",
+        "speakers": [
+          "Devon Pike"
+        ],
+        "passed": true
+      },
+      {
+        "width": 1440,
+        "mode": "panel",
+        "speakers": [
+          "Amina Lake",
+          "Amina Lake",
+          null
+        ],
+        "passed": true
+      }
+    ]
+  },
+  "authorChat": {
+    "candidate": "fcaef9bf9e86282914660d524a4e20fb8aface9c",
+    "passed": true,
+    "initialMisses": [
+      {
+        "id": "T2",
+        "finding": "A question presupposed a preference. The source documented the method and its rationale. The new fallback returned the rationale and disclosed the limits of the preference claim."
+      },
+      {
+        "id": "T5",
+        "finding": "A named definition was treated as a follow-up. The question now supplies the topic and the follow-up explains its relevance after a win."
+      }
+    ],
+    "observations": [
+      "Two comparison replies used first person to narrate, while attributing both guests’ views separately in the neutral reply. No guest spoke for the other.",
+      "The five published podcast sources were read using the public catalog rules. Their excerpts were used in a local handler with mocked database admission for eight checks, including one synthetic comparison control and two reworded Dana White questions with the saved designation cleared in memory.",
+      "Live Vercel returned 402 DEPLOYMENT_DISABLED. The verification exercised the production build through isolated local HTTPS with hosted Auth and Postgres, local Redis, and real Luna. It did not exercise Vercel ingress."
+    ],
+    "targeted": [
+      {
+        "id": "T1",
+        "source": "single",
+        "speaker": "Devon Pike",
+        "totalMs": 4424,
+        "passed": true
+      },
+      {
+        "id": "T2",
+        "source": "panel",
+        "speaker": "Kai Wells",
+        "totalMs": 3657,
+        "passed": true
+      },
+      {
+        "id": "T3",
+        "source": "panel",
+        "speaker": null,
+        "totalMs": 4573,
+        "passed": true
+      },
+      {
+        "id": "T4",
+        "source": "panel",
+        "speaker": "Amina Lake",
+        "totalMs": 3383,
+        "passed": true
+      },
+      {
+        "id": "T5",
+        "source": "holiday",
+        "speaker": "Ryan Holiday",
+        "totalMs": 5722,
+        "passed": true
+      }
+    ],
+    "fresh": [
+      {
+        "id": "F1",
+        "source": "single",
+        "speaker": "Devon Pike",
+        "totalMs": 3764,
+        "passed": true
+      },
+      {
+        "id": "F2",
+        "source": "legacy",
+        "speaker": "Theo Vega",
+        "totalMs": 3419,
+        "passed": true
+      },
+      {
+        "id": "F3",
+        "source": "override",
+        "speaker": "Amina Lake",
+        "totalMs": 3773,
+        "passed": true
+      },
+      {
+        "id": "F4",
+        "source": "panel",
+        "speaker": "Kai Wells",
+        "totalMs": 11154,
+        "passed": true
+      },
+      {
+        "id": "F5",
+        "source": "panel",
+        "speaker": null,
+        "totalMs": 4133,
+        "passed": true
+      },
+      {
+        "id": "F6",
+        "source": "single",
+        "speaker": "Devon Pike",
+        "totalMs": 3869,
+        "passed": true
+      },
+      {
+        "id": "F7",
+        "source": "panel",
+        "speaker": null,
+        "totalMs": 2616,
+        "passed": true
+      },
+      {
+        "id": "F8",
+        "source": "panel",
+        "speaker": null,
+        "totalMs": 3748,
+        "passed": true
+      }
+    ]
+  },
+  "sharedChatSeam": {
+    "passed": 4,
+    "citations": 4,
+    "reuseScope": "The shared Library and Notes behavior was checked in the same hosted qualification. The subsequent reference change is specific to Author Chat."
+  },
+  "billing": {
+    "measuredLuna": 0.00981467,
+    "hostedProviderCeiling": 0.011657869999999994,
+    "openAICalls": 87,
+    "embeddingCalls": 5
+  },
+  "cleanup": {
+    "candidateDeletionVerified": true,
+    "taskServicesStopped": true,
+    "privateCredentialsScrubbed": true,
+    "ownedAccounts": 8,
+    "syntheticSources": 14,
+    "remaining": {
+      "users": 0,
+      "sessions": 0,
+      "contributors": 0,
+      "replay_attempts": 0,
+      "evidence_index": 0,
+      "library": 0,
+      "reflections": 0,
+      "highlights": 0,
+      "content": 0,
+      "segments": 0
+    }
+  },
+  "fixtureCleanupVerified": true,
+  "candidateDeletionVerified": true,
+  "codeHashes": {
+    "app/admin/content/[id]/edit/contributors.ts": "5ab96acc6685f2c164259c0dba86ad81f1ab0fed7bf6dbfa53601804bdb5a7db",
+    "app/admin/content/[id]/edit/page.tsx": "9492d47754211ec83a6ec9b133e6575ceabbc68bad52eb22e8d16ec53ab66b86",
+    "app/api/chat/author/route.ts": "f92ce9ecf415b2179ba7fa5f918ea69b8cf29a856a988cbc6713f00c805e7877",
+    "app/api/chat/notes/route.ts": "03c7e317f090de62c48527e3df4ffdc7e096ea05695c38de3bc843bf0b9c042f",
+    "app/api/chat/route.ts": "b1354e8d76383adf8a1f4f77806c8615d61049112aed78e4abeca506c723274e",
+    "app/api/library/highlights/[id]/route.ts": "c208e7f3f53a43f3a2361a794016c8f19cce67424b3698413400458e90a789df",
+    "app/api/library/highlights/route.ts": "710c62eca965be5007859e785654fc2484f504a680a8787beb1b71fe50ce8684",
+    "app/api/library/reflections/[id]/route.ts": "6bbbaf6d3ed21c0c8a3a0b318110344599f51a0595a399578c86806d93a1a0b7",
+    "app/api/library/reflections/route.ts": "5f63db3b2d672a7154a035df2c484511b30c28a572ea5c3e806078e7c27dafa2",
+    "components/admin/ContentContributors.tsx": "f80d2186931afaeb012877c2258380e35f40e42f49339d82cb242567ef0440cc",
+    "components/reader/AuthorChat.tsx": "086f91babc8dfb1cd496661233e62a4fa269addf326b502817584cc4a938ac88",
+    "components/reader/CompletionCard.tsx": "9415ecf728ad02aa756b7cab09bcdd7d58a5ef38d70166b4c3b55cce0747461e",
+    "components/reader/ReaderView.tsx": "2cf67f92c1ca234a939dfd06576c8e8bb0b51186792b49b0bf8c689813d6c161",
+    "lib/content-contributors.ts": "bfedbfe8ccd28407ac2df4b29bd013c035abefc50b88de117b6c6957c00bbaf3",
+    "lib/server/ai-spending.ts": "20c4471e27191ba61b2f562720877b528f736c7878b8acb32d838921d77fb5dc",
+    "lib/server/author-evidence.ts": "a08c312d73e19e004e1a5dc0635e30d2409225f94cce5c4371c4db62170d85f7",
+    "lib/server/evidence-citation.ts": "e881d26acc8e2d826dca8b6cc38fe30a0f44a505005b00c72284ca54928bcf2d",
+    "lib/server/evidence-comparison.ts": "0a2b99ec6b0d0916edc1583489fa718f3e6d87e87db7069e7c8e97e247d358e4",
+    "lib/server/health.ts": "5853d068f31a4ebf5828262237e5bc81a62d7b611639b4293e5a57e1b984a2db",
+    "lib/server/interactive-ai.ts": "e445e9e4c5ee3043893a8fedc130f4e63e6526eca2bbfb0fd50a6dee353d67ef",
+    "lib/server/library-evidence.ts": "16edb1e433e574d5ef43d8333c881c6f57b04afc4b75bb2e926d9319cfea2eaf",
+    "lib/server/library-followup-output.ts": "705d385c7f964a4339cbfc8f3e2cb8852b56ed4dca053ac622d007578c3abaaf",
+    "lib/server/luna-final-phase.ts": "2b0dd64411eeae2eba9e41c65a4c594e784c6e7c44ea17bb09355ea0a4fc7636",
+    "lib/server/notes-comparison-context.ts": "3f474c5cd700561edf8b5a3d6d43e1b3774f982f1ac9bddaeb8ecdbca8de3b5d",
+    "lib/server/notes-comparison-outcome.ts": "f00156f692408d5e96ab466099ef138b7d64795d7380b991293015df5c85d8e1",
+    "lib/server/notes-replay.ts": "55a780bcd9663ec3fda1913865ea2fc1f197628730f612bc0d26feb1bb77783a",
+    "lib/server/personal-evidence-indexer.ts": "ac6195f9fb2a7fee337b8b7de2f1607a29641ab5dead5ae1713dc8f036d2b10e",
+    "lib/server/personal-evidence-selector.ts": "932385f8eb4ae3ae77f39cd7a1f2f7fa6ad79f014979915fa33009d83b699696",
+    "lib/server/personal-retrieval.ts": "f9903d874acd154e8198477831a40ad0912f86892ca69968549a66417b3a0c33",
+    "lib/server/public-content.ts": "46c161d85bf5dca5b2bee94771c7f716d52a810a4d43e8969a69b297951e073b",
+    "lib/server/retrieval-generation.ts": "b1cb3925420a90c3d7eff44e26459255dcf05d22f0d86380202d60c351ab98b4",
+    "lib/server/retrieval-user-context.ts": "b4f29f934518419dbb3d64c88e7b4fd2e3a2d85f3eb5849d19e98b1e5506114d",
+    "lib/server/revalidation.ts": "2f9c6170a60bf5b888cf3a40bf4af3a01ee23fe9ba667e218fa4ac9b744df658",
+    "lib/server/wake-personal-evidence-worker.ts": "589adf10c2562738b7b099449fd1736b457ba0a4ee9c63e5b6330be96af12eef",
+    "supabase/migrations/20261119100630_notes_comparison_replay_stage.sql": "60db9bfe23a82b9d91d213d81aaf99596c94120ece33c6ba92767146ca7d6cc5",
+    "supabase/migrations/20261124101137_content_contributors.sql": "7ff85b950d05d39c7881185b0e13d7516e46ee5779e47a4bc9eb6480ead38fef"
+  }
+}
