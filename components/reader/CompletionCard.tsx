@@ -104,7 +104,7 @@ export function CompletionCard({ contentRevision, contentId, title, author, chat
                     <button
                         type="button"
                         onClick={() => setShowChat(true)}
-                        aria-label={`Ask about this with ${authorName}'s AI persona`}
+                        aria-label={chatSpeaker === null ? "Discuss the source" : `Ask about this with ${chatSpeaker ?? authorName}'s AI persona`}
                         className="focus-ring flex min-h-[46px] flex-[1_1_210px] items-center justify-center gap-2 rounded-xl border border-border/60 bg-transparent px-3.5 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-card/60"
                     >
                         <MessageCircleQuestion className="size-[18px] shrink-0" aria-hidden="true" />

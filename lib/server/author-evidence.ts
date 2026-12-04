@@ -12,7 +12,12 @@ const APPLICATION_CONTEXT = "For an application to a hypothetical situation, che
 const REASON_ATTRIBUTION = /^what (?:did ([^?\n]+?) say (?:was|is) the reason|reason did ([^?\n]+?) give) for ([^?\n]+)\?$/i;
 const SOURCE_IDEA = /^(what (?:advice|caution|guidance|lesson|warning)) do you (?:give|offer) ((?:about|on) [^?\n]+)\?$/i;
 const ELLIPTICAL_REASON = /^what reason did [^?\n]+ give\?$/i;
-const FACET_REFERENCE = /\b(?:there|then|his|him|her|their|that idea|that view|that decision|the same (?:event|decision|view))\b|\b(?:did|does|was|were) (?:he|she|it|they)\b/i;
+const FACET_REFERENCE = /^why\?$|\b(?:there|then|his|him|her|their|that idea|that view|that decision|the same (?:event|decision|view))\b|\b(?:did|does|was|were) (?:he|she|it|they)\b/i;
+const COMPARISON_REFERENCE = /^(?:what (?:was|is) (?:that|this|the) comparison|what did (?:that|this|the) comparison (?:find|show|reveal)|how (?:(?:are|were) (?:they|the two) different|(?:do|did) (?:they|the two) (?:compare|differ)))\?$/i;
+const ATTRIBUTED_COMPARISON = /^(?:(?:was|is) [^?\n]+? who|(?:did|does) [^?\n]+?) (?:compare[ds]?|contrast(?:ed|s)?) ([^?\n]+)\?$/i;
+const CONCEPT_CREDIT = /^(?:was|is) [^?\n]+? (?:the )?(?:researcher|author|speaker|person|guest|host) who ((?:identified|introduced|coined|developed|discovered) ([^?\n]+))\?$/i;
+const CONCEPT_SUBJECT = /^((?:when|where|how|why|what) (?:exactly )?(?:is|was|does|did|can|could|would|might) )it\b/i;
+const SOURCE_SECTION_SEPARATOR = "\n\n---\n\n";
 const NAMED_SUBJECT = /\b[dD](?:id|oes) (\p{Lu}[\p{L}\p{M}'’-]*(?: \p{Lu}[\p{L}\p{M}'’-]*)*)(?=\s+\p{Ll})/u;
 const SUBJECT_REFERENCE = /\b(?:he|she|his|him)\b|\bher\b(?=\s+(?:own|views?|thinking|reason|choice|qualities|confidence|work|ideas?|beliefs?)\b)/gi;
 const SOURCE_HOST_QUESTION = /^who (?:hosted|hosts) (?:the|this) (?:talk|discussion|conversation|podcast|episode|interview|panel)\?$/i;
@@ -24,8 +29,10 @@ const EXACT_FEEDBACK = /\b(?:exact|verbatim|word[ -]for[ -]word)\b/i;
 const PRIVACY_LANGUAGE = /\b(?:privat(?:e|ely)|confidential(?:ly|ity)?|restricted access|only (?:the |their )?[^.!?\n]{1,35} (?:could |can )?(?:read|view|see|access))\b/i;
 const STUDY_REFERENCE = /\b(?:studies|studying|scholarship|bursary|tuition|school|university|college|academy|degree|education|course)\b/i;
 const OUTLOOK_CHANGE_THERE = /^(how did (?:your |(?:his|her|their) )?(?:outlook|views?|thinking|perspective|convictions?) change) there\?$/i;
-const QUESTION_PART_TOKENS = /"(?:\\.|[^"\\])*"|“[^”]*”|`[^`]*`|["“”`]|((?:\?\s+|,?\s+(?:and|but)\s+)(?=(?:who|what|when|where|why|how|which)\b))/gi;
+const QUESTION_PART_TOKENS = /"(?:\\.|[^"\\])*"|“[^”]*”|`[^`]*`|["“”`]|((?:\?\s+|,?\s+(?:and|but)\s+)(?=(?:who|what|when|where|why|how|which|did|does|do|was|were|is|are)\b))/gi;
 const QUALIFIED_PREFERENCE = /^(why (?:do|does) [^?\n]+?\b(?:prefer|favou?r)\b [^?\n]+?)(?:,? (?:when|while) (\p{L}+ing\b[^?\n]*))\?$/iu;
+const METHOD_PREFERENCE = /^why do you (?:prefer|favou?r) to ([^?\n]+)\?$/iu;
+const METHOD_CHOICE = /^why did [^?\n]+? (?:choose|pick|select|adopt) (?:that|this|the) (?:method|approach|practice|technique) ((?:for|of) [^?\n]+)\?$/i;
 const SPECIFIC_SITUATION = /[\p{N}"“”`]|\b(?:the|that|this|these|those|last|first|your|his|her|their)\b/iu;
 const SPEECH_ATTRIBUTION = /^(?::\s*\S|\s+(?:said|says|explained|explains|argued|argues|described|describes|noted|notes|stated|states|recalled|recalls|suggested|suggests)\b)/i;
 
@@ -48,6 +55,12 @@ function evidenceQuestionParts(question: string): string[] {
 function facetQuestion(part: string, precedingPart: string | undefined) {
     if (SOURCE_HOST_QUESTION.test(part)) return "Who does the source identify as the host?";
     if (!precedingPart) return part;
+    const comparisonReference = COMPARISON_REFERENCE.test(part);
+    // Resolve the subject of a comparison without carrying forward the proposed speaker.
+    const comparison = comparisonReference ? ATTRIBUTED_COMPARISON.exec(precedingPart) : null;
+    if (comparison) return `What does the source say when comparing ${comparison[1]}? Name the people explicitly credited for the relevant actions or remarks, if the source identifies them.`;
+    const concept = CONCEPT_SUBJECT.test(part) ? CONCEPT_CREDIT.exec(precedingPart) : null;
+    if (concept) return part.replace(CONCEPT_SUBJECT, (_, prefix: string) => prefix + concept[2]);
     const reason = ELLIPTICAL_REASON.test(part) ? REASON_ATTRIBUTION.exec(precedingPart) : null;
     if (reason) return `${part.slice(0, -1)} for ${reason[3]}?`;
     const subject = NAMED_SUBJECT.exec(precedingPart);
@@ -56,7 +69,7 @@ function facetQuestion(part: string, precedingPart: string | undefined) {
         if (resolved !== part && !FACET_REFERENCE.test(resolved)) return resolved;
     }
     // Supply a reference only when the second question explicitly depends on it.
-    return FACET_REFERENCE.test(part) ? `Earlier clause for reference: ${precedingPart}\nCurrent question: ${part}` : part;
+    return comparisonReference || FACET_REFERENCE.test(part) ? `Earlier clause for reference: ${precedingPart}\nCurrent question: ${part}` : part;
 }
 
 function facetAlternative(question: string, precedingPart: string | undefined, speakerName: string | null) {
@@ -70,6 +83,17 @@ function facetAlternative(question: string, precedingPart: string | undefined, s
     const method = PREFERRED_METHOD.exec(question);
     if (method) return { question: `What ${method[1]} does the source describe ${method[2]} using?`, requiresPrivacy: false,
         limitation: `The source describes ${quoteQuestion(method[2])}’s ${method[1]}. It doesn’t establish a preference between methods.` };
+    const preferredAction = speakerName ? METHOD_PREFERENCE.exec(question) : null;
+    if (preferredAction && !/\b(?:when|while|over|rather than|instead of|that|this|it)\b/i.test(preferredAction[1])) {
+        return { question: `What reason does the source give for ${speakerName} using this method: ${preferredAction[1]}?`, requiresPrivacy: false,
+            limitation: "The source doesn’t establish a preference between methods." };
+    }
+    const methodChoice = METHOD_CHOICE.exec(question);
+    if (methodChoice) return { question: `What rationale does the source give for using the method ${methodChoice[1]}?`, requiresPrivacy: false,
+        limitation: "The source doesn’t establish a personal reason for choosing that method." };
+    const conceptCredit = CONCEPT_CREDIT.exec(question);
+    if (conceptCredit) return { question: `Who does the source identify as the person who ${conceptCredit[1]}?`, requiresPrivacy: false,
+        limitation: `The source doesn’t support the proposed attribution in “${quoteQuestion(question)}”` };
 }
 
 function quoteQuestion(question: string) {
@@ -94,12 +118,14 @@ function attributedCandidates(contentId: string, title: string, text: string, co
     })).slice(0, 24);
 }
 
-type AuthorEvidenceAnswer = { speakers?: string[]; answerQuestion?: string; limitations?: string[] };
+type AuthorEvidenceAnswer = { speakers?: string[]; answerQuestion?: string; limitations?: string[]; sourceContext?: string };
 type FacetEvidence = { ids: readonly string[]; failure?: PersonalEvidenceSelectionError };
 
 /** Reuse the existing selector and its unchanged relationship/authority rules. */
 export async function checkAuthorEvidence(options: {
     contentId: string; title: string; contextText: string; question: string; currentQuestion?: string; speakerName: string | null;
+    scopeToCausalPassages?: boolean;
+    neutralNarration?: boolean;
     contributors?: readonly string[];
     signal: AbortSignal; generate?: PersonalEvidenceSelectionGenerator;
 }): Promise<string | AuthorEvidenceAnswer | null> {
@@ -122,8 +148,14 @@ export async function checkAuthorEvidence(options: {
     // Keep prior conversation used to resolve the topic, without the other asks in the current turn.
     const scopedQuestions = isolated ? scopes.map(scope => scope.evidenceQuestion)
         : [contextualQuestion.length <= MAX_QUESTION_CHARACTERS ? contextualQuestion : options.question];
-    const source: PersonalEvidenceSelectionCandidate[] = [{ id: `source_segment:${options.contentId}`, type: "source_segment",
-        title: options.title, fields: [{ name: "sourceText", text: options.contextText }] }];
+    const comparisonPair = isolated && parts.length === 2 && COMPARISON_REFERENCE.test(parts[1]) && ATTRIBUTED_COMPARISON.test(parts[0]);
+    const sections = comparisonPair || options.scopeToCausalPassages
+        ? options.contextText.split(/\n\n---\n\n(?=## )/)
+        : [options.contextText];
+    const source: PersonalEvidenceSelectionCandidate[] = sections.map((text, index) => ({
+        id: sections.length === 1 ? `source_segment:${options.contentId}` : `source_segment:${options.contentId}:${index}`,
+        type: "source_segment", title: options.title, fields: [{ name: "sourceText", text }],
+    }));
     const select = (question: string, candidates = source) => selectPersonalEvidence({
         questionCharacters: MAX_QUESTION_CHARACTERS,
         question, candidates, signal: options.signal, generate: options.generate,
@@ -142,7 +174,7 @@ export async function checkAuthorEvidence(options: {
     };
 
     const contributors = options.contributors ?? [];
-    const attributed = !options.speakerName && contributors.length > 1
+    const attributed = (options.neutralNarration || !options.speakerName) && contributors.length > 1
         ? attributedCandidates(options.contentId, options.title, options.contextText, contributors) : [];
     const independent = options.question === currentQuestion && parts.length === 0;
     const reason = independent ? REASON_ATTRIBUTION.exec(currentQuestion) : null;
@@ -174,7 +206,7 @@ export async function checkAuthorEvidence(options: {
     const speakers = attributed.filter(item => attribution?.ids.includes(item.candidate.id)).map(item => item.name);
     const attributionInfo = speakers.length ? { speakers } : null;
     const boundedApplication = !isolated && topic && CONTEXTUAL_APPLICATION.test(currentQuestion) && !SPECIFIC_APPLICATION.test(currentQuestion);
-    if (boundedApplication && attributionInfo) return attributionInfo;
+    if (boundedApplication && speakers.length) return attributionInfo;
     // Retry a failed read once only when no independent result can answer the reader.
     let results = initialResults;
     if (!results.some(result => result.ids.length) && !partial?.ids.length && !alternatives.some(Boolean)
@@ -185,7 +217,15 @@ export async function checkAuthorEvidence(options: {
     const privacyEvidencePossible = PRIVACY_LANGUAGE.test(options.contextText);
     // Anonymity alone does not establish who can see a response.
     const supported = results.map((result, index) => result.ids.length > 0 && (!facetPlans[index]?.requiresPrivacy || privacyEvidencePossible));
-    if (supported.every(Boolean)) return attributionInfo;
+    // Keep adjacent remarks out of the evidence for comparisons and resolved causal references.
+    const selectedSections = sections.length > 1
+        ? new Set(results.flatMap((result, index) => supported[index] ? result.ids : alternatives[index]?.evidence.ids ?? []))
+        : null;
+    const sourceContext = selectedSections?.size
+        ? source.filter(candidate => selectedSections.has(candidate.id)).map(candidate => candidate.fields[0].text).join(SOURCE_SECTION_SEPARATOR)
+        : undefined;
+    const answerEvidence = sourceContext ? { ...attributionInfo, sourceContext } : attributionInfo;
+    if (supported.every(Boolean)) return answerEvidence;
     const supportedParts = supported.flatMap((direct, index) => direct ? [scopes[index].answerQuestion] : alternatives[index]?.answerQuestion ?? []);
     if (supportedParts.length) {
         const limitations = supported.flatMap((direct, index) => {
@@ -194,7 +234,7 @@ export async function checkAuthorEvidence(options: {
             if (results[index].failure || checkedAlternatives[index]?.evidence.failure) return `I couldn’t verify this part of the question: “${question}”`;
             return alternatives[index]?.limitation ?? `The source doesn’t establish an answer to “${question}”`;
         });
-        return { ...attributionInfo, answerQuestion: supportedParts.join("\n"), limitations };
+        return { ...answerEvidence, answerQuestion: supportedParts.join("\n"), limitations };
     }
     const limitation = reason
         ? `The source doesn’t establish that ${quoteQuestion(reason[1] ?? reason[2])} gave a reason for ${quoteQuestion(reason[3])}.`

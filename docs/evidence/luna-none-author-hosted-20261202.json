@@ -1,0 +1,281 @@
+{
+  "version": 1,
+  "date": "2026-12-02",
+  "candidateCodeCommit": "74b8adc13cdd3576f1d9d67e6efc8b028c7531ce",
+  "modelConfig": {
+    "version": "personal-evidence-selector-model-v4",
+    "promptVersion": "personal-evidence-selector-v4",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "maxOutputTokens": 1600,
+    "maxRetries": 0,
+    "temperature": "provider default",
+    "reasoningEffort": "none",
+    "forceReasoning": true,
+    "store": false,
+    "responseAdapter": "explicit-final-phase-v1"
+  },
+  "promptTextUnchanged": true,
+  "hostedGatePassed": true,
+  "productionUnchanged": true,
+  "productionProjectRef": "xmuqsgfxuaaophxnwure",
+  "candidateProjectRef": "hwazlkfyayhnvblwektb",
+  "branchId": "f89e0fc7-49f9-4d86-a1a1-2a5019ea3259",
+  "chatChecks": [
+    "library",
+    "notes",
+    "author"
+  ],
+  "databaseGate": {
+    "ref": "hwazlkfyayhnvblwektb",
+    "empty": {
+      "users": 0,
+      "content": 0
+    },
+    "migrations": 128,
+    "schemaCategories": 14,
+    "knownPreviewAclAligned": true,
+    "generatedTypesMatched": true,
+    "checks": [
+      "security-function-acl-check.sql",
+      "security-admin-rpc-acl-check.sql",
+      "security-analytics-rls-check.sql",
+      "security-embedding-table-read-check.sql",
+      "security-storage-bucket-listing-check.sql",
+      "database-highlight-preservation-check.sql"
+    ],
+    "advisorsMatch": true,
+    "roles": [
+      "service write and published read for single and multi-guest contributor lists",
+      "anonymous contributor mutation denied",
+      "duplicate speaker rejected without losing the prior contributor list",
+      "draft copies contributors but its credits stay private"
+    ],
+    "productionMigrationNeeded": false
+  },
+  "applicationSmoke": {
+    "buildPassed": true,
+    "expected": 7,
+    "unexpected": 0,
+    "readerChecks": [
+      {
+        "type": "single",
+        "width": 390,
+        "passed": true
+      },
+      {
+        "type": "panel",
+        "width": 390,
+        "passed": true
+      },
+      {
+        "type": "single",
+        "width": 1440,
+        "passed": true
+      },
+      {
+        "type": "panel",
+        "width": 1440,
+        "passed": true
+      }
+    ],
+    "browserActor": [
+      {
+        "width": 390,
+        "passed": true
+      },
+      {
+        "width": 1440,
+        "passed": true
+      }
+    ],
+    "browserPartial": [
+      {
+        "width": 390,
+        "passed": true
+      },
+      {
+        "width": 1440,
+        "passed": true
+      }
+    ]
+  },
+  "authorChat": {
+    "candidate": "74b8adc13cdd3576f1d9d67e6efc8b028c7531ce",
+    "passed": true,
+    "openMisses": [],
+    "originalFailurePatterns": {
+      "passed": 4,
+      "total": 4,
+      "fixtureScope": "Synthetic hosted analogues of Endure, Dana White, Jamie Dimon and Bret Taylor. The production text and accounts were not copied."
+    },
+    "targetedControls": {
+      "passed": 6,
+      "total": 6
+    },
+    "freshCases": 37,
+    "initialOutcomes": [
+      {
+        "run": "original-regressions",
+        "passed": 3,
+        "total": 4,
+        "notes": "T01 correctly explained the rationale but spoke as if the author supplied the equipment."
+      },
+      {
+        "run": "other-regressions",
+        "passed": 5,
+        "total": 6,
+        "notes": "T05 corrected the credit but lost the named concept in the second clause."
+      },
+      {
+        "run": "fresh-1",
+        "passed": 8,
+        "total": 8
+      },
+      {
+        "run": "fresh-2",
+        "passed": 7,
+        "total": 8,
+        "notes": "F23 initially withheld the reason before stating the documented reason."
+      },
+      {
+        "run": "verified-fresh",
+        "passed": 4,
+        "total": 8,
+        "notes": "N01 shifted to the device choice, N02 dropped the meeting setup, N03 withheld the documented location reason, and N05 returned HTTP 503 before returning a supported facet."
+      },
+      {
+        "run": "qualification-fresh",
+        "passed": 6,
+        "total": 6
+      },
+      {
+        "run": "causal-passage-fresh",
+        "passed": 3,
+        "total": 3
+      },
+      {
+        "run": "location-fresh",
+        "passed": 4,
+        "total": 4,
+        "notes": "Z04 asked for an unsupported reason for a specific timing. Its generic refusal was accepted by meaning. The fixture's automated rubric had mistakenly required generation of a supported answer."
+      }
+    ],
+    "affectedReplays": [
+      {
+        "run": "verified-affected",
+        "cases": [
+          "T01",
+          "T05",
+          "F23"
+        ],
+        "result": "All three gave the supported parts without shifting the actor or losing the named topic."
+      },
+      {
+        "run": "qualification-targeted",
+        "cases": [
+          "N02",
+          "N05"
+        ],
+        "result": "The meeting rationale returned and the compound question returned the named researcher while withholding the date."
+      },
+      {
+        "run": "causal-passage-targeted",
+        "cases": [
+          "N01",
+          "R01"
+        ],
+        "result": "The answers kept the focus on testing positions and the stated feedback aims. The reply can distinguish the recorded purpose from an undocumented personal or equipment choice."
+      },
+      {
+        "run": "location-targeted",
+        "cases": [
+          "N03",
+          "R02",
+          "C12"
+        ],
+        "result": "All three explicitly explained why Lila chose the room. The previously repeated false caveat was absent."
+      }
+    ],
+    "finalFresh": {
+      "run": "location-fresh",
+      "passed": 4,
+      "total": 4
+    },
+    "preservedInitialFailures": true
+  },
+  "sharedChatSeam": {
+    "passed": 4,
+    "citations": 4,
+    "qualifications": "Shared Library and Notes behavior was verified on the preceding hosted build. Their executed code paths were unchanged by the subsequent Author Chat checks."
+  },
+  "billing": {
+    "measured": 0.033013845000000014,
+    "hostedCeiling": 0.034857044999999996,
+    "priorLocalCeiling": 0.076401965,
+    "combinedCeiling": 0.11125900999999999,
+    "providerReservations": 302,
+    "settledCalls": 297,
+    "supersedesHistoricalEvidence": false
+  },
+  "fixtureCleanupVerified": true,
+  "candidateDeletionVerified": true,
+  "cleanup": {
+    "candidateDeletionVerified": true,
+    "fixtureCleanupVerified": true,
+    "taskServicesStopped": true,
+    "privateCredentialsScrubbed": true,
+    "ownedAccounts": 8,
+    "syntheticSources": 12,
+    "remaining": {
+      "users": 0,
+      "sessions": 0,
+      "contributors": 0,
+      "replay_attempts": 0,
+      "evidence_index": 0,
+      "library": 0,
+      "reflections": 0,
+      "highlights": 0,
+      "content": 0,
+      "segments": 0
+    }
+  },
+  "codeHashes": {
+    "app/admin/content/[id]/edit/contributors.ts": "5ab96acc6685f2c164259c0dba86ad81f1ab0fed7bf6dbfa53601804bdb5a7db",
+    "app/admin/content/[id]/edit/page.tsx": "2146a5c2235165a6b0e479203c408d58e6a731a5b7ee3152ded8bd09dcd6cf1d",
+    "app/api/chat/author/route.ts": "01f0421eb1cc6e3e375ee76a0c0e936bbc766ba75d88c8948ce54c0471ddd907",
+    "app/api/chat/notes/route.ts": "03c7e317f090de62c48527e3df4ffdc7e096ea05695c38de3bc843bf0b9c042f",
+    "app/api/chat/route.ts": "b1354e8d76383adf8a1f4f77806c8615d61049112aed78e4abeca506c723274e",
+    "app/api/library/highlights/[id]/route.ts": "c208e7f3f53a43f3a2361a794016c8f19cce67424b3698413400458e90a789df",
+    "app/api/library/highlights/route.ts": "710c62eca965be5007859e785654fc2484f504a680a8787beb1b71fe50ce8684",
+    "app/api/library/reflections/[id]/route.ts": "6bbbaf6d3ed21c0c8a3a0b318110344599f51a0595a399578c86806d93a1a0b7",
+    "app/api/library/reflections/route.ts": "5f63db3b2d672a7154a035df2c484511b30c28a572ea5c3e806078e7c27dafa2",
+    "components/admin/ContentContributors.tsx": "3ffa48d5584143ee6a4a45322e7fd8a886fc76768b852cf105372e1e100a33d8",
+    "components/reader/AuthorChat.tsx": "ef0f94c4938cfb41efe28bf91e7625ca3bf5bb1ebd15c64284ebb61eec5b6c19",
+    "components/reader/CompletionCard.tsx": "f85b412e33a577c404072e0f2fe2d0280c152b66efec9368163addc26da8a1ad",
+    "components/reader/ReaderView.tsx": "b825f882912342f019e7c1b7c4908aff1ed7b465e42add10307cbb84da3a040e",
+    "lib/content-contributors.ts": "76f2f6d32cc5f4ca194816eeb332327898d9bd79fb794f0df2b83790ec6fc1d4",
+    "lib/server/ai-spending.ts": "20c4471e27191ba61b2f562720877b528f736c7878b8acb32d838921d77fb5dc",
+    "lib/server/author-evidence.ts": "250dbf7c601842ee700d3ab6cefb689bd522432f4bd235920b143bda9e9e51ae",
+    "lib/server/evidence-citation.ts": "e881d26acc8e2d826dca8b6cc38fe30a0f44a505005b00c72284ca54928bcf2d",
+    "lib/server/evidence-comparison.ts": "0a2b99ec6b0d0916edc1583489fa718f3e6d87e87db7069e7c8e97e247d358e4",
+    "lib/server/health.ts": "5853d068f31a4ebf5828262237e5bc81a62d7b611639b4293e5a57e1b984a2db",
+    "lib/server/interactive-ai.ts": "e445e9e4c5ee3043893a8fedc130f4e63e6526eca2bbfb0fd50a6dee353d67ef",
+    "lib/server/library-evidence.ts": "16edb1e433e574d5ef43d8333c881c6f57b04afc4b75bb2e926d9319cfea2eaf",
+    "lib/server/library-followup-output.ts": "705d385c7f964a4339cbfc8f3e2cb8852b56ed4dca053ac622d007578c3abaaf",
+    "lib/server/luna-final-phase.ts": "2b0dd64411eeae2eba9e41c65a4c594e784c6e7c44ea17bb09355ea0a4fc7636",
+    "lib/server/notes-comparison-context.ts": "3f474c5cd700561edf8b5a3d6d43e1b3774f982f1ac9bddaeb8ecdbca8de3b5d",
+    "lib/server/notes-comparison-outcome.ts": "f00156f692408d5e96ab466099ef138b7d64795d7380b991293015df5c85d8e1",
+    "lib/server/notes-replay.ts": "55a780bcd9663ec3fda1913865ea2fc1f197628730f612bc0d26feb1bb77783a",
+    "lib/server/personal-evidence-indexer.ts": "ac6195f9fb2a7fee337b8b7de2f1607a29641ab5dead5ae1713dc8f036d2b10e",
+    "lib/server/personal-evidence-selector.ts": "932385f8eb4ae3ae77f39cd7a1f2f7fa6ad79f014979915fa33009d83b699696",
+    "lib/server/personal-retrieval.ts": "f9903d874acd154e8198477831a40ad0912f86892ca69968549a66417b3a0c33",
+    "lib/server/public-content.ts": "379fa3055da3fb4e3850648364f739817939f3def6df11ec2a27e56f27995fc8",
+    "lib/server/retrieval-generation.ts": "b1cb3925420a90c3d7eff44e26459255dcf05d22f0d86380202d60c351ab98b4",
+    "lib/server/retrieval-user-context.ts": "414c4b74ff1c01dd95ee5de490c72b60844bc4ca18a82833c7e1c439eda4f4a3",
+    "lib/server/revalidation.ts": "2f9c6170a60bf5b888cf3a40bf4af3a01ee23fe9ba667e218fa4ac9b744df658",
+    "lib/server/wake-personal-evidence-worker.ts": "589adf10c2562738b7b099449fd1736b457ba0a4ee9c63e5b6330be96af12eef",
+    "supabase/migrations/20261119100630_notes_comparison_replay_stage.sql": "60db9bfe23a82b9d91d213d81aaf99596c94120ece33c6ba92767146ca7d6cc5",
+    "supabase/migrations/20261124101137_content_contributors.sql": "7ff85b950d05d39c7881185b0e13d7516e46ee5779e47a4bc9eb6480ead38fef"
+  }
+}

@@ -7,8 +7,17 @@ vi.mock("@/app/admin/content/[id]/edit/contributors", () => ({
     saveContentContributors: vi.fn(async () => ({ status: "saved", message: "Contributors saved." })),
 }));
 
+it("previews the automatic guest in the existing editor", () => {
+    render(<ContentContributors contentId="content" contentType="podcast" initial={[
+        { id: "host", name: "Nora Quill", role: "host", is_default_speaker: false },
+        { id: "guest", name: "Kai Wells", role: "guest", is_default_speaker: false },
+    ]} />);
+    expect(screen.getByRole("option", { name: "Automatic (Kai Wells)" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Default chat speaker")).toHaveValue("");
+});
+
 it("edits a panel and removes its designated speaker without losing the other credits", async () => {
-    render(<ContentContributors contentId="content" initial={[
+    render(<ContentContributors contentId="content" contentType="podcast" initial={[
         { id: "host", name: "Nora", role: "host", is_default_speaker: false },
         { id: "guest-one", name: "Kai", role: "guest", is_default_speaker: true },
         { id: "guest-two", name: "Amina", role: "guest", is_default_speaker: false },
