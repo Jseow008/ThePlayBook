@@ -58,6 +58,17 @@ describe("Author Chat follow-ups with an implicit reference", () => {
     const followUp = "How does that show up after a big win?";
     const options = { authorChat: true };
 
+    it("keeps an explicit definition as the topic of a subsequent Author Chat question", () => {
+        const definition = "What does it mean to remain a student?";
+        expect(contextualizeUserQuestion([user(definition)], options)).toMatchObject({
+            semanticQuestion: definition, isContextual: false, contextMissing: false,
+        });
+        expect(contextualizeUserQuestion([user(definition), user(followUp)], options)).toMatchObject({
+            semanticQuestion: expect.stringContaining(definition), isContextual: true, contextMissing: false,
+        });
+        expect(contextualizeUserQuestion([user("What does it mean to do that?")], options).contextMissing).toBe(true);
+    });
+
     it.each([
         followUp,
         "What would that look like after a promotion?",

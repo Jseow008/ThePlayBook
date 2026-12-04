@@ -312,6 +312,21 @@ describe('author evidence admission', () => {
         });
     });
 
+    it('answers a documented reason for a method without assuming a preference', async () => {
+        const question = 'Why do you prefer to get feedback in writing?';
+        const groundedQuestion = 'What reason does the source give for Kai Wells using this method: get feedback in writing?';
+        selector.mockImplementation(async ({ question }) => ({ ids: question === groundedQuestion ? ['source_segment:book'] : [] }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Kai Wells', question })).toEqual({
+            answerQuestion: groundedQuestion,
+            limitations: ['The source doesn’t establish a preference between methods.'],
+        });
+        selector.mockResolvedValue({ ids: [] });
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Kai Wells', question })).toBe(AUTHOR_UNSUPPORTED_CAUSE);
+        selector.mockClear();
+        await checkAuthorEvidence({ ...args, speakerName: 'Kai Wells', question: 'Why do you prefer to get feedback in writing when deciding my first promotion?' });
+        expect(selector).toHaveBeenCalledOnce();
+    });
+
     it('can use a directly supported contributor remark for a clearly hypothetical follow-up', async () => {
         selector.mockImplementation(async ({ candidates }) => ({ ids: candidates.filter(candidate => candidate.id.includes(':remark:')).map(candidate => candidate.id) }));
         const currentQuestion = 'What might it mean when people remember the same event differently?';

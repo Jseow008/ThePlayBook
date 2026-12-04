@@ -31,6 +31,7 @@ const STUDY_REFERENCE = /\b(?:studies|studying|scholarship|bursary|tuition|schoo
 const OUTLOOK_CHANGE_THERE = /^(how did (?:your |(?:his|her|their) )?(?:outlook|views?|thinking|perspective|convictions?) change) there\?$/i;
 const QUESTION_PART_TOKENS = /"(?:\\.|[^"\\])*"|“[^”]*”|`[^`]*`|["“”`]|((?:\?\s+|,?\s+(?:and|but)\s+)(?=(?:who|what|when|where|why|how|which|did|does|do|was|were|is|are)\b))/gi;
 const QUALIFIED_PREFERENCE = /^(why (?:do|does) [^?\n]+?\b(?:prefer|favou?r)\b [^?\n]+?)(?:,? (?:when|while) (\p{L}+ing\b[^?\n]*))\?$/iu;
+const METHOD_PREFERENCE = /^why do you (?:prefer|favou?r) to ([^?\n]+)\?$/iu;
 const METHOD_CHOICE = /^why did [^?\n]+? (?:choose|pick|select|adopt) (?:that|this|the) (?:method|approach|practice|technique) ((?:for|of) [^?\n]+)\?$/i;
 const SPECIFIC_SITUATION = /[\p{N}"“”`]|\b(?:the|that|this|these|those|last|first|your|his|her|their)\b/iu;
 const SPEECH_ATTRIBUTION = /^(?::\s*\S|\s+(?:said|says|explained|explains|argued|argues|described|describes|noted|notes|stated|states|recalled|recalls|suggested|suggests)\b)/i;
@@ -82,6 +83,11 @@ function facetAlternative(question: string, precedingPart: string | undefined, s
     const method = PREFERRED_METHOD.exec(question);
     if (method) return { question: `What ${method[1]} does the source describe ${method[2]} using?`, requiresPrivacy: false,
         limitation: `The source describes ${quoteQuestion(method[2])}’s ${method[1]}. It doesn’t establish a preference between methods.` };
+    const preferredAction = speakerName ? METHOD_PREFERENCE.exec(question) : null;
+    if (preferredAction && !/\b(?:when|while|over|rather than|instead of|that|this|it)\b/i.test(preferredAction[1])) {
+        return { question: `What reason does the source give for ${speakerName} using this method: ${preferredAction[1]}?`, requiresPrivacy: false,
+            limitation: "The source doesn’t establish a preference between methods." };
+    }
     const methodChoice = METHOD_CHOICE.exec(question);
     if (methodChoice) return { question: `What rationale does the source give for using the method ${methodChoice[1]}?`, requiresPrivacy: false,
         limitation: "The source doesn’t establish a personal reason for choosing that method." };
