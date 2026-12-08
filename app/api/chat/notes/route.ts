@@ -213,7 +213,10 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         const priorTokens = questionContext.isContextual || bareQuote ? priorEvidenceTokens(parsed.data.messages) : undefined;
         return await withNotesReplayRequest({ client: supabase, userId: user.id, replay: parsed.data.replay, submittedQuestionId: parsed.data.messages.at(-1)?.id,
             request: { messages, scope, protocol, ...(priorTokens ? { priorTokens } : {}) }, scope, signal }, async (rememberEvidence) => {
-        if (questionContext.contextMissing && !(bareQuote && priorTokens)) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, protocol);
+        if ((questionContext.contextMissing && !(bareQuote && priorTokens))
+            || (priorTokens && priorTokens.length > 1 && /\bthe other (?:one|reading|note|reflection|highlight)[.?!]*$/i.test(lastMessage.content))) {
+            return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, protocol);
+        }
 
         const quota = await measureAskNotesPhase("quota", () => admitAiUsage(user.id, "ask-notes", signal));
         if (!quota.allowed) {

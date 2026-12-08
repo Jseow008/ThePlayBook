@@ -394,7 +394,8 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                         personal: selected.personal.items, sources: selected.sources, evidenceIds: selected.evidenceIds,
                     });
                     let text = extracts.text;
-                    if ((isEvidenceComparison(userQuery) || intent === "reading_advisor") && selected.contextText) {
+                    const requestsMultipleFacts = /\band (?:how many|why|when|where|what did|what was)\b/i.test(userQuery);
+                    if ((isEvidenceComparison(userQuery) || requestsMultipleFacts || intent === "reading_advisor") && selected.contextText) {
                         const answer = await generateEvidenceComparison({
                             surface: "library", system: buildLibraryEvidencePrompt(intent === "reading_advisor" ? metadataContext : "", selected.contextText, intent),
                             question: questionContext.semanticQuestion, maxOutputTokens: getOutputTokenCap(intent), signal,

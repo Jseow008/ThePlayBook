@@ -8,10 +8,11 @@ const MAX_SEMANTIC_QUESTION_CHARACTERS = 2_000;
 // The demonstrative is the subject or object of the inquiry. A noun phrase
 // like "this work describes" or a conjunction like "argue that" is independent.
 const AUTHOR_CHAT_LEAD_IN = /^(?:(?:how )?(?:can|could|would|will) you (?:please )?|please )(?:explain|tell me|show me)\s+/i;
-const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|is|was|can|could|would|will|might|should) )?/i;
+const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|can|could|would|will|might|should) )?/i;
 const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)?(?: like)?|means?|change(?:s|d)?|contrasts?|compares?|relates?)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
 const AUTHOR_CHAT_DEFINITION = /^what (?:(?:does|did) it mean|would it mean) to (?![^?\n]*\b(?:that|this|it)\b)\p{L}[^?\n]*/iu;
 const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should|(?:(?:is|was) )?(?:supposed|intended) to) )?(?:(?:help|affect|support|benefit|allow|enable|achieve|accomplish|make|do)(?:s|ed)?)|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
+const AUTHOR_CHAT_PURPOSE_REFERENCE = /^(?:how|what) (?:is|are|was|were) (?:that|this|it|those) (?:supposed|intended) to (?:help|benefit|achieve|enable|make|do)\b/i;
 const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:(?:was|is) (?:the )?(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:that )?you (?:used|wrote|gave)|(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:did|do) you (?:use|write|give)) (?:for|about) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|for|when)\b)/i;
 const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding|supports?) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
 const AUTHOR_CHAT_CAUSAL_LEAD = /^(?:why (?:(?:exactly|specifically) )?(?:did|does|do|would|might|should) |what (?:made|prompted|led) )/i;
@@ -50,7 +51,7 @@ function resolveAuthorCause(topic: string, subject: string | null): string | und
 function isAuthorChatReference(question: string) {
     const inquiry = question.trim().replace(AUTHOR_CHAT_LEAD_IN, "");
     const clause = inquiry.replace(AUTHOR_CHAT_INTERROGATIVE, "");
-    return AUTHOR_CHAT_ABOUT_REFERENCE.test(inquiry)
+    return AUTHOR_CHAT_PURPOSE_REFERENCE.test(inquiry) || AUTHOR_CHAT_ABOUT_REFERENCE.test(inquiry)
         || isAuthorCausalReference(inquiry)
         || (clause !== inquiry && ((AUTHOR_CHAT_IMPLICIT_SUBJECT.test(clause) && !AUTHOR_CHAT_DEFINITION.test(inquiry)) || AUTHOR_CHAT_REFERENCE.test(clause)
             || (/^what\b/i.test(inquiry) && AUTHOR_CHAT_WORDING_REFERENCE.test(clause))));
@@ -64,9 +65,10 @@ function refersToEarlierTurn(question: string, authorChat: boolean): boolean {
         || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(
             authorChat ? question.replace(AUTHOR_CHAT_NAMED_TOPIC, "") : question)
         || /\b(?:that|this|same|previous|earlier|last) (?:note|reflection|highlight|(?:highlighted )?passage|quotation|quote|extract|entry|record|capture)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
-        || /\b(?:that|same|previous|earlier) (?:reading|reading session|study session|exercise|practice|example|argument|distinction|habit)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
+        || /\b(?:that|same|other|previous|earlier) (?:reading|reading session|study session|exercise|practice|example|argument|distinction|habit)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
         || /\b(?:doing|following|applying|practi[cs]ing) (?:that|this)(?=$|[?,.!;:]|\s+(?:after|before|when|during|while|in|at)\b)/i.test(question)
         || /\b(?:that|this|the same) kind of (?:learner|student|reader|thinker|practice|approach|habit)\b/i.test(question)
+        || /\b(?:supports?|backs up|substantiates) (?:that|this|it)[.?!]*$/i.test(question)
         || isLibraryAuthorFollowup(question)
         || (/\b(?:another|contrasting) perspective\b/i.test(question) && !/\b(?:on|about|regarding)\s+\S/i.test(question))
         || /^(?:why\??|how so\??|tell me more[.!?]?|go on[.!?]?|(?:expand|elaborate)(?: on (?:that|this|it))?[.!?]?)$/i.test(question.trim());

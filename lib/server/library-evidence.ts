@@ -131,15 +131,26 @@ export async function selectLibraryEvidence(options: {
 }) {
     const sourceQuote = Boolean(exactPersonalQuoteField(options.question)) && !options.personal.quoteField;
     const candidates = [
-        ...(sourceQuote ? [] : personalSelectionCandidates(options.personal.items)),
+        ...(sourceQuote ? [] : personalSelectionCandidates(options.personal.items, options.personal.quoteField)),
         ...(options.personal.quoteField ? [] : options.sources.filter((source) => source.span).map((source) => ({
             id: source.evidenceId, type: "source_segment" as const, title: source.title,
             fields: [{ name: "sourceText" as const, text: source.span!.text }],
         }))),
     ];
+    const exactQuoteRequest = sourceQuote || Boolean(options.personal.quoteField);
     const selection = await selectPersonalEvidence({ question: options.semanticQuestion ?? options.question, candidates,
-        exactQuote: sourceQuote || Boolean(options.personal.quoteField), signal: options.signal, generate: options.selectionGenerator,
-        includeFollowups: options.includeFollowups });
+        exactQuote: exactQuoteRequest, signal: options.signal, generate: options.selectionGenerator, includeFollowups: options.includeFollowups });
+    const subjects = !exactQuoteRequest && selection.ids.length < 2
+        ? /^(?:did|do|were|are) ([^?\n]+?) and ([^?\n]+?) both \p{L}/iu.exec(options.question) : null;
+    if (subjects) {
+        // A shared predicate can be unsupported for one side while both sides
+        // still have relevant evidence. Check each subject independently.
+        const sides = await Promise.all(subjects.slice(1).map(subject => selectPersonalEvidence({
+            question: `What does the saved evidence say about ${subject}?`, candidates,
+            signal: options.signal, generate: options.selectionGenerator,
+        })));
+        selection.ids = [...new Set([...selection.ids, ...sides.flatMap(side => side.ids.slice(0, 1))])];
+    }
     const personalItems = materializePersonalSelection(options.personal.items, selection.ids, options.personal.quoteField);
     const personal = { ...options.personal, ...formatRankedPersonalEvidence(personalItems), selection };
     const sources = selection.ids.flatMap((id) => options.sources.filter((source) => source.evidenceId === id));

@@ -49,7 +49,7 @@ export function detectAskIntent(query: string): AskIntent {
         /\bsuggest\b/,
         /\bsuggestion\b/,
         /\bnext (?:book|read|item|source)\b/,
-        /\bwhat should i read next\b/,
+        /\bshould i read next\b/,
         /\bwhat (?:book|item|source) should i read\b/,
         /\bbased on my completed\b/,
         /\bbased on what i(?:'ve| have) (?:read|completed|finished)\b/,
