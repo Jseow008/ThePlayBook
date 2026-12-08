@@ -1337,7 +1337,7 @@ export function ReaderView({ content, versionLink }: ReaderViewProps) {
                                     </div>
                                     <div>
                                         <h2 className="text-base font-semibold text-foreground">
-                                            Ask {authorName}
+                                            {content.chatSpeaker === null ? "Discuss the ideas" : `Ask ${content.chatSpeaker ?? authorName}`}
                                         </h2>
                                         <p className="text-sm text-muted-foreground">
                                             Jump into the ideas before you finish the whole summary.

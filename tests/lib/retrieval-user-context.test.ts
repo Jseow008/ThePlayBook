@@ -58,6 +58,17 @@ describe("Author Chat follow-ups with an implicit reference", () => {
     const followUp = "How does that show up after a big win?";
     const options = { authorChat: true };
 
+    it("keeps an explicit definition as the topic of a subsequent Author Chat question", () => {
+        const definition = "What does it mean to remain a student?";
+        expect(contextualizeUserQuestion([user(definition)], options)).toMatchObject({
+            semanticQuestion: definition, isContextual: false, contextMissing: false,
+        });
+        expect(contextualizeUserQuestion([user(definition), user(followUp)], options)).toMatchObject({
+            semanticQuestion: expect.stringContaining(definition), isContextual: true, contextMissing: false,
+        });
+        expect(contextualizeUserQuestion([user("What does it mean to do that?")], options).contextMissing).toBe(true);
+    });
+
     it.each([
         followUp,
         "What would that look like after a promotion?",
@@ -77,6 +88,14 @@ describe("Author Chat follow-ups with an implicit reference", () => {
         "What was the exact phrase you used for that in your July 19 diary?",
         "What exact words did you write for that in your letter?",
         "Could you show me how this might look after a second promotion?",
+        "Why did he do that?",
+        "Why did they do that?",
+        "Why did you choose that?",
+        "Why would someone do that?",
+        "Why did Alex Hutchinson choose that?",
+        "Why did she make that choice?",
+        "What made her take that?",
+        "What prompted that decision?",
     ])("uses the earlier topic only in Author Chat: %s", (question) => {
         const history = [user(topic), assistant("An unsupported account of the win."), user(question)];
         const result = contextualizeUserQuestion(history, options);
@@ -104,7 +123,59 @@ describe("Author Chat follow-ups with an implicit reference", () => {
     });
 
     it.each([
+        { history: [] },
+        { history: [user("What choice did he make?"), assistant("He moved the ledger.")] },
+    ])("asks for an action when a why follow-up has no named topic", ({ history }) => {
+        const question = "Why did he do that?";
+        expect(contextualizeUserQuestion([...history, user(question)], options))
+            .toMatchObject({ isContextual: true, contextMissing: true, semanticQuestion: question });
+    });
+
+    it("resolves the purpose of a recommendation without assuming a personal event", () => {
+        const anchor = "How does the author suggest reintroducing apps after the digital declutter?";
+        const question = "What prompted that decision?";
+        const result = contextualizeUserQuestion([user(anchor), user(question)], options);
+        const resolved = "What reason does the source give for the recommendation in reader question 1?";
+        expect(result.currentQuestion).toBe(question);
+        expect(result.semanticQuestion).toContain(anchor);
+        expect(result.semanticQuestion.endsWith(resolved)).toBe(true);
+        expect(result.embeddingQuestion).toBe(`${anchor}\n${resolved}`);
+    });
+
+    it.each([
+        ["Why did they do that?", true],
+        ["What made her choose that?", true],
+        ["Why did you choose that?", false],
+        ["What prompted you to do that?", false],
+    ])("preserves the actor perspective in an Author Chat follow-up: %s", (question, neutral) => {
+        expect(contextualizeUserQuestion([user("What choice was made about running in the relay?"), user(question)], options))
+            .toMatchObject({ contextMissing: false, authorUseNeutralNarrator: neutral });
+    });
+
+    it.each([
+        ["What was the relay team’s reason for testing runner positions with the wind meters?", "What made the relay team choose that?",
+            "What reason does the source give for testing runner positions with the wind meters?"],
+        ["Where did Lila North move the coaching sessions?", "What prompted her to do that?",
+            "What reason does the source give for Lila North’s choice of location in reader question 1?"],
+        ["When did Lila North move the coaching sessions?", "What prompted her to do that?",
+            "What reason does the source give for Lila North’s timing in reader question 1?"],
+        ["What do you recommend for difficult team decisions?", "Why did you choose that meeting setup?",
+            "What reason does the source give for the recommendation in reader question 1?"],
+    ])("resolves the question to the reported action or recommendation: %s", (anchor, question, resolved) => {
+        const result = contextualizeUserQuestion([user(anchor), user(question)], options);
+        expect(result).toMatchObject({ contextMissing: false, currentQuestion: question, embeddingQuestion: `${anchor}\n${resolved}` });
+        expect(result.semanticQuestion.endsWith(resolved)).toBe(true);
+    });
+
+    it("does not resolve a new named actor to the prior actor’s event", () => {
+        const question = "Why did Tess Vale do that?";
+        const result = contextualizeUserQuestion([user("Where did Lila North move the coaching sessions?"), user(question)], options);
+        expect(result.semanticQuestion.endsWith(question)).toBe(true);
+    });
+
+    it.each([
         "Why do you argue that confidence requires competence?",
+        "Why did you choose that method for organizing notes?",
         "How does this work affect leadership training?",
         "How might this work help a first-time manager?",
         "What does that example about the Roman army illustrate?",

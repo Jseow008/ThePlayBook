@@ -77,6 +77,12 @@ function getDisplayErrorMessage(error: unknown): string {
     return FALLBACK_CHAT_ERROR;
 }
 
+function getMessageSpeaker(metadata: unknown): string | null | undefined {
+    if (!metadata || typeof metadata !== "object" || !("authorChatSpeaker" in metadata)) return;
+    const speaker = metadata.authorChatSpeaker;
+    if (typeof speaker === "string" || speaker === null) return speaker;
+}
+
 export function AuthorChat({
     contentId,
     authorName,
@@ -169,11 +175,12 @@ export function AuthorChat({
         return typeof maybeContent === "string" ? maybeContent : "";
     };
 
-    const displayMessages: Array<{ id: string; role: string; content: string }> = messages.map((m) => {
+    const displayMessages = messages.map((m) => {
         return {
             id: m.id,
             role: m.role,
             content: getMessageText(m),
+            speaker: m.role === "assistant" ? getMessageSpeaker(m.metadata) : undefined,
         };
     });
     const lastDisplayMessage = displayMessages[displayMessages.length - 1];
@@ -192,8 +199,11 @@ export function AuthorChat({
         .reverse()
         .find((message) => message.role === "assistant")?.id;
     const isEmptyState = displayMessages.length === 0;
-    const isSourceDiscussion = chatSpeaker === null;
-    const assistantName = chatSpeaker ?? (isSourceDiscussion ? "Source discussion" : authorName);
+    const currentSpeaker = displayMessages.findLast((message) => message.speaker !== undefined)?.speaker;
+    const activeSpeaker = currentSpeaker === undefined ? chatSpeaker : currentSpeaker;
+    const isSourceDiscussion = activeSpeaker === null;
+    const assistantName = activeSpeaker ?? (isSourceDiscussion ? "Source discussion" : authorName);
+    const showReplySpeakers = displayMessages.some((message) => message.speaker !== undefined && message.speaker !== chatSpeaker);
     const chatTitle = isSourceDiscussion ? "Discuss this source" : `Chat with ${assistantName}`;
 
     if (!mounted) return null;
@@ -233,9 +243,10 @@ export function AuthorChat({
                         {!isEmptyState && (
                             <ChatExportButton
                                 title={chatTitle}
-                                assistantLabel={assistantName}
+                                assistantLabel={showReplySpeakers ? "Author Chat" : assistantName}
                                 scopeSummary={contentTitle}
-                                messages={displayMessages}
+                                messages={showReplySpeakers ? displayMessages.map((message) => message.speaker === undefined ? message
+                                    : { ...message, content: `${message.speaker ?? "Source discussion"}\n\n${message.content}` }) : displayMessages}
                                 disabled={isStreaming || Boolean(error)}
                                 variant="icon"
                             />
@@ -320,6 +331,9 @@ export function AuthorChat({
                                                             : "max-w-[88%] rounded-tl-sm border border-border/40 bg-card/90 px-5 py-4 text-foreground sm:max-w-[78%]"
                                                     )}
                                                 >
+                                                    {showReplySpeakers && m.speaker !== undefined && (
+                                                        <p className="mb-1 text-xs font-medium text-muted-foreground">{m.speaker ?? "Source discussion"}</p>
+                                                    )}
                                                     <div
                                                         className={cn(
                                                             "prose prose-sm max-w-none",
