@@ -13,9 +13,21 @@ suite("edition admission on an explicitly disposable database", () => {
         const holder = new Client({ connectionString: url });
         const [heldId, otherId] = [randomUUID(), randomUUID()];
         await db.connect();
+        async function saveWithDeadline(sql: string, args: string[]) {
+            await db.query("BEGIN");
+            try {
+                await db.query("SET LOCAL statement_timeout = '5s'");
+                await db.query("SELECT set_config('request.jwt.claim.role', 'service_role', true)");
+                const result = await db.query(sql, args);
+                await db.query("COMMIT");
+                return result;
+            } catch (error) {
+                await db.query("ROLLBACK");
+                throw error;
+            }
+        }
         try {
             await holder.connect();
-            await db.query("SELECT set_config('request.jwt.claim.role', 'service_role', false)");
             await db.query(`
                 INSERT INTO public.content_item(id, title, type, status)
                 VALUES ($1, 'Synthetic locked revision', 'article', 'draft'),
@@ -28,16 +40,15 @@ suite("edition admission on an explicitly disposable database", () => {
                 [heldId],
             );
 
-            await db.query("SET statement_timeout = '5s'");
-            const saved = await db.query(
+            const saved = await saveWithDeadline(
                 "SELECT public.admin_save_content_revision($1, '{\"title\":\"Independent revision\"}') AS receipt",
                 [otherId],
             );
             expect(saved.rows[0].receipt).toMatchObject({ content_id: otherId, created_version: false });
             const conflict = { code: "40001", message: "Another revision is in progress; reload and try again" };
-            await expect(db.query("SELECT public.admin_create_content_version($1, now())", [heldId]))
+            await expect(saveWithDeadline("SELECT public.admin_create_content_version($1, now())", [heldId]))
                 .rejects.toMatchObject(conflict);
-            await expect(db.query("SELECT public.admin_replace_content($1, $2, now(), now())", [otherId, heldId]))
+            await expect(saveWithDeadline("SELECT public.admin_replace_content($1, $2, now(), now())", [otherId, heldId]))
                 .rejects.toMatchObject(conflict);
 
             await holder.query("COMMIT");
