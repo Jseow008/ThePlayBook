@@ -71,6 +71,29 @@ describe("fresh exact quotations from preceding signed references", () => {
         expect(result?.spans).toEqual([{ field: "noteBody", start: 0, end: text.length, text, score: 1 }]);
         expect(loadSelectedPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({ userId, scope: { version: 1, itemType: "all" }, selected: [{ type: "highlight", id }] }));
     });
+    it("lets a generic note reference quote a validated reflection in the current scope", async () => {
+        const scope = { version: 1, itemType: "all", contentItemId } as const;
+        const reflection: RankedPersonalEvidence = { ...selected(), evidence: {
+            type: "reflection", id, evidenceId: `reflection:${id}`, userId, contentItemId,
+            createdAt: null, updatedAt: null, fingerprint: "reflection-reference",
+            sourceStatus: "available", source: selected().evidence.source,
+            prompt: null, reflectionText: text,
+        }, spans: [{ field: "reflectionText", start: 0, end: text.length, text, score: 1 }] };
+        const args = {
+            messages: [{ role: "assistant", parts: [
+                { type: "data-citations", data: [{ href: `/evidence#${tokenFor(reflection)}` }] },
+            ] }, { role: "user" }],
+            userId, field: "noteBody" as const, scope, noteCanReferToReflection: true,
+            supabase: client, signal: new AbortController().signal,
+        };
+        vi.mocked(loadSelectedPersonalEvidence).mockResolvedValueOnce([reflection.evidence]);
+        expect(await resolvePersonalQuotationReference(args)).toMatchObject({ exactQuote: text,
+            spans: [{ field: "reflectionText", text }] });
+        expect(loadSelectedPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({ scope, selected: [{ type: "reflection", id }] }));
+        vi.mocked(loadSelectedPersonalEvidence).mockRejectedValueOnce(new PersonalEvidenceRetrievalError("STALE_EVIDENCE"));
+        expect(await resolvePersonalQuotationReference(args)).toBeNull();
+    });
+
     it("rejects forged, expired, foreign and wrong-field references before reading records", async () => {
         const token = tokenFor();
         expect(await quote([`A${token.slice(1, -1)}B`])).toBeNull();

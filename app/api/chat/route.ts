@@ -283,7 +283,7 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         if (quoteField && isBarePersonalRecordReference(userQuery)) {
             try {
                 const item = await resolvePersonalQuotationReference({ messages: parsed.data.messages, field: quoteField,
-                    userId: user.id, supabase, signal: retrievalSignal });
+                    userId: user.id, supabase, signal: retrievalSignal, noteCanReferToReflection: true });
                 if (item === null) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, "ui", [], false, LIBRARY_CLARIFICATION_FOLLOWUPS);
                 if (item) {
                     await recheckPersonalEvidenceCandidates({ supabase, userId: user.id, scope: ALL_PERSONAL_EVIDENCE,

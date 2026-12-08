@@ -165,17 +165,25 @@ async function loadPersonalReference(
 
 /** The citation proves record identity only; quoted text is always loaded afresh through RLS. */
 export async function resolvePersonalQuotationReference(
-    options: PersonalReferenceOptions & { field: "noteBody" | "reflectionText" | "highlightedText"; scope?: PersonalEvidenceScope },
+    options: PersonalReferenceOptions & {
+        field: "noteBody" | "reflectionText" | "highlightedText";
+        scope?: PersonalEvidenceScope;
+        noteCanReferToReflection?: boolean;
+    },
 ): Promise<RankedPersonalEvidence | null | undefined> {
-    const resolved = await loadPersonalReference(options, options.scope ?? { version: 1, itemType: "all" }, options.field);
+    const genericNote = options.noteCanReferToReflection && options.field === "noteBody";
+    const resolved = await loadPersonalReference(options, options.scope ?? { version: 1, itemType: "all" },
+        genericNote ? undefined : options.field);
     if (!resolved) return resolved;
-    const { current } = resolved;
+    const { current, reference } = resolved;
+    const field = genericNote && current.type === "reflection" ? "reflectionText" : options.field;
+    if (!reference.spans.some(span => span.field === field)) return null;
     const text = current.type === "highlight"
-        ? options.field === "noteBody" ? current.noteBody : options.field === "highlightedText" ? current.highlightedText : null
-        : options.field === "reflectionText" ? current.reflectionText : null;
+        ? field === "noteBody" ? current.noteBody : field === "highlightedText" ? current.highlightedText : null
+        : field === "reflectionText" ? current.reflectionText : null;
     if (!text?.trim()) return null;
     const item: RankedPersonalEvidence = { evidence: current, exactQuote: text, score: 1,
-        spans: [{ field: options.field, start: 0, end: text.length, text, score: 1 }] };
+        spans: [{ field, start: 0, end: text.length, text, score: 1 }] };
     return formatRankedPersonalEvidence([item]).items[0];
 }
 

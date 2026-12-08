@@ -248,9 +248,8 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         const isComparison = isEvidenceComparison(lastMessage.content);
         let evidence;
         try {
-            const quoteField = bareQuote === "noteBody" && scope.itemType === "reflection" ? "reflectionText" : bareQuote;
-            const priorQuote = quoteField ? await resolvePersonalQuotationReference({
-                messages: parsed.data.messages, userId: user.id, supabase, signal, scope, field: quoteField,
+            const priorQuote = bareQuote ? await resolvePersonalQuotationReference({
+                messages: parsed.data.messages, userId: user.id, supabase, signal, scope, field: bareQuote, noteCanReferToReflection: true,
             }) : undefined;
             if (priorQuote === null) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, protocol);
             if (priorQuote?.exactQuote) {

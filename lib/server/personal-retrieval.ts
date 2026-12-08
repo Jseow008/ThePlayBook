@@ -29,7 +29,7 @@ export class PersonalEvidenceIndexNotReady extends Error {
 /** Only the latest question controls quotation mode; history cannot enable it. */
 export function exactPersonalQuoteField(question: string) {
     if (!/\b(exact (?:quote|wording|text|passage)|verbatim|word[ -]for[ -]word|quote)\b/i.test(question)
-        && !/^\s*(?:(?:please|(?:can|could) you) )?(?:give|show|read|repeat|copy)\b[^?\n]*\bas (?:it was )?written\b/i.test(question)) return undefined;
+        && !/^\s*(?:(?:please|(?:can|could) you) )?(?:give|show|read|repeat|copy)\b[^?\n]*\b(?:exactly|as (?:it was )?written)\b/i.test(question)) return undefined;
     if (/\b(reflections?|reflected)\b/i.test(question)) return "reflectionText" as const;
     if (/\b(notes?|wrote|commentary)\b/i.test(question)) return "noteBody" as const;
     return "highlightedText" as const;
@@ -102,9 +102,11 @@ export async function retrievePersonalEvidence(options: {
     // SSR 0.5 uses the earlier Supabase generic ordering; the unchanged RPC
     // method remains checked against our generated database function definitions.
     const client = options.supabase as unknown as Pick<SupabaseClient<Database>, "rpc">;
+    const scope = quoteField === "noteBody" && options.scope.itemType === "all"
+        ? { ...options.scope, itemType: "note" as const } : options.scope;
     const search = async () => {
         const { data, error } = await client.rpc("match_personal_evidence", {
-            p_scope: options.scope as Json, p_query_embedding: JSON.stringify(queryEmbedding),
+            p_scope: scope as Json, p_query_embedding: JSON.stringify(queryEmbedding),
             p_match_count: 32, p_min_similarity: 0.55, p_field: quoteField ?? undefined,
         }).abortSignal(signal);
         signal.throwIfAborted();
@@ -151,16 +153,14 @@ export async function retrievePersonalEvidence(options: {
         return ` ${normalize(storedField(evidence, "noteBody") ?? "")} `.includes(` ${normalize(quoteTopic)} `);
     }) : [];
     const quoteId = literalMatches.length === 1 ? literalMatches[0].evidence.evidenceId : undefined;
-    const selection = options.deferSelection || quoteId ? null : await measureAskNotesPhase("selection", async () => {
-        const selected = await select(semanticQuestion);
-        const topics = !quoteField && !selected.ids.length
-            ? /^what do (my (?:reflections|notes)) about ([^?\n]+?) and ([^?\n]+?) have in common\?$/i.exec(options.question)
-            : null;
-        if (!topics) return selected;
-        const supporting = await Promise.all(topics.slice(2).map(topic => select(`What do ${topics[1]} say about ${topic}?`)));
-        const ids = [...new Set(supporting.flatMap(result => result.ids.slice(0, 2)))];
-        return { ...selected, ids };
-    });
+    const topics = !quoteField && options.question === semanticQuestion
+        ? /^what do (my (?:reflections|notes)) about ([^?\n]+?) and ([^?\n]+?) have in common\?$/i.exec(options.question)
+        : null;
+    // The selector checks each side in the same admitted Notes replay stage.
+    const selectionQuestion = topics ? topics.slice(2).map(topic => `What do ${topics[1]} say about ${topic}?`).join(" ")
+        : semanticQuestion;
+    const selection = options.deferSelection || quoteId ? null
+        : await measureAskNotesPhase("selection", () => select(selectionQuestion));
     const selectedIds = quoteId ? [quoteId] : selection?.ids;
     const formatted = selectedIds
         ? formatRankedPersonalEvidence(materializePersonalSelection(eligible, selectedIds, quoteField))

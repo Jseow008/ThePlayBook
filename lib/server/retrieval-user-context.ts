@@ -93,7 +93,7 @@ function namesUserTopic(question: string, authorChat: boolean): boolean {
 }
 
 function bareRecordRequest(question: string) {
-    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:(?:the|that|this) )?(?:previous|earlier) (note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word|as written))?(?:,? please)?[.!?]?$/i.exec(question.trim());
+    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:(?:(?:the|that|this) )?(?:previous|earlier)|(?:that|this|the same)) (note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word|as written))?(?:,? please)?[.!?]?$/i.exec(question.trim());
 }
 
 /** Only an unqualified personal-record pointer can use a preceding signed citation. */
