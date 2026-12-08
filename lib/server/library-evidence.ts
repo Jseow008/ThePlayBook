@@ -1,5 +1,5 @@
 import "server-only";
-import { PERSONAL_RETRIEVAL_RULES, GROUNDED_ANSWER_FOCUS, exactPersonalQuoteField, referencesNoteByHighlight, personalSelectionCandidates, materializePersonalSelection, type retrievePersonalEvidence } from "@/lib/server/personal-retrieval";
+import { PERSONAL_RETRIEVAL_RULES, GROUNDED_ANSWER_FOCUS, exactPersonalQuoteField, personalSelectionCandidates, materializePersonalSelection, type retrievePersonalEvidence } from "@/lib/server/personal-retrieval";
 import { getLibraryElapsedTimeSubject } from "@/lib/server/retrieval-generation";
 
 import { createHash } from "node:crypto";
@@ -131,9 +131,8 @@ export async function selectLibraryEvidence(options: {
     includeFollowups?: boolean;
 }) {
     const sourceQuote = Boolean(exactPersonalQuoteField(options.question)) && !options.personal.quoteField;
-    const attachedNote = options.personal.quoteField === "noteBody" && referencesNoteByHighlight(options.question);
     const candidates = [
-        ...(sourceQuote ? [] : personalSelectionCandidates(options.personal.items, attachedNote ? undefined : options.personal.quoteField)),
+        ...(sourceQuote ? [] : personalSelectionCandidates(options.personal.items)),
         ...(options.personal.quoteField ? [] : options.sources.filter((source) => source.span).map((source) => ({
             id: source.evidenceId, type: "source_segment" as const, title: source.title,
             fields: [{ name: "sourceText" as const, text: source.span!.text }],

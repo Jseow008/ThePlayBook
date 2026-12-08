@@ -129,9 +129,15 @@ describe('indexed personal retrieval orchestration', () => {
             { ...match('noteBody'), evidence_type: 'highlight', end_offset: noteBody.length },
         ]), error: null });
         vi.mocked(loadSelectedPersonalEvidence).mockResolvedValue([highlight]);
-        selectionGenerator.mockResolvedValue({ output: structuralSelectionOutput([`highlight:${id}`]) });
+        const generate: Parameters<typeof retrievePersonalEvidence>[0]['selectionGenerator'] = async selection => {
+            expect(JSON.parse(selection.prompt).candidates[0].fields).toEqual([
+                { name: 'highlightedText', text: highlightedText },
+                { name: 'noteBody', text: noteBody },
+            ]);
+            return { output: structuralSelectionOutput([`highlight:${id}`]) };
+        };
 
-        const result = await retrievePersonalEvidence({ ...request('Quote my notes about understanding exactly.'), implicitHighlightQuote });
+        const result = await retrievePersonalEvidence({ ...request('Quote my notes about understanding exactly.'), implicitHighlightQuote, selectionGenerator: generate });
 
         expect(rpc).toHaveBeenCalledTimes(2);
         for (const [, args] of rpc.mock.calls) expect(args).toMatchObject({ p_scope: scope, p_field: 'noteBody' });

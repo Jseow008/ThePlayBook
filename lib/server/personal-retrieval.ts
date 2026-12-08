@@ -35,7 +35,7 @@ export function exactPersonalQuoteField(question: string) {
     return "highlightedText" as const;
 }
 
-export function referencesNoteByHighlight(question: string) {
+function referencesNoteByHighlight(question: string) {
     return /\bnotes? (?:(?:i )?attached to|on) (?:my |the )?[^?\n]*\bhighlights?\b/i.test(question);
 }
 
@@ -153,8 +153,11 @@ export async function retrievePersonalEvidence(options: {
     const eligible = attachedNote ? candidatesInOrder.filter(item => Boolean(storedField(item.evidence, "noteBody")))
         : !quoteField && activity?.length
             ? candidatesInOrder.filter(item => hasNotesComparisonActivity(item, activity)) : candidatesInOrder;
+    // Keep the attached highlight as context for open-ended match requests.
+    // A literal note topic can be checked against just the requested field.
+    const selectionField = namedNote && !attachedNote ? quoteField : undefined;
     const select = (question: string) => selectPersonalEvidence({
-        question, candidates: personalSelectionCandidates(eligible, attachedNote ? undefined : quoteField), exactQuote: Boolean(quoteField),
+        question, candidates: personalSelectionCandidates(eligible, selectionField), exactQuote: Boolean(quoteField),
         signal, generate: options.selectionGenerator,
     });
     const quoteTopic = result.total_records === ranked.length ? namedNote : undefined;
