@@ -241,6 +241,7 @@ it('does not treat current notes filters as an earlier conversation', () => {
 it.each([
     ['Quote the previous note exactly.', 'Find my note about disagreeing with merger as the only viable route.', 'Quote the note exactly.'],
     ['Could you repeat the earlier reflection verbatim?', 'Find my reflection about bedtime reading.', 'Could you repeat the reflection verbatim?'],
+    ['Please repeat that saved reflection as written.', 'Find my reflection about bedtime reading.', 'Please repeat the reflection as written.'],
     ['Please show the previous highlighted passage word-for-word.', 'Find my highlighted passage about the economic hinterland.', 'Please show the highlighted passage word-for-word.'],
 ])('resolves a bare prior-record pointer without adding a chronology constraint: %s', (question, topic, resolved) => {
     const result = contextualizeUserQuestion([user(topic), assistant('INVENTED_QUOTATION'), user(question)]);

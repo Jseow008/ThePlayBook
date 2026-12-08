@@ -24,6 +24,8 @@ const STATED_PURPOSE = /^what (?:is|was) its (?:stated |documented )?(purpose|go
 const DATED_METHOD = /^when (?:was|is) ([^?\n]+?['’]s) (?:first |earliest )?([^?\n]+)\?$/i;
 const SPEAKER_CREDIT_QUESTION = /^who (?:raised|brought up|discussed|described|highlighted|mentioned) ([^?\n]+)\?$/i;
 const PERSONA_CAUSE = /^why did you (?=\p{L})/iu;
+const PERSONA_METHOD = /^(how) (do|did) you (?=\p{L})/iu;
+const COST_REPORT = /^what cost did ([\p{L}][\p{L}\p{M}'’ -]*?) (report|record|estimate|measure)\?$/iu;
 const SOURCE_HOST_QUESTION = /^who (?:hosted|hosts) (?:the|this) (?:talk|discussion|conversation|podcast|episode|interview|panel)\?$/i;
 const PREFERRED_METHOD = /^(?:which|what) (method|approach|technique|practice) did ([\p{L}][\p{L}\p{M}'’ -]+?) (?:prefer|favou?r)\?$/iu;
 const SPECIFIC_APPLICATION = /[\p{N}"“”`]|\b(?:exact|first|last|wrote|said|letter|diary|reported|recorded)\b/iu;
@@ -144,16 +146,24 @@ export async function checkAuthorEvidence(options: {
         : "";
     const topic = options.question.endsWith(currentQuestion) ? options.question.slice(0, -currentQuestion.length) : null;
     const applicationContext = (part: string) => APPLICATION_QUESTION.test(part) || (topic && CONTEXTUAL_APPLICATION.test(part)) ? APPLICATION_CONTEXT : "";
-    const currentScope = SOURCE_HOST_QUESTION.test(currentQuestion) && topic !== null ? topic + facetQuestion(currentQuestion, undefined) : options.question;
+    const withDocumentedSpeaker = (question: string) => options.speakerName
+        ? question.replace(PERSONA_METHOD, (_, lead: string, auxiliary: string) =>
+            `${lead} ${auxiliary.toLowerCase() === "do" ? "does" : "did"} ${options.speakerName} `)
+        : question;
+    const currentScope = topic === null ? options.question
+        : topic + (SOURCE_HOST_QUESTION.test(currentQuestion) ? facetQuestion(currentQuestion, undefined) : withDocumentedSpeaker(currentQuestion));
     const contextualQuestion = speakerContext(currentScope) + applicationContext(currentQuestion) + currentScope;
     const parts = topic === null ? [] : evidenceQuestionParts(currentQuestion);
     const scopes = parts.map((part, index) => {
         const idea = options.speakerName ? SOURCE_IDEA.exec(part) : null;
         const question = idea ? `${idea[1]} does this work offer ${idea[2]}?` : facetQuestion(part, parts[index - 1]);
         const answerQuestion = (topic ?? "") + question;
-        const authorityQuestion = options.speakerName && PERSONA_CAUSE.test(question)
-            ? (topic ?? "") + question.replace(PERSONA_CAUSE, () => `Why did ${options.speakerName} `)
-            : answerQuestion;
+        const cost = COST_REPORT.exec(question);
+        const checkedQuestion = cost ? `Did ${cost[1]} ${cost[2]} a cost?`
+            : options.speakerName && PERSONA_CAUSE.test(question)
+                ? question.replace(PERSONA_CAUSE, () => `Why did ${options.speakerName} `)
+                : withDocumentedSpeaker(question);
+        const authorityQuestion = (topic ?? "") + checkedQuestion;
         return { answerQuestion, evidenceQuestion: (idea ? "" : speakerContext(authorityQuestion)) + applicationContext(part) + authorityQuestion };
     });
     const isolated = scopes.length > 0 && scopes.every(scope => scope.evidenceQuestion.length <= MAX_QUESTION_CHARACTERS);

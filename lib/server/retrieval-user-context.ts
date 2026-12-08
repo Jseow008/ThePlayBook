@@ -65,7 +65,7 @@ function refersToEarlierTurn(question: string, authorChat: boolean): boolean {
         || /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
         || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(
             authorChat ? question.replace(AUTHOR_CHAT_NAMED_TOPIC, "") : question)
-        || /\b(?:that|this|same|previous|earlier|last) (?:note|reflection|highlight|(?:highlighted )?passage|quotation|quote|extract|entry|record|capture)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
+        || /\b(?:that|this|same|previous|earlier|last) (?:saved )?(?:note|reflection|highlight|(?:highlighted )?passage|quotation|quote|extract|entry|record|capture)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
         || /\b(?:that|same|other|previous|earlier) (?:reading|reading session|study session|exercise|practice|example|argument|distinction|habit)\b(?!\s+(?:about|on|regarding)\s+\S)/i.test(question)
         || /\b(?:doing|following|applying|practi[cs]ing) (?:that|this)(?=$|[?,.!;:]|\s+(?:after|before|when|during|while|in|at)\b)/i.test(question)
         || /\b(?:that|this|the same) kind of (?:learner|student|reader|thinker|practice|approach|habit)\b/i.test(question)
@@ -94,7 +94,7 @@ function namesUserTopic(question: string, authorChat: boolean): boolean {
 }
 
 function bareRecordRequest(question: string) {
-    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:(?:(?:the|that|this) )?(?:previous|earlier)|(?:that|this|the same)) (note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word|as written))?(?:,? please)?[.!?]?$/i.exec(question.trim());
+    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:(?:(?:the|that|this) )?(?:previous|earlier)|(?:that|this|the same)) (?:saved )?(note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word|as written))?(?:,? please)?[.!?]?$/i.exec(question.trim());
 }
 
 /** Only an unqualified personal-record pointer can use a preceding signed citation. */

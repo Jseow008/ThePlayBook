@@ -88,6 +88,18 @@ describe('author evidence admission', () => {
         }));
     });
 
+    it('connects a documented method question to the verified speaker at the evidence check', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question: 'How do you record faults when the system is offline?' });
+        expect(selector.mock.lastCall?.[0].question).toBe('How does Amina Lake record faults when the system is offline?');
+    });
+
+    it('allows a recorded absence of cost to support one part of a mixed question', async () => {
+        selector.mockResolvedValue({ ids: ['source_segment:book'] });
+        await checkAuthorEvidence({ ...args, question: 'Who warned about the glare, and what cost did Amina report?' });
+        expect(selector.mock.calls.map(([input]) => input.question)).toContain('Did Amina report a cost?');
+    });
+
     it('makes the application boundary explicit without admitting an unsupported factual premise', async () => {
         selector.mockResolvedValue({ ids: [] });
         const question = 'How would that apply to the relocation you ordered in May 1998?';
