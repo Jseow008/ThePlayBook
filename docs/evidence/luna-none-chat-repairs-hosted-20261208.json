@@ -1,7 +1,7 @@
 {
   "version": 1,
   "date": "2026-12-08",
-  "candidateCodeCommit": "282968beb45cc007dae29199714f7ef8b5412ba0",
+  "candidateCodeCommit": "459eb8628c075aa4dd6f8cfc704a80db9512516c",
   "modelConfig": {
     "version": "personal-evidence-selector-model-v4",
     "promptVersion": "personal-evidence-selector-v4",
@@ -19,15 +19,15 @@
   "hostedGatePassed": true,
   "productionUnchanged": true,
   "productionProjectRef": "xmuqsgfxuaaophxnwure",
-  "candidateProjectRef": "yafkakvoooyjajxlxrbd",
-  "branchId": "cac457e9-a22e-4fda-a128-1fd8c5c2217e",
+  "candidateProjectRef": "htiixhtixrqliunrqijm",
+  "branchId": "80342328-13c5-4055-a715-b861a3062f77",
   "chatChecks": [
     "library",
     "notes",
     "author"
   ],
   "databaseGate": {
-    "ref": "yafkakvoooyjajxlxrbd",
+    "ref": "htiixhtixrqliunrqijm",
     "empty": {
       "users": 0,
       "content": 0
@@ -35,6 +35,7 @@
     "migrations": 129,
     "schemaCategories": 14,
     "knownPreviewAclAligned": true,
+    "generatedTypesMatched": true,
     "checks": [
       "security-function-acl-check.sql",
       "security-admin-rpc-acl-check.sql",
@@ -43,7 +44,6 @@
       "security-storage-bucket-listing-check.sql",
       "database-highlight-preservation-check.sql"
     ],
-    "generatedTypesMatched": true,
     "advisorsMatch": true,
     "productionMigrationNeeded": false
   },
@@ -112,19 +112,97 @@
     ],
     "evidenceReuse": "The follow-up change affects only bare approximate durations on Library. Other completed semantic responses used identical relevant prompts, routes and fixture inputs.",
     "controlsPassed": 10,
-    "runtime": "Production build at isolated HTTPS ingress with hosted Supabase Auth and PostgreSQL, isolated Redis, real Gemini embeddings and Luna."
+    "runtime": "Production build at isolated HTTPS ingress with hosted Supabase Auth and PostgreSQL, isolated Redis, real Gemini embeddings and Luna.",
+    "quoteContextRetest": {
+      "finding": "Security Validation caught six deterministic replay mismatches for two open-ended note quotations after the selector omitted the accompanying highlight. The wider evidence context is restored for these requests, and the returned quote remains the stored note.",
+      "historicalReplays": {
+        "unmodifiedHaikuFixture": 175,
+        "unmodifiedLunaLowFixture": 175,
+        "providerCalls": 0
+      },
+      "hostedCases": [
+        {
+          "id": "L11",
+          "chat": "library",
+          "responseMs": 7005,
+          "citations": 1
+        },
+        {
+          "id": "P-N1",
+          "chat": "notes",
+          "responseMs": 7531,
+          "citations": 1
+        },
+        {
+          "id": "F-L05",
+          "chat": "library",
+          "responseMs": 5432,
+          "citations": 1
+        },
+        {
+          "id": "N12",
+          "chat": "notes",
+          "responseMs": 2918,
+          "citations": 1
+        },
+        {
+          "id": "G-L04",
+          "chat": "library",
+          "responseMs": 5019,
+          "citations": 1
+        },
+        {
+          "id": "F-N04",
+          "chat": "notes",
+          "responseMs": 2795,
+          "citations": 1
+        },
+        {
+          "id": "H-L02",
+          "chat": "library",
+          "responseMs": 5284,
+          "citations": 1
+        },
+        {
+          "id": "H-N01",
+          "chat": "notes",
+          "responseMs": 4897,
+          "citations": 1
+        },
+        {
+          "id": "Q-L01",
+          "chat": "library",
+          "responseMs": 5036,
+          "citations": 1
+        },
+        {
+          "id": "H-N02",
+          "chat": "notes",
+          "responseMs": 1785,
+          "citations": 1
+        },
+        {
+          "id": "Q-N01",
+          "chat": "notes",
+          "responseMs": 5242,
+          "citations": 1
+        }
+      ],
+      "controlsPassed": 10
+    }
   },
   "billing": {
     "localCarryUsd": 0.165228,
-    "hostedApiUpperUsd": 0.04563274500000003,
-    "cumulativeApiUpperUsd": 0.21086074500000004,
-    "lunaCalls": 86,
-    "embeddingRequests": 51
+    "hostedApiUpperUsd": 0.06916985500000003,
+    "cumulativeApiUpperUsd": 0.23439785500000004,
+    "lunaCalls": 94,
+    "embeddingRequests": 82,
+    "quoteRecheckApiUpperUsd": 0.023537110000000003
   },
   "cleanup": {
-    "candidateRef": "yafkakvoooyjajxlxrbd",
-    "usersRemoved": 7,
-    "sourcesRemoved": 10,
+    "candidateRef": "htiixhtixrqliunrqijm",
+    "usersRemoved": 5,
+    "sourcesRemoved": 9,
     "remaining": {
       "users": 0,
       "sessions": 0,
@@ -164,7 +242,7 @@
     "lib/server/evidence-comparison.ts": "96ced32c4308c12c0d43fd48a76880954cfcf06a4210ce72a68a9ad278ff2a33",
     "lib/server/health.ts": "5853d068f31a4ebf5828262237e5bc81a62d7b611639b4293e5a57e1b984a2db",
     "lib/server/interactive-ai.ts": "e445e9e4c5ee3043893a8fedc130f4e63e6526eca2bbfb0fd50a6dee353d67ef",
-    "lib/server/library-evidence.ts": "921793ed40e91a9508decd96471a7b7fd42845bc8e3e5083bf98550aabb8fc24",
+    "lib/server/library-evidence.ts": "bf64ee48e2f95a6f2bec1b23257b712e1a332634d97d59ada852398742a07e44",
     "lib/server/library-followup-output.ts": "705d385c7f964a4339cbfc8f3e2cb8852b56ed4dca053ac622d007578c3abaaf",
     "lib/server/library-snapshot.ts": "7ce6a6a4e04ec1ce983d2d168da47dc694c124ced10a2aa6644416bd9be29785",
     "lib/server/luna-final-phase.ts": "2b0dd64411eeae2eba9e41c65a4c594e784c6e7c44ea17bb09355ea0a4fc7636",
@@ -173,7 +251,7 @@
     "lib/server/notes-replay.ts": "55a780bcd9663ec3fda1913865ea2fc1f197628730f612bc0d26feb1bb77783a",
     "lib/server/personal-evidence-indexer.ts": "ac6195f9fb2a7fee337b8b7de2f1607a29641ab5dead5ae1713dc8f036d2b10e",
     "lib/server/personal-evidence-selector.ts": "932385f8eb4ae3ae77f39cd7a1f2f7fa6ad79f014979915fa33009d83b699696",
-    "lib/server/personal-retrieval.ts": "fb27d3e24fe705d81cdbeaaba3273f7299005b83a596ca0c3e30ec3d86c65823",
+    "lib/server/personal-retrieval.ts": "1616c5409f96f62755b9962fa661e60d28cdc25aebd24c911959fa558eb88170",
     "lib/server/public-content.ts": "46c161d85bf5dca5b2bee94771c7f716d52a810a4d43e8969a69b297951e073b",
     "lib/server/retrieval-generation.ts": "56e0f95d6de773187afe7739100e5ab325f4ac52d8329e925ff5fc5dc2517b60",
     "lib/server/retrieval-user-context.ts": "62ea5cefac16d29303d64d91acf26cd3df6ba0059371695c5635bc3b9008b3ce",
@@ -181,5 +259,31 @@
     "lib/server/wake-personal-evidence-worker.ts": "589adf10c2562738b7b099449fd1736b457ba0a4ee9c63e5b6330be96af12eef",
     "supabase/migrations/20261119100630_notes_comparison_replay_stage.sql": "60db9bfe23a82b9d91d213d81aaf99596c94120ece33c6ba92767146ca7d6cc5",
     "supabase/migrations/20261124101137_content_contributors.sql": "7ff85b950d05d39c7881185b0e13d7516e46ee5779e47a4bc9eb6480ead38fef"
+  },
+  "previousHostedCandidate": {
+    "commit": "282968beb45cc007dae29199714f7ef8b5412ba0",
+    "branchRef": "yafkakvoooyjajxlxrbd",
+    "branchId": "cac457e9-a22e-4fda-a128-1fd8c5c2217e",
+    "cleanup": {
+      "candidateRef": "yafkakvoooyjajxlxrbd",
+      "usersRemoved": 7,
+      "sourcesRemoved": 10,
+      "remaining": {
+        "users": 0,
+        "sessions": 0,
+        "replay_attempts": 0,
+        "evidence_index": 0,
+        "library": 0,
+        "reflections": 0,
+        "highlights": 0,
+        "content": 0,
+        "segments": 0
+      },
+      "verified": true,
+      "privateCredentialsScrubbed": true,
+      "testServicesStopped": true,
+      "candidateDeletionVerified": true
+    },
+    "languageModelEvidenceReused": "Author Chat, Library inventory and comparisons, and other unchanged request paths."
   }
 }
