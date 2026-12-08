@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectAskIntent, getNotesAnthropicModelName, getNotesOutputTokenCap } from "@/lib/server/retrieval-generation";
+import { clarifyApproximateLibraryDuration, detectAskIntent, getNotesAnthropicModelName, getNotesOutputTokenCap } from "@/lib/server/retrieval-generation";
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Library evidence routing", () => {
+    it("clarifies a bare timeframe without changing a sourced count or an existing limitation", () => {
+        expect(clarifyApproximateLibraryDuration("Within minutes.")).toBe("Within minutes. That gives a timeframe without an exact count.");
+        expect(clarifyApproximateLibraryDuration("Within five minutes.")).toBe("Within five minutes.");
+        expect(clarifyApproximateLibraryDuration("Within minutes, but the text gives no exact count.")).toBe("Within minutes, but the text gives no exact count.");
+        expect(clarifyApproximateLibraryDuration(null)).toBeNull();
+    });
+
     it.each([
         "What does my library say about Lee’s case for merger, and what did I write disagreeing with it?",
         "What did I write about patience in my library?",
@@ -22,6 +29,8 @@ describe("Library evidence routing", () => {
         "List the books in my library and explain their views on patience.",
         "What do my saved sources teach about patience?",
         "Which saved books cover patience?",
+        "What did Sofia observe about outage readability and how many residents saw it?",
+        "Which saved source gives a reason for the recipe-card move?",
     ])("does not mistake content requests for inventory: %s", (question) => {
         expect(detectAskIntent(question)).not.toBe("library_metadata");
     });
@@ -31,6 +40,9 @@ describe("Library evidence routing", () => {
         "Which titles are saved in my library?",
         "List the titles and authors saved in my library.",
         "Which saved book is by Jane Austen?",
+        "Which saved title did Sofia Reyes write?",
+        "Which video is in my saved items?",
+        "Which podcasts have I saved?",
         "Who wrote Pride and Prejudice?",
         "What have I completed in my library?",
     ])("keeps inventory on its metadata path: %s", (question) => {

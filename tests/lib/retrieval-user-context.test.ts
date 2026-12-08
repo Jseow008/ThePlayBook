@@ -70,6 +70,17 @@ describe("Author Chat follow-ups with an implicit reference", () => {
     });
 
     it.each([
+        "How is that supposed to benefit citizens?",
+        "What can that make possible for the group?",
+        "How was that intended to help volunteers?",
+    ])("keeps the active topic in %s", (question) => {
+        const result = contextualizeUserQuestion([user(topic), user(question)], options);
+        expect(result).toMatchObject({ isContextual: true, contextMissing: false });
+        expect(result.semanticQuestion).toContain(topic);
+        expect(result.semanticQuestion).toContain(question);
+    });
+
+    it.each([
         followUp,
         "What would that look like after a promotion?",
         "How would that play out for a new manager?",
@@ -230,6 +241,7 @@ it('does not treat current notes filters as an earlier conversation', () => {
 it.each([
     ['Quote the previous note exactly.', 'Find my note about disagreeing with merger as the only viable route.', 'Quote the note exactly.'],
     ['Could you repeat the earlier reflection verbatim?', 'Find my reflection about bedtime reading.', 'Could you repeat the reflection verbatim?'],
+    ['Please repeat that saved reflection as written.', 'Find my reflection about bedtime reading.', 'Please repeat the reflection as written.'],
     ['Please show the previous highlighted passage word-for-word.', 'Find my highlighted passage about the economic hinterland.', 'Please show the highlighted passage word-for-word.'],
 ])('resolves a bare prior-record pointer without adding a chronology constraint: %s', (question, topic, resolved) => {
     const result = contextualizeUserQuestion([user(topic), assistant('INVENTED_QUOTATION'), user(question)]);

@@ -129,9 +129,15 @@ describe('indexed personal retrieval orchestration', () => {
             { ...match('noteBody'), evidence_type: 'highlight', end_offset: noteBody.length },
         ]), error: null });
         vi.mocked(loadSelectedPersonalEvidence).mockResolvedValue([highlight]);
-        selectionGenerator.mockResolvedValue({ output: structuralSelectionOutput([`highlight:${id}`]) });
+        const generate: Parameters<typeof retrievePersonalEvidence>[0]['selectionGenerator'] = async selection => {
+            expect(JSON.parse(selection.prompt).candidates[0].fields).toEqual([
+                { name: 'highlightedText', text: highlightedText },
+                { name: 'noteBody', text: noteBody },
+            ]);
+            return { output: structuralSelectionOutput([`highlight:${id}`]) };
+        };
 
-        const result = await retrievePersonalEvidence({ ...request('Quote my notes about understanding exactly.'), implicitHighlightQuote });
+        const result = await retrievePersonalEvidence({ ...request('Quote my notes about understanding exactly.'), implicitHighlightQuote, selectionGenerator: generate });
 
         expect(rpc).toHaveBeenCalledTimes(2);
         for (const [, args] of rpc.mock.calls) expect(args).toMatchObject({ p_scope: scope, p_field: 'noteBody' });
@@ -139,6 +145,29 @@ describe('indexed personal retrieval orchestration', () => {
         expect(result.items[0].exactQuote).toBe(noteBody);
         expect(result.items[0].spans).toEqual([expect.objectContaining({ field: 'noteBody', text: noteBody })]);
         expect(result.contextText).not.toContain(highlightedText);
+    });
+    it.each([
+        { question: "Show my note attached to the kettle highlight verbatim.", searchField: 'highlightedText' },
+        { question: "Quote my exact note about the green triangle.", searchField: 'noteBody' },
+    ])('locates the note through $searchField and returns the exact saved note', async ({ question, searchField }) => {
+        const highlightedText = 'The passage mentions a kettle.';
+        const noteBody = 'Drawing a green triangle helps me pause.';
+        const highlight = { type: 'highlight', evidenceId: `highlight:${id}`, id, userId: 'owner',
+            highlightedText, noteBody, fingerprint: 'current', source: null, sourceStatus: 'unavailable',
+        } as PersonalEvidenceCandidate;
+        abortSignal.mockResolvedValue({ data: ready([
+            { ...match('highlightedText'), evidence_type: 'highlight', end_offset: highlightedText.length },
+            { ...match('noteBody'), evidence_type: 'highlight', end_offset: noteBody.length },
+        ]), error: null });
+        vi.mocked(loadSelectedPersonalEvidence).mockResolvedValue([highlight]);
+
+        const result = await retrievePersonalEvidence(request(question));
+
+        expect(rpc).toHaveBeenCalledWith('match_personal_evidence', expect.objectContaining({
+            p_scope: { version: 1, itemType: 'note' }, p_field: searchField,
+        }));
+        expect(selectionGenerator).not.toHaveBeenCalled();
+        expect(result.items[0].exactQuote).toBe(noteBody);
     });
     it.each([true, false])('routes plural reflections to the stored answer in all scope (implicit personal quotation: %s)', async (implicitHighlightQuote) => {
         abortSignal.mockResolvedValue({ data: ready([match(), { ...match('prompt'), end_offset: 'My prompt'.length }]), error: null });

@@ -101,6 +101,22 @@ describe('joint semantic evidence selection', () => {
         expect(result.exactQuote).toBeNull();
         expect(result.contextText).toBe('');
     });
+    it('checks both subjects and the shared predicate in a single selection', async () => {
+        const left = source('left', 'The garden tags lost their ink in the rain.');
+        const right = source('right', 'The meal chalkboard stayed readable during the power cut.');
+        const question = 'Did the garden tags and meal chalkboard both lose their ink in the rain?';
+        const selectionGenerator = vi.fn(async (request: { prompt: string }) => {
+            const input = JSON.parse(request.prompt);
+            expect(input.question).toContain('about the garden tags?');
+            expect(input.question).toContain('about meal chalkboard?');
+            expect(input.question).toContain(question);
+            return { output: structuralSelectionOutput([left.evidenceId, right.evidenceId]) };
+        });
+        const result = await selectLibraryEvidence({ personal: emptyPersonal(), sources: [left, right], question,
+            signal: new AbortController().signal, selectionGenerator });
+        expect(selectionGenerator).toHaveBeenCalledTimes(1);
+        expect(result.evidenceIds).toEqual([left.evidenceId, right.evidenceId]);
+    });
     it('does not turn a follow-up summary into an editorial quotation because history mentioned quote', async () => {
         const semanticQuestion = 'Earlier user request: Quote the source passage about attention. Current request: Summarize that idea.';
         const result = await selectLibraryEvidence({ personal: emptyPersonal(), sources: [source('current', 'Current relevant passage.')],

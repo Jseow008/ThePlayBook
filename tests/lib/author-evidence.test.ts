@@ -15,6 +15,27 @@ describe('author evidence admission', () => {
         ]);
     });
 
+    it('checks the named actor and the unsupported date as separate asks', async () => {
+        selector.mockImplementation(async ({ question }) => ({
+            ids: question === 'Why did Rina Bose move the cards?' ? ['source_segment:book'] : [],
+        }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Rina Bose',
+            question: 'Why did you move the cards, and what year did you make the change?' })).toMatchObject({
+            answerQuestion: 'Why did you move the cards?',
+            limitations: [expect.stringContaining('what year')],
+        });
+    });
+
+    it('separates a documented method purpose from the date it was first used', async () => {
+        selector.mockImplementation(async ({ question }) => ({
+            ids: question === 'What purpose does the source give for Cole’s debrief as a method?' ? ['source_segment:book'] : [],
+        }));
+        expect(await checkAuthorEvidence({ ...args, question: 'When was Cole’s first debrief, and what is its stated purpose?' })).toMatchObject({
+            answerQuestion: 'What purpose does the source give for Cole’s debrief as a method?',
+            limitations: [expect.stringContaining('first debrief')],
+        });
+    });
+
     it('passes supported questions without substituting internal assessment prose', async () => {
         selector.mockResolvedValue({ ids: ['source_segment:book'] });
         expect(await checkAuthorEvidence({...args, question:'Why was the ledger moved?'})).toBeNull();
@@ -65,6 +86,27 @@ describe('author evidence admission', () => {
         expect(selectPersonalEvidence).toHaveBeenCalledWith(expect.objectContaining({
             question: expect.stringContaining(`This identifies the speaker addressed as "you" in this chat.\n\n${question}`),
         }));
+    });
+
+    it('connects a documented method question to the verified speaker at the evidence check', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake', question: 'How do you record faults when the system is offline?' });
+        expect(selector.mock.lastCall?.[0].question).toBe('How does Amina Lake record faults when the system is offline?');
+    });
+
+    it('allows a recorded absence of cost to support one part of a mixed question', async () => {
+        selector.mockResolvedValue({ ids: ['source_segment:book'] });
+        await checkAuthorEvidence({ ...args, question: 'Who warned about the glare, and what cost did Amina report?' });
+        expect(selector.mock.calls.map(([input]) => input.question)).toContain('Did Amina report a cost?');
+    });
+
+    it('can answer the documented method and disclose an unsupported condition', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: /if the network/i.test(question) ? [] : ['source_segment:book'] }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake',
+            question: 'How do you record faults if the network has failed?' })).toEqual({
+            answerQuestion: 'How do you record faults?',
+            limitations: ['The source doesn’t establish how that works if the network has failed.'],
+        });
     });
 
     it('makes the application boundary explicit without admitting an unsupported factual premise', async () => {

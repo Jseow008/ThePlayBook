@@ -107,6 +107,7 @@ function participantAliases(credits: SpeakerCredit[]) {
 }
 
 const COLLECTIVE_VIEW = /\b(?:compare|contrast|(?:both|all|each)(?: of)?)\b[^?\n]*\b(?:guests?|speakers?|their (?:views|positions|approaches))\b|\b(?:what do|how do) (?:the )?(?:guests|speakers|they)\b/i;
+const CREDIT_INQUIRY = /^who (?:said|warned|described|recommended|advised|reported|wrote)\b/i;
 const RELATIVE_COMPARISON = /\b(?:compare[ds]?|contrast(?:ed|s)?|differ(?:s|ed|ent|ences?)?|versus|vs)\b/i;
 const COMPARISON_REFERENCE = /"(?:\\.|[^"\\])*"|“[^”]*”|`[^`]*`|\b(your use of|yours?)\b/gi;
 const SALUTATION = /^\s*([^,!:?]+)[,!:]\s*/u;
@@ -156,7 +157,7 @@ export function getAuthorChatVoice(source: SpeakerSource, questions: readonly st
             remaining = remaining.replaceAll(` ${alias} `, " ");
         }
 
-        const collective = multipleGuests && COLLECTIVE_VIEW.test(question);
+        const collective = multipleGuests && (COLLECTIVE_VIEW.test(question) || CREDIT_INQUIRY.test(question));
         const [person] = mentioned;
         const contrastsWithActiveSpeaker = Boolean(speaker && person && person.name !== speaker
             && /\byour\b/i.test(question) && RELATIVE_COMPARISON.test(question));

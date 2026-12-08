@@ -1,5 +1,6 @@
 import "server-only";
 import { PERSONAL_RETRIEVAL_RULES, GROUNDED_ANSWER_FOCUS, exactPersonalQuoteField, personalSelectionCandidates, materializePersonalSelection, type retrievePersonalEvidence } from "@/lib/server/personal-retrieval";
+import { getLibraryElapsedTimeSubject } from "@/lib/server/retrieval-generation";
 
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -137,9 +138,19 @@ export async function selectLibraryEvidence(options: {
             fields: [{ name: "sourceText" as const, text: source.span!.text }],
         }))),
     ];
-    const selection = await selectPersonalEvidence({ question: options.semanticQuestion ?? options.question, candidates,
-        exactQuote: sourceQuote || Boolean(options.personal.quoteField), signal: options.signal, generate: options.selectionGenerator,
-        includeFollowups: options.includeFollowups });
+    const exactQuoteRequest = sourceQuote || Boolean(options.personal.quoteField);
+    const subjects = !exactQuoteRequest
+        ? /^(?:did|do|were|are) ([^?\n]+?) and ([^?\n]+?) both \p{L}/iu.exec(options.question) : null;
+    const timeSubject = !exactQuoteRequest && getLibraryElapsedTimeSubject(options.question);
+    const question = options.semanticQuestion ?? options.question;
+    const independentFacets = subjects?.slice(1).map(subject => `What does the saved evidence say about ${subject}?`).join(" ")
+        ?? (timeSubject ? `How long did it take ${timeSubject}?` : "");
+    // Preserve the original constraints and let one selection call look for
+    // partial evidence when a shared predicate or exact quantity is unknown.
+    const selectionQuestion = independentFacets && question.length + independentFacets.length < 2_000
+        ? `${independentFacets} ${question}` : question;
+    const selection = await selectPersonalEvidence({ question: selectionQuestion, candidates,
+        exactQuote: exactQuoteRequest, signal: options.signal, generate: options.selectionGenerator, includeFollowups: options.includeFollowups });
     const personalItems = materializePersonalSelection(options.personal.items, selection.ids, options.personal.quoteField);
     const personal = { ...options.personal, ...formatRankedPersonalEvidence(personalItems), selection };
     const sources = selection.ids.flatMap((id) => options.sources.filter((source) => source.evidenceId === id));

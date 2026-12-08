@@ -2,7 +2,7 @@ import { measureAskNotesPhase, withAskNotesTiming } from "@/lib/server/ask-notes
 import { withChatDeadline } from "@/lib/server/chat-deadline";
 import { withAiSpendingScope, markAiSpendingAuthenticated, aiSpendingFailureResponse } from "@/lib/server/ai-spending";
 import { aiRateLimit } from "@/lib/server/ai-rate-limit";
-import { issueEvidenceCitations, priorEvidenceTokens, resolvePersonalFollowupReference } from "@/lib/server/evidence-citation";
+import { issueEvidenceCitations, priorEvidenceTokens, resolvePersonalFollowupReference, resolvePersonalQuotationReference } from "@/lib/server/evidence-citation";
 import { renderEvidenceExtractsWithRanges } from "@/lib/server/evidence-extract-response";
 import { generateEvidenceComparison, isEvidenceComparison, prependEvidenceComparison } from "@/lib/server/evidence-comparison";
 import { getNotesOutputTokenCap, NOTES_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
@@ -16,9 +16,9 @@ import { rateLimitFailureResponseWithTelemetry } from "@/lib/server/rate-limit";
 import { recordAiRouteAbuse } from "@/lib/server/security-telemetry";
 import { admitAiUsage, getQuotaExceededMessage } from "@/lib/server/ai-usage-quota";
 import { PersonalEvidenceScopeSchema } from "@/lib/personal-evidence";
-import { buildPersonalEvidencePrompt, retrievePersonalEvidence, PersonalEvidenceIndexNotReady } from "@/lib/server/personal-retrieval";
+import { buildPersonalEvidencePrompt, exactPersonalQuoteField, retrievePersonalEvidence, PersonalEvidenceIndexNotReady } from "@/lib/server/personal-retrieval";
 import { retrievalTextResponse } from "@/lib/server/retrieval-response";
-import { contextualizeUserQuestion, FOLLOW_UP_CLARIFICATION } from "@/lib/server/retrieval-user-context";
+import { contextualizeUserQuestion, FOLLOW_UP_CLARIFICATION, isBarePersonalRecordReference } from "@/lib/server/retrieval-user-context";
 import { assertActiveChatSession, ChatSessionValidationError } from "@/lib/server/personal-retrieval-session";
 import { PersonalEvidenceSelectionError } from "@/lib/server/personal-evidence-selector";
 
@@ -209,10 +209,14 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         }
         if (lastMessage.content.length > 2_000) return apiError("VALIDATION_ERROR", "Query must be between 1 and 2000 characters", 400, requestId);
         const questionContext = contextualizeUserQuestion(messages);
-        const priorTokens = questionContext.isContextual ? priorEvidenceTokens(parsed.data.messages) : undefined;
+        const bareQuote = isBarePersonalRecordReference(lastMessage.content) ? exactPersonalQuoteField(lastMessage.content) : undefined;
+        const priorTokens = questionContext.isContextual || bareQuote ? priorEvidenceTokens(parsed.data.messages) : undefined;
         return await withNotesReplayRequest({ client: supabase, userId: user.id, replay: parsed.data.replay, submittedQuestionId: parsed.data.messages.at(-1)?.id,
             request: { messages, scope, protocol, ...(priorTokens ? { priorTokens } : {}) }, scope, signal }, async (rememberEvidence) => {
-        if (questionContext.contextMissing) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, protocol);
+        if ((questionContext.contextMissing && !(bareQuote && priorTokens))
+            || (priorTokens && priorTokens.length > 1 && /\bthe other (?:one|reading|note|reflection|highlight)[.?!]*$/i.test(lastMessage.content))) {
+            return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, protocol);
+        }
 
         const quota = await measureAskNotesPhase("quota", () => admitAiUsage(user.id, "ask-notes", signal));
         if (!quota.allowed) {
@@ -244,6 +248,16 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         const isComparison = isEvidenceComparison(lastMessage.content);
         let evidence;
         try {
+            const priorQuote = bareQuote ? await resolvePersonalQuotationReference({
+                messages: parsed.data.messages, userId: user.id, supabase, signal, scope, field: bareQuote, noteCanReferToReflection: true,
+            }) : undefined;
+            if (priorQuote === null) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, protocol);
+            if (priorQuote?.exactQuote) {
+                rememberEvidence([priorQuote.evidence]);
+                const citations = protocol === "ui" ? issueEvidenceCitations({ userId: user.id, personal: [priorQuote],
+                    exportContent: { text: priorQuote.exactQuote, ranges: [{ start: 0, end: priorQuote.exactQuote.length }] } }) : [];
+                return retrievalTextResponse(priorQuote.exactQuote, protocol, citations, true);
+            }
             const preferredEvidence = priorTokens ? await resolvePersonalFollowupReference({
                 messages: parsed.data.messages, userId: user.id, supabase, scope, signal,
             }) : undefined;

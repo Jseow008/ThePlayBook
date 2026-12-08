@@ -20,6 +20,13 @@ const CONCEPT_SUBJECT = /^((?:when|where|how|why|what) (?:exactly )?(?:is|was|do
 const SOURCE_SECTION_SEPARATOR = "\n\n---\n\n";
 const NAMED_SUBJECT = /\b[dD](?:id|oes) (\p{Lu}[\p{L}\p{M}'’-]*(?: \p{Lu}[\p{L}\p{M}'’-]*)*)(?=\s+\p{Ll})/u;
 const SUBJECT_REFERENCE = /\b(?:he|she|his|him)\b|\bher\b(?=\s+(?:own|views?|thinking|reason|choice|qualities|confidence|work|ideas?|beliefs?)\b)/gi;
+const STATED_PURPOSE = /^what (?:is|was) its (?:stated |documented )?(purpose|goal|function|benefit)\?$/i;
+const DATED_METHOD = /^when (?:was|is) ([^?\n]+?['’]s) (?:first |earliest )?([^?\n]+)\?$/i;
+const SPEAKER_CREDIT_QUESTION = /^who (?:raised|brought up|discussed|described|highlighted|mentioned) ([^?\n]+)\?$/i;
+const PERSONA_CAUSE = /^why did you (?=\p{L})/iu;
+const PERSONA_METHOD = /^(how) (do|did) you (?=\p{L})/iu;
+const CONDITIONAL_METHOD = /^(how (?:do|did) you [^?"“”\n]+?),? if ([^?"“”\n]+)\?$/iu;
+const COST_REPORT = /^what cost did ([\p{L}][\p{L}\p{M}'’ -]*?) (report|record|estimate|measure)\?$/iu;
 const SOURCE_HOST_QUESTION = /^who (?:hosted|hosts) (?:the|this) (?:talk|discussion|conversation|podcast|episode|interview|panel)\?$/i;
 const PREFERRED_METHOD = /^(?:which|what) (method|approach|technique|practice) did ([\p{L}][\p{L}\p{M}'’ -]+?) (?:prefer|favou?r)\?$/iu;
 const SPECIFIC_APPLICATION = /[\p{N}"“”`]|\b(?:exact|first|last|wrote|said|letter|diary|reported|recorded)\b/iu;
@@ -54,7 +61,12 @@ function evidenceQuestionParts(question: string): string[] {
 
 function facetQuestion(part: string, precedingPart: string | undefined) {
     if (SOURCE_HOST_QUESTION.test(part)) return "Who does the source identify as the host?";
+    const credit = SPEAKER_CREDIT_QUESTION.exec(part);
+    if (credit) return `Who does the source identify as discussing ${credit[1]}?`;
     if (!precedingPart) return part;
+    const purpose = STATED_PURPOSE.exec(part);
+    const method = purpose && DATED_METHOD.exec(precedingPart);
+    if (purpose && method) return `What ${purpose[1]} does the source give for ${method[1] + " " + method[2]} as a method?`;
     const comparisonReference = COMPARISON_REFERENCE.test(part);
     // Resolve the subject of a comparison without carrying forward the proposed speaker.
     const comparison = comparisonReference ? ATTRIBUTED_COMPARISON.exec(precedingPart) : null;
@@ -135,21 +147,32 @@ export async function checkAuthorEvidence(options: {
         : "";
     const topic = options.question.endsWith(currentQuestion) ? options.question.slice(0, -currentQuestion.length) : null;
     const applicationContext = (part: string) => APPLICATION_QUESTION.test(part) || (topic && CONTEXTUAL_APPLICATION.test(part)) ? APPLICATION_CONTEXT : "";
-    const currentScope = SOURCE_HOST_QUESTION.test(currentQuestion) && topic !== null ? topic + facetQuestion(currentQuestion, undefined) : options.question;
+    const withDocumentedSpeaker = (question: string) => options.speakerName
+        ? question.replace(PERSONA_METHOD, (_, lead: string, auxiliary: string) =>
+            `${lead} ${auxiliary.toLowerCase() === "do" ? "does" : "did"} ${options.speakerName} `)
+        : question;
+    const currentScope = topic === null ? options.question
+        : topic + (SOURCE_HOST_QUESTION.test(currentQuestion) ? facetQuestion(currentQuestion, undefined) : withDocumentedSpeaker(currentQuestion));
     const contextualQuestion = speakerContext(currentScope) + applicationContext(currentQuestion) + currentScope;
     const parts = topic === null ? [] : evidenceQuestionParts(currentQuestion);
     const scopes = parts.map((part, index) => {
         const idea = options.speakerName ? SOURCE_IDEA.exec(part) : null;
         const question = idea ? `${idea[1]} does this work offer ${idea[2]}?` : facetQuestion(part, parts[index - 1]);
         const answerQuestion = (topic ?? "") + question;
-        return { answerQuestion, evidenceQuestion: (idea ? "" : speakerContext(answerQuestion)) + applicationContext(part) + answerQuestion };
+        const cost = COST_REPORT.exec(question);
+        const checkedQuestion = cost ? `Did ${cost[1]} ${cost[2]} a cost?`
+            : options.speakerName && PERSONA_CAUSE.test(question)
+                ? question.replace(PERSONA_CAUSE, () => `Why did ${options.speakerName} `)
+                : withDocumentedSpeaker(question);
+        const authorityQuestion = (topic ?? "") + checkedQuestion;
+        return { answerQuestion, evidenceQuestion: (idea ? "" : speakerContext(authorityQuestion)) + applicationContext(part) + authorityQuestion };
     });
     const isolated = scopes.length > 0 && scopes.every(scope => scope.evidenceQuestion.length <= MAX_QUESTION_CHARACTERS);
     // Keep prior conversation used to resolve the topic, without the other asks in the current turn.
     const scopedQuestions = isolated ? scopes.map(scope => scope.evidenceQuestion)
         : [contextualQuestion.length <= MAX_QUESTION_CHARACTERS ? contextualQuestion : options.question];
     const comparisonPair = isolated && parts.length === 2 && COMPARISON_REFERENCE.test(parts[1]) && ATTRIBUTED_COMPARISON.test(parts[0]);
-    const sections = comparisonPair || options.scopeToCausalPassages
+    const sections = comparisonPair || options.scopeToCausalPassages || (isolated && parts.some(part => SPEAKER_CREDIT_QUESTION.test(part)))
         ? options.contextText.split(/\n\n---\n\n(?=## )/)
         : [options.contextText];
     const source: PersonalEvidenceSelectionCandidate[] = sections.map((text, index) => ({
@@ -180,9 +203,11 @@ export async function checkAuthorEvidence(options: {
     const reason = independent ? REASON_ATTRIBUTION.exec(currentQuestion) : null;
     const correction = reason ? `What explanation does the source give for ${reason[3]}?` : undefined;
     const preference = independent && options.speakerName ? QUALIFIED_PREFERENCE.exec(currentQuestion) : null;
-    const broader = preference && !SPECIFIC_SITUATION.test(preference[2]) ? `${preference[1]}?` : undefined;
+    const condition = independent && options.speakerName ? CONDITIONAL_METHOD.exec(currentQuestion) : null;
+    const broader = preference && !SPECIFIC_SITUATION.test(preference[2]) ? `${preference[1]}?`
+        : condition ? `${condition[1]}?` : undefined;
     const alternative = correction ?? broader;
-    const alternativeScope = correction ?? (broader ? speakerContext(broader) + broader : undefined);
+    const alternativeScope = correction ?? (broader ? speakerContext(broader) + withDocumentedSpeaker(broader) : undefined);
     const alternativeResult = alternativeScope && alternativeScope.length <= MAX_QUESTION_CHARACTERS
         ? checkFacet(alternativeScope)
         : undefined;
@@ -238,7 +263,8 @@ export async function checkAuthorEvidence(options: {
     }
     const limitation = reason
         ? `The source doesn’t establish that ${quoteQuestion(reason[1] ?? reason[2])} gave a reason for ${quoteQuestion(reason[3])}.`
-        : preference && `The source doesn’t connect that preference specifically to ${quoteQuestion(preference[2])}.`;
+        : preference ? `The source doesn’t connect that preference specifically to ${quoteQuestion(preference[2])}.`
+            : condition && `The source doesn’t establish how that works if ${quoteQuestion(condition[2])}.`;
     if (partial?.ids.length && alternative && limitation) {
         return { ...attributionInfo, answerQuestion: alternative, limitations: [results[0].failure
             ? `I couldn’t verify this part of the question: “${quoteQuestion(currentQuestion)}”` : limitation] };

@@ -5,7 +5,7 @@ import { aiRateLimit } from "@/lib/server/ai-rate-limit";
 import { issueEvidenceCitations, resolvePersonalQuotationReference } from "@/lib/server/evidence-citation";
 import { renderEvidenceExtractsWithRanges } from "@/lib/server/evidence-extract-response";
 import { generateEvidenceComparison, isEvidenceComparison, prependEvidenceComparison } from "@/lib/server/evidence-comparison";
-import { MAX_LIBRARY_CONTEXT_CHARS, getOutputTokenCap, detectAskIntent, shouldBoostCompletedForIntent, buildRetrievalFallbackText, LIBRARY_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
+import { MAX_LIBRARY_CONTEXT_CHARS, getOutputTokenCap, detectAskIntent, getLibraryElapsedTimeSubject, clarifyApproximateLibraryDuration, libraryRecommendationNeedsPassage, shouldBoostCompletedForIntent, buildRetrievalFallbackText, LIBRARY_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
 import { assertActiveChatSession, assertActivePersonalRetrievalSession, ChatSessionValidationError } from "@/lib/server/personal-retrieval-session";
 import { afterResponse } from "@/lib/server/after-response";
 import { createClient } from "@/lib/supabase/server";
@@ -20,7 +20,7 @@ import { rateLimitFailureResponseWithTelemetry } from "@/lib/server/rate-limit";
 import { recordAiRouteAbuse } from "@/lib/server/security-telemetry";
 import { admitAiUsage, getQuotaExceededMessage } from "@/lib/server/ai-usage-quota";
 import { GoogleGenAI } from "@google/genai";
-import { buildLibraryMetadataContext, type LibraryItemRow } from "@/lib/server/library-snapshot";
+import { buildLibraryMetadataContext, getLibraryMediaFilter, getRelation, type LibraryItemRow } from "@/lib/server/library-snapshot";
 
 import { retrievePersonalEvidence, exactPersonalQuoteField, PersonalEvidenceIndexNotReady, ALL_PERSONAL_EVIDENCE } from "@/lib/server/personal-retrieval";
 import { loadLibrarySourceEvidence, rankLibrarySourceSpans, selectLibraryEvidence, buildLibraryEvidencePrompt } from "@/lib/server/library-evidence";
@@ -283,7 +283,7 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         if (quoteField && isBarePersonalRecordReference(userQuery)) {
             try {
                 const item = await resolvePersonalQuotationReference({ messages: parsed.data.messages, field: quoteField,
-                    userId: user.id, supabase, signal: retrievalSignal });
+                    userId: user.id, supabase, signal: retrievalSignal, noteCanReferToReflection: true });
                 if (item === null) return retrievalTextResponse(FOLLOW_UP_CLARIFICATION, "ui", [], false, LIBRARY_CLARIFICATION_FOLLOWUPS);
                 if (item) {
                     await recheckPersonalEvidenceCandidates({ supabase, userId: user.id, scope: ALL_PERSONAL_EVIDENCE,
@@ -303,7 +303,7 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                 is_bookmarked,
                 progress,
                 last_interacted_at,
-                content_item ( title, author, category )
+                content_item ( title, author, category, type )
             `)
             .eq("user_id", user.id)
             .order("last_interacted_at", { ascending: false })
@@ -333,7 +333,10 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         }
 
         const libraryItems = (libraryRows ?? []) as LibraryItemRow[];
-        const metadataContext = buildLibraryMetadataContext(libraryItems, MAX_LIBRARY_CONTEXT_CHARS);
+        const mediaFilter = intent === "library_metadata" ? getLibraryMediaFilter(userQuery) : undefined;
+        const metadataItems = mediaFilter
+            ? libraryItems.filter(item => getRelation(item.content_item)?.type === mediaFilter) : libraryItems;
+        const metadataContext = buildLibraryMetadataContext(metadataItems, MAX_LIBRARY_CONTEXT_CHARS);
 
         const retrievalContext = "";
         let retrievalStatus: "skipped" | "matched" | "no_match" | "not_initialized" = "skipped";
@@ -384,21 +387,25 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                 if (selected.exactQuote !== null) return retrievalTextResponse(selected.exactQuote, "ui", issueEvidenceCitations({ userId: user.id, personal: selected.personal.items, sources: selected.sources, evidenceIds: selected.quotedEvidenceId ? [selected.quotedEvidenceId] : [], exactQuote: true }), true, selected.selection?.followUpQuestions ?? []);
                 if (selected.quoteTooLarge) return retrievalTextResponse("The matching stored passage is too long to quote completely here. Open the source to read its full text.", "ui", [], false, []);
                 if (selected.evidenceIds.length === 0) {
-                    if (intent !== "reading_advisor") return retrievalTextResponse(LIBRARY_NO_EVIDENCE, "ui", [], false, LIBRARY_NO_EVIDENCE_FOLLOWUPS);
+                    if (intent !== "reading_advisor" || libraryRecommendationNeedsPassage(userQuery)) {
+                        return retrievalTextResponse(LIBRARY_NO_EVIDENCE, "ui", [], false, LIBRARY_NO_EVIDENCE_FOLLOWUPS);
+                    }
                     retrievalStatus = "no_match";
                 } else {
                     const extracts = renderEvidenceExtractsWithRanges({
                         personal: selected.personal.items, sources: selected.sources, evidenceIds: selected.evidenceIds,
                     });
                     let text = extracts.text;
-                    if (isEvidenceComparison(userQuery) && selected.contextText) {
+                    const requestsMultipleFacts = /\band (?:how many|why|when|where|what did|what was)\b/i.test(userQuery);
+                    const asksForElapsedTime = Boolean(getLibraryElapsedTimeSubject(userQuery));
+                    if ((isEvidenceComparison(userQuery) || requestsMultipleFacts || asksForElapsedTime || intent === "reading_advisor") && selected.contextText) {
                         const answer = await generateEvidenceComparison({
-                            surface: "library", system: buildLibraryEvidencePrompt("", selected.contextText, intent),
+                            surface: "library", system: buildLibraryEvidencePrompt(intent === "reading_advisor" ? metadataContext : "", selected.contextText, intent),
                             question: questionContext.semanticQuestion, maxOutputTokens: getOutputTokenCap(intent), signal,
                             deadlineAt: Math.min(requestDeadline, retrievalDeadline),
                         });
                         await revalidateSelection();
-                        text = prependEvidenceComparison(extracts, answer).text;
+                        text = prependEvidenceComparison(extracts, asksForElapsedTime ? clarifyApproximateLibraryDuration(answer) : answer).text;
                     }
                     if (messages.filter((message) => message.role === "user").length === 1) {
                         afterResponse(() => captureServerAnalyticsEvent({ event: "ai_chat_started", distinctId: user.id,

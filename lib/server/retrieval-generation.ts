@@ -32,8 +32,23 @@ export function getAnthropicModelName(intent: AskIntent) {
 
 /** Inventory references still require fresh metadata, never an earlier assistant list. */
 export function isLibraryAuthorFollowup(query: string): boolean {
-    return /\bwhich of (?:those|these|the)(?: (?:two|three|four|\d+))? (?:books?|titles?|items?|sources?) (?:is|are|was|were) (?:written )?by\b/i.test(query)
+    return /\bwhich of (?:(?:those|these)(?: (?:two|three|four|\d+))?(?: (?:books?|titles?|items?|sources?))?|the(?: (?:two|three|four|\d+))? (?:books?|titles?|items?|sources?)) (?:is|are|was|were) (?:written )?by\b/i.test(query)
         || /\bwhich of them (?:is|are|was|were) (?:written )?by\b/i.test(query);
+}
+
+export function getLibraryElapsedTimeSubject(query: string) {
+    return /^how many (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?) did it take (.+?)[?.!]*$/i.exec(query.trim())?.[1];
+}
+
+export function clarifyApproximateLibraryDuration(answer: string | null) {
+    if (!answer || !/^(?:(?:within|in) (?:(?:a few|several) )?|(?:a few|several) )(?:seconds|minutes|hours|days|weeks|months|years)\.?$/i.test(answer)) {
+        return answer;
+    }
+    return `${answer.replace(/\.?$/, ".")} That gives a timeframe without an exact count.`;
+}
+
+export function libraryRecommendationNeedsPassage(question: string) {
+    return /\b(?:if i want to|to help me|that (?:explains?|covers?|teaches?|discusses?))\b/i.test(question);
 }
 
 export function detectAskIntent(query: string): AskIntent {
@@ -49,7 +64,7 @@ export function detectAskIntent(query: string): AskIntent {
         /\bsuggest\b/,
         /\bsuggestion\b/,
         /\bnext (?:book|read|item|source)\b/,
-        /\bwhat should i read next\b/,
+        /\bshould i read next\b/,
         /\bwhat (?:book|item|source) should i read\b/,
         /\bbased on my completed\b/,
         /\bbased on what i(?:'ve| have) (?:read|completed|finished)\b/,
@@ -65,9 +80,12 @@ export function detectAskIntent(query: string): AskIntent {
         /\bwhat have i saved\b/,
         /\bcompleted\b/,
         /\bfinish(?:ed)?\b/,
-        /\bhow many\b/,
+        /\bhow many (?:items?|books?|sources?|authors?|articles?|podcasts?|videos?|titles?)\b/,
         /\bwhich authors?\b/,
         /\bwho (?:wrote|is the author)\b/,
+        /\bwhich (?:saved )?(?:book|title|item|source) did [^?\n]+ (?:write|author)\b/,
+        /\b(?:books?|articles?|podcasts?|videos?) (?:are|is) in my (?:saved items|library)\b/,
+        /\b(?:what|which) (?:books?|articles?|podcasts?|videos?|titles?|items?) (?:have i saved|did i save)\b/,
         /\bwhich (?:saved )?(?:books?|titles?|items?|sources?) (?:is|are) (?:written )?by\b/,
         /\blist\b/,
         /\bwhat books?\b/,
@@ -89,7 +107,7 @@ export function detectAskIntent(query: string): AskIntent {
         /\boverlap\b/,
         /\bcontrast\b/,
         /\brelevant\b/,
-        /\bwhy\b/,
+        /\b(?:why|reasons?|observe[ds]?|observations?|report(?:ed|s)?)\b/,
         /\bidea\b/,
         /\bideas\b/,
         /\bdiscipline\b/,

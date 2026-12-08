@@ -81,6 +81,11 @@ describe("Author Chat guest switches", () => {
             .toBe("Amina Lake");
     });
 
+    it("uses neutral narration when a question seeks the credit for a guest's statement alongside another guest's report", () => {
+        expect(getAuthorChatVoice(interview, ["Who warned about the glare, and what cost did Amina report?"]).comparison)
+            .toBe(true);
+    });
+
     it("does not promote a host or guess between guests who share a short name", () => {
         expect(getAuthorChatVoice(interview, ["What did Nora Quill ask?"]).speaker).toBe("Kai Wells");
         const source = { ...interview, content_contributor: [...interview.content_contributor, credit("Amina Kent", "guest", 3)] };
