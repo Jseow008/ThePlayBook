@@ -36,7 +36,7 @@ export function exactPersonalQuoteField(question: string) {
 }
 
 export function referencesNoteByHighlight(question: string) {
-    return /\bnotes? (?:attached to|on) (?:my |the )?[^?\n]*\bhighlights?\b/i.test(question);
+    return /\bnotes? (?:(?:i )?attached to|on) (?:my |the )?[^?\n]*\bhighlights?\b/i.test(question);
 }
 
 const matchSchema = z.object({

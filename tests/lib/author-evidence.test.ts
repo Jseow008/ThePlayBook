@@ -100,6 +100,15 @@ describe('author evidence admission', () => {
         expect(selector.mock.calls.map(([input]) => input.question)).toContain('Did Amina report a cost?');
     });
 
+    it('can answer the documented method and disclose an unsupported condition', async () => {
+        selector.mockImplementation(async ({ question }) => ({ ids: /if the network/i.test(question) ? [] : ['source_segment:book'] }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Amina Lake',
+            question: 'How do you record faults if the network has failed?' })).toEqual({
+            answerQuestion: 'How do you record faults?',
+            limitations: ['The source doesn’t establish how that works if the network has failed.'],
+        });
+    });
+
     it('makes the application boundary explicit without admitting an unsupported factual premise', async () => {
         selector.mockResolvedValue({ ids: [] });
         const question = 'How would that apply to the relocation you ordered in May 1998?';

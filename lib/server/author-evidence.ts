@@ -25,6 +25,7 @@ const DATED_METHOD = /^when (?:was|is) ([^?\n]+?['’]s) (?:first |earliest )?([
 const SPEAKER_CREDIT_QUESTION = /^who (?:raised|brought up|discussed|described|highlighted|mentioned) ([^?\n]+)\?$/i;
 const PERSONA_CAUSE = /^why did you (?=\p{L})/iu;
 const PERSONA_METHOD = /^(how) (do|did) you (?=\p{L})/iu;
+const CONDITIONAL_METHOD = /^(how (?:do|did) you [^?"“”\n]+?),? if ([^?"“”\n]+)\?$/iu;
 const COST_REPORT = /^what cost did ([\p{L}][\p{L}\p{M}'’ -]*?) (report|record|estimate|measure)\?$/iu;
 const SOURCE_HOST_QUESTION = /^who (?:hosted|hosts) (?:the|this) (?:talk|discussion|conversation|podcast|episode|interview|panel)\?$/i;
 const PREFERRED_METHOD = /^(?:which|what) (method|approach|technique|practice) did ([\p{L}][\p{L}\p{M}'’ -]+?) (?:prefer|favou?r)\?$/iu;
@@ -202,9 +203,11 @@ export async function checkAuthorEvidence(options: {
     const reason = independent ? REASON_ATTRIBUTION.exec(currentQuestion) : null;
     const correction = reason ? `What explanation does the source give for ${reason[3]}?` : undefined;
     const preference = independent && options.speakerName ? QUALIFIED_PREFERENCE.exec(currentQuestion) : null;
-    const broader = preference && !SPECIFIC_SITUATION.test(preference[2]) ? `${preference[1]}?` : undefined;
+    const condition = independent && options.speakerName ? CONDITIONAL_METHOD.exec(currentQuestion) : null;
+    const broader = preference && !SPECIFIC_SITUATION.test(preference[2]) ? `${preference[1]}?`
+        : condition ? `${condition[1]}?` : undefined;
     const alternative = correction ?? broader;
-    const alternativeScope = correction ?? (broader ? speakerContext(broader) + broader : undefined);
+    const alternativeScope = correction ?? (broader ? speakerContext(broader) + withDocumentedSpeaker(broader) : undefined);
     const alternativeResult = alternativeScope && alternativeScope.length <= MAX_QUESTION_CHARACTERS
         ? checkFacet(alternativeScope)
         : undefined;
@@ -260,7 +263,8 @@ export async function checkAuthorEvidence(options: {
     }
     const limitation = reason
         ? `The source doesn’t establish that ${quoteQuestion(reason[1] ?? reason[2])} gave a reason for ${quoteQuestion(reason[3])}.`
-        : preference && `The source doesn’t connect that preference specifically to ${quoteQuestion(preference[2])}.`;
+        : preference ? `The source doesn’t connect that preference specifically to ${quoteQuestion(preference[2])}.`
+            : condition && `The source doesn’t establish how that works if ${quoteQuestion(condition[2])}.`;
     if (partial?.ids.length && alternative && limitation) {
         return { ...attributionInfo, answerQuestion: alternative, limitations: [results[0].failure
             ? `I couldn’t verify this part of the question: “${quoteQuestion(currentQuestion)}”` : limitation] };
