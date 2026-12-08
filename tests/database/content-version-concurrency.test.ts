@@ -4,6 +4,55 @@ import { describe, expect, it } from "vitest";
 const url = process.env.CONTENT_CONTINUITY_DATABASE_URL;
 const suite = url ? describe : describe.skip;
 suite("edition admission on an explicitly disposable database", () => {
+    it("keeps unrelated saves independent and bounds contention on either replacement ID", async () => {
+        const parsed = new URL(url!);
+        if (!["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname) && process.env.CONTENT_CONTINUITY_DISPOSABLE !== "1") {
+            throw new Error("Explicit disposable database required");
+        }
+        const db = new Client({ connectionString: url });
+        const holder = new Client({ connectionString: url });
+        const [heldId, otherId] = [randomUUID(), randomUUID()];
+        await db.connect();
+        try {
+            await holder.connect();
+            await db.query("SELECT set_config('request.jwt.claim.role', 'service_role', false)");
+            await db.query(`
+                INSERT INTO public.content_item(id, title, type, status)
+                VALUES ($1, 'Synthetic locked revision', 'article', 'draft'),
+                       ($2, 'Synthetic independent revision', 'article', 'draft')
+            `, [heldId, otherId]);
+            await holder.query("BEGIN");
+            await holder.query("SELECT set_config('request.jwt.claim.role', 'service_role', true)");
+            await holder.query(
+                "SELECT public.admin_save_content_revision($1, '{\"title\":\"Held revision\"}')",
+                [heldId],
+            );
+
+            await db.query("SET statement_timeout = '5s'");
+            const saved = await db.query(
+                "SELECT public.admin_save_content_revision($1, '{\"title\":\"Independent revision\"}') AS receipt",
+                [otherId],
+            );
+            expect(saved.rows[0].receipt).toMatchObject({ content_id: otherId, created_version: false });
+            const conflict = { code: "40001", message: "Another revision is in progress; reload and try again" };
+            await expect(db.query("SELECT public.admin_create_content_version($1, now())", [heldId]))
+                .rejects.toMatchObject(conflict);
+            await expect(db.query("SELECT public.admin_replace_content($1, $2, now(), now())", [otherId, heldId]))
+                .rejects.toMatchObject(conflict);
+
+            await holder.query("COMMIT");
+            const stored = await db.query("SELECT title FROM public.content_item WHERE id = ANY($1::uuid[]) ORDER BY title", [[heldId, otherId]]);
+            expect(stored.rows.map(row => row.title)).toEqual(["Held revision", "Independent revision"]);
+        } finally {
+            await holder.end();
+            try {
+                await db.query("DELETE FROM public.content_item WHERE id = ANY($1::uuid[])", [[heldId, otherId]]);
+            } finally {
+                await db.end();
+            }
+        }
+    }, 15_000);
+
     it("serializes simultaneous creates and publishes into one draft and one replacement", async () => {
         const parsed = new URL(url!);
         if (!["localhost","127.0.0.1","[::1]"].includes(parsed.hostname) && process.env.CONTENT_CONTINUITY_DISPOSABLE !== "1") throw new Error("Explicit disposable database required");
