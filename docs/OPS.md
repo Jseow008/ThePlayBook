@@ -14,6 +14,23 @@ This is the operating procedure reference. The [database readiness tracker](./DA
 
 Dated enforcement, deployment, and recovery records are evidence from those dates, not fresh verification. Historical commands and completed migration records do not authorize repeating production operations. This documentation reconciliation runs no release checks and changes no release gates.
 
+## P1 Library, sync and Notes release checks
+
+The PR owner runs these three browser journeys before enabling auto-merge for changes affecting saved titles, reading progress, Library hydration, mobile Notes controls, personal indexing or Ask These Notes. Include changes to shared components, services or database functions that affect those journeys. Test the candidate commit on a preview deployment or a local production build connected to its rehearsal database. Use the database-facing release procedure below when applicable.
+
+From a trusted checkout with dependencies and Playwright Chromium installed, provide the candidate's Supabase URL, anonymous key and service key through a private environment file. Choose a verified title with at least two readable sections in that database. The runner creates an ordinary temporary account, uses the existing title and removes the account in cleanup. The synthetic note goes through the application's configured indexing and answer providers.
+
+```sh
+P1_APP_URL="$candidate_origin" P1_CONTENT_ID="$published_title_id" \
+  node --env-file="$private_env_file" scripts/verification/p1-release.mjs
+```
+
+The command must exit successfully after all three checks and cleanup. Record the candidate commit, tested origin, date and three outcomes in the PR. A failed or missing result holds the release. Repeat on a new candidate if relevant code or configuration changes.
+
+- **Cross-device Library** — Save a title and complete its first section. A separately signed-in browser must show the title in Saved and one completed section in Continue Reading while snapshot creation is rate limited.
+- **Mobile Save and Send** — In a 390 × 844 touch browser, observe a simulated Library sync HTTP 429. Tap Save changes and Send and require successful responses from the real Notes endpoints.
+- **Edited note and citation** — Wait for the original and edited note to index automatically. Ask for an exact quotation. The displayed answer and its opened citation must both contain the edited text.
+
 ## 1. Local Development
 
 ### 1.1 Install and Run
