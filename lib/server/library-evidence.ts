@@ -1,5 +1,6 @@
 import "server-only";
-import { PERSONAL_RETRIEVAL_RULES, GROUNDED_ANSWER_FOCUS, exactPersonalQuoteField, personalSelectionCandidates, materializePersonalSelection, type retrievePersonalEvidence } from "@/lib/server/personal-retrieval";
+import { PERSONAL_RETRIEVAL_RULES, GROUNDED_ANSWER_FOCUS, exactPersonalQuoteField, referencesNoteByHighlight, personalSelectionCandidates, materializePersonalSelection, type retrievePersonalEvidence } from "@/lib/server/personal-retrieval";
+import { getLibraryElapsedTimeSubject } from "@/lib/server/retrieval-generation";
 
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -130,27 +131,27 @@ export async function selectLibraryEvidence(options: {
     includeFollowups?: boolean;
 }) {
     const sourceQuote = Boolean(exactPersonalQuoteField(options.question)) && !options.personal.quoteField;
+    const attachedNote = options.personal.quoteField === "noteBody" && referencesNoteByHighlight(options.question);
     const candidates = [
-        ...(sourceQuote ? [] : personalSelectionCandidates(options.personal.items, options.personal.quoteField)),
+        ...(sourceQuote ? [] : personalSelectionCandidates(options.personal.items, attachedNote ? undefined : options.personal.quoteField)),
         ...(options.personal.quoteField ? [] : options.sources.filter((source) => source.span).map((source) => ({
             id: source.evidenceId, type: "source_segment" as const, title: source.title,
             fields: [{ name: "sourceText" as const, text: source.span!.text }],
         }))),
     ];
     const exactQuoteRequest = sourceQuote || Boolean(options.personal.quoteField);
-    const selection = await selectPersonalEvidence({ question: options.semanticQuestion ?? options.question, candidates,
-        exactQuote: exactQuoteRequest, signal: options.signal, generate: options.selectionGenerator, includeFollowups: options.includeFollowups });
-    const subjects = !exactQuoteRequest && selection.ids.length < 2
+    const subjects = !exactQuoteRequest
         ? /^(?:did|do|were|are) ([^?\n]+?) and ([^?\n]+?) both \p{L}/iu.exec(options.question) : null;
-    if (subjects) {
-        // A shared predicate can be unsupported for one side while both sides
-        // still have relevant evidence. Check each subject independently.
-        const sides = await Promise.all(subjects.slice(1).map(subject => selectPersonalEvidence({
-            question: `What does the saved evidence say about ${subject}?`, candidates,
-            signal: options.signal, generate: options.selectionGenerator,
-        })));
-        selection.ids = [...new Set([...selection.ids, ...sides.flatMap(side => side.ids.slice(0, 1))])];
-    }
+    const timeSubject = !exactQuoteRequest && getLibraryElapsedTimeSubject(options.question);
+    const question = options.semanticQuestion ?? options.question;
+    const independentFacets = subjects?.slice(1).map(subject => `What does the saved evidence say about ${subject}?`).join(" ")
+        ?? (timeSubject ? `How long did it take ${timeSubject}?` : "");
+    // Preserve the original constraints and let one selection call look for
+    // partial evidence when a shared predicate or exact quantity is unknown.
+    const selectionQuestion = independentFacets && question.length + independentFacets.length < 2_000
+        ? `${independentFacets} ${question}` : question;
+    const selection = await selectPersonalEvidence({ question: selectionQuestion, candidates,
+        exactQuote: exactQuoteRequest, signal: options.signal, generate: options.selectionGenerator, includeFollowups: options.includeFollowups });
     const personalItems = materializePersonalSelection(options.personal.items, selection.ids, options.personal.quoteField);
     const personal = { ...options.personal, ...formatRankedPersonalEvidence(personalItems), selection };
     const sources = selection.ids.flatMap((id) => options.sources.filter((source) => source.evidenceId === id));

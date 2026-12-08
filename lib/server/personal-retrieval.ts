@@ -35,6 +35,10 @@ export function exactPersonalQuoteField(question: string) {
     return "highlightedText" as const;
 }
 
+export function referencesNoteByHighlight(question: string) {
+    return /\bnotes? (?:attached to|on) (?:my |the )?[^?\n]*\bhighlights?\b/i.test(question);
+}
+
 const matchSchema = z.object({
     evidence_type: z.enum(["highlight", "reflection"]), evidence_id: z.guid(), revision: z.guid(),
     field: z.enum(["highlightedText", "noteBody", "prompt", "reflectionText"]),
@@ -94,6 +98,10 @@ export async function retrievePersonalEvidence(options: {
     const detected = personalQuoteRequested ? exactPersonalQuoteField(options.question) : undefined;
     const quoteField = detected === "highlightedText" && options.scope.itemType === "reflection" ? "reflectionText"
         : detected === "highlightedText" && options.scope.itemType === "note" ? "noteBody" : detected;
+    // A note can be identified by the highlight it belongs to. Find the
+    // record using that highlight, then quote only its saved note field.
+    const attachedNote = quoteField === "noteBody" && referencesNoteByHighlight(options.question);
+    const searchField = attachedNote ? "highlightedText" : quoteField;
     const semanticQuestion = options.semanticQuestion ?? options.question;
     const queryEmbedding = options.queryEmbedding ?? (await measureAskNotesPhase("embedding", () => createGooglePersonalEvidenceEmbedder(process.env.GEMINI_API_KEY ?? "")([options.embeddingQuestion ?? semanticQuestion], { signal })))[0];
     if (queryEmbedding?.length !== PERSONAL_EMBEDDING_DIMENSIONS || !queryEmbedding.every(Number.isFinite) || Math.hypot(...queryEmbedding) === 0) {
@@ -103,14 +111,16 @@ export async function retrievePersonalEvidence(options: {
     // method remains checked against our generated database function definitions.
     const client = options.supabase as unknown as Pick<SupabaseClient<Database>, "rpc">;
     const namedNote = quoteField === "noteBody" && !options.deferSelection
-        ? /^quote my ([\p{L}\p{N}]+(?: [\p{L}\p{N}]+){0,4}) note (?:exactly|verbatim|word[ -]for[ -]word)[.?!]*$/iu.exec(options.question)?.[1]
+        ? (/^quote my ([\p{L}\p{N}]+(?: [\p{L}\p{N}]+){0,4}) note (?:exactly|verbatim|word[ -]for[ -]word)[.?!]*$/iu.exec(options.question)
+            ?? /^quote my (?:exact )?note (?:about|on) (?:the )?([\p{L}\p{N}]+(?: [\p{L}\p{N}]+){0,4}?)(?: (?:exactly|verbatim|word[ -]for[ -]word))?[.?!]*$/iu.exec(options.question)
+            ?? /^(?:(?:can|could) you |please )?(?:quote|copy|show) (?:my|the) note attached to (?:my |the )?([\p{L}\p{N}]+(?: [\p{L}\p{N}]+){0,4}?) highlight(?: (?:exactly|verbatim|word[ -]for[ -]word))?[.?!]*$/iu.exec(options.question))?.[1]
         : undefined;
-    const scope = namedNote && options.scope.itemType === "all"
+    const scope = (namedNote || attachedNote) && options.scope.itemType === "all"
         ? { ...options.scope, itemType: "note" as const } : options.scope;
     const search = async () => {
         const { data, error } = await client.rpc("match_personal_evidence", {
             p_scope: scope as Json, p_query_embedding: JSON.stringify(queryEmbedding),
-            p_match_count: 32, p_min_similarity: 0.55, p_field: quoteField ?? undefined,
+            p_match_count: 32, p_min_similarity: 0.55, p_field: searchField ?? undefined,
         }).abortSignal(signal);
         signal.throwIfAborted();
         if (error) throw new Error("Personal evidence search failed", { cause: error });
@@ -129,7 +139,7 @@ export async function retrievePersonalEvidence(options: {
             if (text === null || match.end_offset > text.length || match.end_offset <= match.start_offset) throw new Error("Invalid indexed evidence span");
             return { field: match.field, start: match.start_offset, end: match.end_offset, text: text.slice(match.start_offset, match.end_offset), score: match.similarity };
         });
-        const relevant = quoteField ? spans.filter((span) => span.field === quoteField) : spans.filter((span) => span.field !== "prompt");
+        const relevant = searchField ? spans.filter((span) => span.field === searchField) : spans.filter((span) => span.field !== "prompt");
         if (!relevant.length) throw new Error("Indexed evidence has no answer span");
         return { evidence, spans, score: Math.max(...relevant.map((span) => span.score)), exactQuote: null };
     }).sort((a, b) => b.score - a.score || a.evidence.evidenceId.localeCompare(b.evidence.evidenceId));
@@ -140,18 +150,19 @@ export async function retrievePersonalEvidence(options: {
         ...ranked.filter((item) => item.evidence.evidenceId !== preferredId),
     ] : ranked;
     const activity = options.requiredComparisonActivity;
-    const eligible = !quoteField && activity?.length
-        ? candidatesInOrder.filter(item => hasNotesComparisonActivity(item, activity)) : candidatesInOrder;
+    const eligible = attachedNote ? candidatesInOrder.filter(item => Boolean(storedField(item.evidence, "noteBody")))
+        : !quoteField && activity?.length
+            ? candidatesInOrder.filter(item => hasNotesComparisonActivity(item, activity)) : candidatesInOrder;
     const select = (question: string) => selectPersonalEvidence({
-        question, candidates: personalSelectionCandidates(eligible, quoteField), exactQuote: Boolean(quoteField),
+        question, candidates: personalSelectionCandidates(eligible, attachedNote ? undefined : quoteField), exactQuote: Boolean(quoteField),
         signal, generate: options.selectionGenerator,
     });
     const quoteTopic = result.total_records === ranked.length ? namedNote : undefined;
     // The entire scope must be present before a literal phrase can identify one
-    // note. Matching only the stored note field prevents quoting its highlight.
-    const literalMatches = quoteTopic ? ranked.filter(({ evidence }) => {
+    // note. The phrase must appear in the field used to identify the record.
+    const literalMatches = quoteTopic && searchField ? eligible.filter(({ evidence }) => {
         const normalize = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu)?.join(" ") ?? "";
-        return ` ${normalize(storedField(evidence, "noteBody") ?? "")} `.includes(` ${normalize(quoteTopic)} `);
+        return ` ${normalize(storedField(evidence, searchField) ?? "")} `.includes(` ${normalize(quoteTopic)} `);
     }) : [];
     const quoteId = literalMatches.length === 1 ? literalMatches[0].evidence.evidenceId : undefined;
     const topics = !quoteField && options.question === semanticQuestion
@@ -165,7 +176,7 @@ export async function retrievePersonalEvidence(options: {
     const selectedIds = quoteId ? [quoteId] : selection?.ids;
     const formatted = selectedIds
         ? formatRankedPersonalEvidence(materializePersonalSelection(eligible, selectedIds, quoteField))
-        : { items: ranked, contextText: "", omittedByLimit: 0, omittedByContext: 0, contextBytes: 0 };
+        : { items: attachedNote ? eligible : ranked, contextText: "", omittedByLimit: 0, omittedByContext: 0, contextBytes: 0 };
     await measureAskNotesPhase("revalidate_evidence", () => recheckPersonalEvidenceCandidates({ ...options, candidates: formatted.items.map((item) => item.evidence), signal }));
     const current = await measureAskNotesPhase("revalidate_search", search);
     if (formatted.items.some((item) => {

@@ -36,6 +36,14 @@ export function isLibraryAuthorFollowup(query: string): boolean {
         || /\bwhich of them (?:is|are|was|were) (?:written )?by\b/i.test(query);
 }
 
+export function getLibraryElapsedTimeSubject(query: string) {
+    return /^how many (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?) did it take (.+?)[?.!]*$/i.exec(query.trim())?.[1];
+}
+
+export function libraryRecommendationNeedsPassage(question: string) {
+    return /\b(?:if i want to|to help me|that (?:explains?|covers?|teaches?|discusses?))\b/i.test(question);
+}
+
 export function detectAskIntent(query: string): AskIntent {
     const normalized = query.toLowerCase();
     // Personal recall needs stored evidence even when the question also names
@@ -70,6 +78,7 @@ export function detectAskIntent(query: string): AskIntent {
         /\bwho (?:wrote|is the author)\b/,
         /\bwhich (?:saved )?(?:book|title|item|source) did [^?\n]+ (?:write|author)\b/,
         /\b(?:books?|articles?|podcasts?|videos?) (?:are|is) in my (?:saved items|library)\b/,
+        /\b(?:what|which) (?:books?|articles?|podcasts?|videos?|titles?|items?) (?:have i saved|did i save)\b/,
         /\bwhich (?:saved )?(?:books?|titles?|items?|sources?) (?:is|are) (?:written )?by\b/,
         /\blist\b/,
         /\bwhat books?\b/,

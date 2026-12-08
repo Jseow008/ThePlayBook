@@ -5,7 +5,7 @@ import { aiRateLimit } from "@/lib/server/ai-rate-limit";
 import { issueEvidenceCitations, resolvePersonalQuotationReference } from "@/lib/server/evidence-citation";
 import { renderEvidenceExtractsWithRanges } from "@/lib/server/evidence-extract-response";
 import { generateEvidenceComparison, isEvidenceComparison, prependEvidenceComparison } from "@/lib/server/evidence-comparison";
-import { MAX_LIBRARY_CONTEXT_CHARS, getOutputTokenCap, detectAskIntent, shouldBoostCompletedForIntent, buildRetrievalFallbackText, LIBRARY_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
+import { MAX_LIBRARY_CONTEXT_CHARS, getOutputTokenCap, detectAskIntent, getLibraryElapsedTimeSubject, libraryRecommendationNeedsPassage, shouldBoostCompletedForIntent, buildRetrievalFallbackText, LIBRARY_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
 import { assertActiveChatSession, assertActivePersonalRetrievalSession, ChatSessionValidationError } from "@/lib/server/personal-retrieval-session";
 import { afterResponse } from "@/lib/server/after-response";
 import { createClient } from "@/lib/supabase/server";
@@ -387,7 +387,9 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                 if (selected.exactQuote !== null) return retrievalTextResponse(selected.exactQuote, "ui", issueEvidenceCitations({ userId: user.id, personal: selected.personal.items, sources: selected.sources, evidenceIds: selected.quotedEvidenceId ? [selected.quotedEvidenceId] : [], exactQuote: true }), true, selected.selection?.followUpQuestions ?? []);
                 if (selected.quoteTooLarge) return retrievalTextResponse("The matching stored passage is too long to quote completely here. Open the source to read its full text.", "ui", [], false, []);
                 if (selected.evidenceIds.length === 0) {
-                    if (intent !== "reading_advisor") return retrievalTextResponse(LIBRARY_NO_EVIDENCE, "ui", [], false, LIBRARY_NO_EVIDENCE_FOLLOWUPS);
+                    if (intent !== "reading_advisor" || libraryRecommendationNeedsPassage(userQuery)) {
+                        return retrievalTextResponse(LIBRARY_NO_EVIDENCE, "ui", [], false, LIBRARY_NO_EVIDENCE_FOLLOWUPS);
+                    }
                     retrievalStatus = "no_match";
                 } else {
                     const extracts = renderEvidenceExtractsWithRanges({
@@ -395,7 +397,7 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                     });
                     let text = extracts.text;
                     const requestsMultipleFacts = /\band (?:how many|why|when|where|what did|what was)\b/i.test(userQuery);
-                    if ((isEvidenceComparison(userQuery) || requestsMultipleFacts || intent === "reading_advisor") && selected.contextText) {
+                    if ((isEvidenceComparison(userQuery) || requestsMultipleFacts || getLibraryElapsedTimeSubject(userQuery) || intent === "reading_advisor") && selected.contextText) {
                         const answer = await generateEvidenceComparison({
                             surface: "library", system: buildLibraryEvidencePrompt(intent === "reading_advisor" ? metadataContext : "", selected.contextText, intent),
                             question: questionContext.semanticQuestion, maxOutputTokens: getOutputTokenCap(intent), signal,

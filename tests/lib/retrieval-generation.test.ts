@@ -35,6 +35,7 @@ describe("Library evidence routing", () => {
         "Which saved book is by Jane Austen?",
         "Which saved title did Sofia Reyes write?",
         "Which video is in my saved items?",
+        "Which podcasts have I saved?",
         "Who wrote Pride and Prejudice?",
         "What have I completed in my library?",
     ])("keeps inventory on its metadata path: %s", (question) => {
