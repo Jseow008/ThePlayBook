@@ -20,7 +20,7 @@ import { rateLimitFailureResponseWithTelemetry } from "@/lib/server/rate-limit";
 import { recordAiRouteAbuse } from "@/lib/server/security-telemetry";
 import { admitAiUsage, getQuotaExceededMessage } from "@/lib/server/ai-usage-quota";
 import { GoogleGenAI } from "@google/genai";
-import { buildLibraryMetadataContext, type LibraryItemRow } from "@/lib/server/library-snapshot";
+import { buildLibraryMetadataContext, getLibraryMediaFilter, getRelation, type LibraryItemRow } from "@/lib/server/library-snapshot";
 
 import { retrievePersonalEvidence, exactPersonalQuoteField, PersonalEvidenceIndexNotReady, ALL_PERSONAL_EVIDENCE } from "@/lib/server/personal-retrieval";
 import { loadLibrarySourceEvidence, rankLibrarySourceSpans, selectLibraryEvidence, buildLibraryEvidencePrompt } from "@/lib/server/library-evidence";
@@ -303,7 +303,7 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                 is_bookmarked,
                 progress,
                 last_interacted_at,
-                content_item ( title, author, category )
+                content_item ( title, author, category, type )
             `)
             .eq("user_id", user.id)
             .order("last_interacted_at", { ascending: false })
@@ -333,7 +333,10 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         }
 
         const libraryItems = (libraryRows ?? []) as LibraryItemRow[];
-        const metadataContext = buildLibraryMetadataContext(libraryItems, MAX_LIBRARY_CONTEXT_CHARS);
+        const mediaFilter = intent === "library_metadata" ? getLibraryMediaFilter(userQuery) : undefined;
+        const metadataItems = mediaFilter
+            ? libraryItems.filter(item => getRelation(item.content_item)?.type === mediaFilter) : libraryItems;
+        const metadataContext = buildLibraryMetadataContext(metadataItems, MAX_LIBRARY_CONTEXT_CHARS);
 
         const retrievalContext = "";
         let retrievalStatus: "skipped" | "matched" | "no_match" | "not_initialized" = "skipped";
@@ -391,9 +394,9 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                         personal: selected.personal.items, sources: selected.sources, evidenceIds: selected.evidenceIds,
                     });
                     let text = extracts.text;
-                    if (isEvidenceComparison(userQuery) && selected.contextText) {
+                    if ((isEvidenceComparison(userQuery) || intent === "reading_advisor") && selected.contextText) {
                         const answer = await generateEvidenceComparison({
-                            surface: "library", system: buildLibraryEvidencePrompt("", selected.contextText, intent),
+                            surface: "library", system: buildLibraryEvidencePrompt(intent === "reading_advisor" ? metadataContext : "", selected.contextText, intent),
                             question: questionContext.semanticQuestion, maxOutputTokens: getOutputTokenCap(intent), signal,
                             deadlineAt: Math.min(requestDeadline, retrievalDeadline),
                         });

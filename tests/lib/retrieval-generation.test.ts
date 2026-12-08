@@ -22,6 +22,8 @@ describe("Library evidence routing", () => {
         "List the books in my library and explain their views on patience.",
         "What do my saved sources teach about patience?",
         "Which saved books cover patience?",
+        "What did Sofia observe about outage readability and how many residents saw it?",
+        "Which saved source gives a reason for the recipe-card move?",
     ])("does not mistake content requests for inventory: %s", (question) => {
         expect(detectAskIntent(question)).not.toBe("library_metadata");
     });
@@ -31,6 +33,8 @@ describe("Library evidence routing", () => {
         "Which titles are saved in my library?",
         "List the titles and authors saved in my library.",
         "Which saved book is by Jane Austen?",
+        "Which saved title did Sofia Reyes write?",
+        "Which video is in my saved items?",
         "Who wrote Pride and Prejudice?",
         "What have I completed in my library?",
     ])("keeps inventory on its metadata path: %s", (question) => {

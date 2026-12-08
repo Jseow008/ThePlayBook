@@ -165,9 +165,9 @@ async function loadPersonalReference(
 
 /** The citation proves record identity only; quoted text is always loaded afresh through RLS. */
 export async function resolvePersonalQuotationReference(
-    options: PersonalReferenceOptions & { field: "noteBody" | "reflectionText" | "highlightedText" },
+    options: PersonalReferenceOptions & { field: "noteBody" | "reflectionText" | "highlightedText"; scope?: PersonalEvidenceScope },
 ): Promise<RankedPersonalEvidence | null | undefined> {
-    const resolved = await loadPersonalReference(options, { version: 1, itemType: "all" }, options.field);
+    const resolved = await loadPersonalReference(options, options.scope ?? { version: 1, itemType: "all" }, options.field);
     if (!resolved) return resolved;
     const { current } = resolved;
     const text = current.type === "highlight"

@@ -15,6 +15,27 @@ describe('author evidence admission', () => {
         ]);
     });
 
+    it('checks the named actor and the unsupported date as separate asks', async () => {
+        selector.mockImplementation(async ({ question }) => ({
+            ids: question === 'Why did Rina Bose move the cards?' ? ['source_segment:book'] : [],
+        }));
+        expect(await checkAuthorEvidence({ ...args, speakerName: 'Rina Bose',
+            question: 'Why did you move the cards, and what year did you make the change?' })).toMatchObject({
+            answerQuestion: 'Why did you move the cards?',
+            limitations: [expect.stringContaining('what year')],
+        });
+    });
+
+    it('separates a documented method purpose from the date it was first used', async () => {
+        selector.mockImplementation(async ({ question }) => ({
+            ids: question === 'What purpose does the source give for Cole’s debrief as a method?' ? ['source_segment:book'] : [],
+        }));
+        expect(await checkAuthorEvidence({ ...args, question: 'When was Cole’s first debrief, and what is its stated purpose?' })).toMatchObject({
+            answerQuestion: 'What purpose does the source give for Cole’s debrief as a method?',
+            limitations: [expect.stringContaining('first debrief')],
+        });
+    });
+
     it('passes supported questions without substituting internal assessment prose', async () => {
         selector.mockResolvedValue({ ids: ['source_segment:book'] });
         expect(await checkAuthorEvidence({...args, question:'Why was the ledger moved?'})).toBeNull();

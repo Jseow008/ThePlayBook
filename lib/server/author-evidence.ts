@@ -20,6 +20,10 @@ const CONCEPT_SUBJECT = /^((?:when|where|how|why|what) (?:exactly )?(?:is|was|do
 const SOURCE_SECTION_SEPARATOR = "\n\n---\n\n";
 const NAMED_SUBJECT = /\b[dD](?:id|oes) (\p{Lu}[\p{L}\p{M}'’-]*(?: \p{Lu}[\p{L}\p{M}'’-]*)*)(?=\s+\p{Ll})/u;
 const SUBJECT_REFERENCE = /\b(?:he|she|his|him)\b|\bher\b(?=\s+(?:own|views?|thinking|reason|choice|qualities|confidence|work|ideas?|beliefs?)\b)/gi;
+const STATED_PURPOSE = /^what (?:is|was) its (?:stated |documented )?(purpose|goal|function|benefit)\?$/i;
+const DATED_METHOD = /^when (?:was|is) ([^?\n]+?['’]s) (?:first |earliest )?([^?\n]+)\?$/i;
+const SPEAKER_CREDIT_QUESTION = /^who (?:raised|brought up|discussed|described|highlighted|mentioned) ([^?\n]+)\?$/i;
+const PERSONA_CAUSE = /^why did you (?=\p{L})/iu;
 const SOURCE_HOST_QUESTION = /^who (?:hosted|hosts) (?:the|this) (?:talk|discussion|conversation|podcast|episode|interview|panel)\?$/i;
 const PREFERRED_METHOD = /^(?:which|what) (method|approach|technique|practice) did ([\p{L}][\p{L}\p{M}'’ -]+?) (?:prefer|favou?r)\?$/iu;
 const SPECIFIC_APPLICATION = /[\p{N}"“”`]|\b(?:exact|first|last|wrote|said|letter|diary|reported|recorded)\b/iu;
@@ -54,7 +58,12 @@ function evidenceQuestionParts(question: string): string[] {
 
 function facetQuestion(part: string, precedingPart: string | undefined) {
     if (SOURCE_HOST_QUESTION.test(part)) return "Who does the source identify as the host?";
+    const credit = SPEAKER_CREDIT_QUESTION.exec(part);
+    if (credit) return `Who does the source identify as discussing ${credit[1]}?`;
     if (!precedingPart) return part;
+    const purpose = STATED_PURPOSE.exec(part);
+    const method = purpose && DATED_METHOD.exec(precedingPart);
+    if (purpose && method) return `What ${purpose[1]} does the source give for ${method[1] + " " + method[2]} as a method?`;
     const comparisonReference = COMPARISON_REFERENCE.test(part);
     // Resolve the subject of a comparison without carrying forward the proposed speaker.
     const comparison = comparisonReference ? ATTRIBUTED_COMPARISON.exec(precedingPart) : null;
@@ -142,14 +151,17 @@ export async function checkAuthorEvidence(options: {
         const idea = options.speakerName ? SOURCE_IDEA.exec(part) : null;
         const question = idea ? `${idea[1]} does this work offer ${idea[2]}?` : facetQuestion(part, parts[index - 1]);
         const answerQuestion = (topic ?? "") + question;
-        return { answerQuestion, evidenceQuestion: (idea ? "" : speakerContext(answerQuestion)) + applicationContext(part) + answerQuestion };
+        const authorityQuestion = options.speakerName && PERSONA_CAUSE.test(question)
+            ? (topic ?? "") + question.replace(PERSONA_CAUSE, () => `Why did ${options.speakerName} `)
+            : answerQuestion;
+        return { answerQuestion, evidenceQuestion: (idea ? "" : speakerContext(authorityQuestion)) + applicationContext(part) + authorityQuestion };
     });
     const isolated = scopes.length > 0 && scopes.every(scope => scope.evidenceQuestion.length <= MAX_QUESTION_CHARACTERS);
     // Keep prior conversation used to resolve the topic, without the other asks in the current turn.
     const scopedQuestions = isolated ? scopes.map(scope => scope.evidenceQuestion)
         : [contextualQuestion.length <= MAX_QUESTION_CHARACTERS ? contextualQuestion : options.question];
     const comparisonPair = isolated && parts.length === 2 && COMPARISON_REFERENCE.test(parts[1]) && ATTRIBUTED_COMPARISON.test(parts[0]);
-    const sections = comparisonPair || options.scopeToCausalPassages
+    const sections = comparisonPair || options.scopeToCausalPassages || (isolated && parts.some(part => SPEAKER_CREDIT_QUESTION.test(part)))
         ? options.contextText.split(/\n\n---\n\n(?=## )/)
         : [options.contextText];
     const source: PersonalEvidenceSelectionCandidate[] = sections.map((text, index) => ({

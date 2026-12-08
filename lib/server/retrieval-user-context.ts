@@ -8,15 +8,15 @@ const MAX_SEMANTIC_QUESTION_CHARACTERS = 2_000;
 // The demonstrative is the subject or object of the inquiry. A noun phrase
 // like "this work describes" or a conjunction like "argue that" is independent.
 const AUTHOR_CHAT_LEAD_IN = /^(?:(?:how )?(?:can|could|would|will) you (?:please )?|please )(?:explain|tell me|show me)\s+/i;
-const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|can|could|would|will|might|should) )?/i;
+const AUTHOR_CHAT_INTERROGATIVE = /^(?:how|why|what|when) (?:(?:exactly|specifically) )?(?:(?:do|does|did|is|was|can|could|would|will|might|should) )?/i;
 const AUTHOR_CHAT_IMPLICIT_SUBJECT = /^(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:show(?:s|ed)? up|play(?:s|ed)? out|appl(?:y|ies|ied)|matters?|works?|look(?:s|ed)?(?: like)?|means?|change(?:s|d)?|contrasts?|compares?|relates?)(?=$|[?.!,;:]|\s+(?:after|before|for|at|with|during|to|on|in|when|if|under|once|the next time|next time)\b)/i;
 const AUTHOR_CHAT_DEFINITION = /^what (?:(?:does|did) it mean|would it mean) to (?![^?\n]*\b(?:that|this|it)\b)\p{L}[^?\n]*/iu;
-const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should) )?(?:help|affect|support)(?:s|ed)?|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
+const AUTHOR_CHAT_REFERENCE = /^(?:(?:that|this|it) (?:(?:can|could|would|will|might|should|(?:(?:is|was) )?(?:supposed|intended) to) )?(?:(?:help|affect|support|benefit|allow|enable|achieve|accomplish|make|do)(?:s|ed)?)|(?:you|I|we) (?:apply|use|mean by) (?:that|this|it))\b/i;
 const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:(?:was|is) (?:the )?(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:that )?you (?:used|wrote|gave)|(?:exact )?(?:wording|words|phrase|sentence|quote|quotation) (?:did|do) you (?:use|write|give)) (?:for|about) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|for|when)\b)/i;
-const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
+const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding|supports?) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
 const AUTHOR_CHAT_CAUSAL_LEAD = /^(?:why (?:(?:exactly|specifically) )?(?:did|does|do|would|might|should) |what (?:made|prompted|led) )/i;
 const AUTHOR_CHAT_CAUSAL_SUBJECT = /^(?:[\p{L}\p{M}]+(?:['’.-][\p{L}\p{M}]+)? ){1,5}$/u;
-const AUTHOR_CHAT_REPORTED_ACTION = /^(?:(?:what|when|where|why|how) )?did (?!you\b|I\b|we\b)\p{L}/iu;
+const AUTHOR_CHAT_REPORTED_ACTION = /^(?:(?:what|which|when|where|why|how)(?: [\p{L}-]+){0,3} )?(?:did|does) (?!you\b|I\b|we\b)\p{L}/iu;
 const AUTHOR_CHAT_ACTION_REFERENCE = /\b(?:do|choose|pick|make|take|decide on|go with|recommend|suggest) (?:it|(?:that|this)(?: (?:choice|decision|move|step|option|(?:(?:meeting|office|workplace) )?(?:setup|arrangement|format)))?)[.?!]*$/i;
 const AUTHOR_CHAT_DECISION_REFERENCE = /^what (?:prompted|motivated|explains|led to) (?:that|this) (?:choice|decision|move|step|action|recommendation|suggestion)[.?!]*$/i;
 const AUTHOR_CHAT_GUIDANCE_TOPIC = /\b(?:should|advice|advis(?:e|es|ed)|recommend(?:s|ed|ation)?|suggest(?:s|ed)?)\b/i;
@@ -91,7 +91,7 @@ function namesUserTopic(question: string, authorChat: boolean): boolean {
 }
 
 function bareRecordRequest(question: string) {
-    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:the )?(?:previous|earlier) (note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word))?(?:,? please)?[.!?]?$/i.exec(question.trim());
+    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:(?:the|that|this) )?(?:previous|earlier) (note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word|as written))?(?:,? please)?[.!?]?$/i.exec(question.trim());
 }
 
 /** Only an unqualified personal-record pointer can use a preceding signed citation. */

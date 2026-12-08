@@ -8,7 +8,7 @@ import { libraryAnswerSystemPrompt, LibraryAnswerOutputSchema, parseLibraryAnswe
 import { withLunaFinalPhase } from "@/lib/server/luna-final-phase";
 
 export function isEvidenceComparison(question: string) {
-    return /\b(compare|contrast|comparison|versus)\b|\b(?:differences?|similarities?) between\b|\b(?:differ|different) from\b/i.test(question);
+    return /\b(compare|contrast|comparison|versus)\b|\b(?:differences?|similarities?) between\b|\b(?:differ|different) from\b|\b(?:did|do|were|are) [^?\n]+ and [^?\n]+ both \p{L}|\bwhich [^?\n]+ (?:better|more effective)\b/iu.test(question);
 }
 
 /** Optional synthesis uses only the current authorized selection. A failed or

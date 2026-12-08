@@ -70,6 +70,17 @@ describe("Author Chat follow-ups with an implicit reference", () => {
     });
 
     it.each([
+        "How is that supposed to benefit citizens?",
+        "What can that make possible for the group?",
+        "How was that intended to help volunteers?",
+    ])("keeps the active topic in %s", (question) => {
+        const result = contextualizeUserQuestion([user(topic), user(question)], options);
+        expect(result).toMatchObject({ isContextual: true, contextMissing: false });
+        expect(result.semanticQuestion).toContain(topic);
+        expect(result.semanticQuestion).toContain(question);
+    });
+
+    it.each([
         followUp,
         "What would that look like after a promotion?",
         "How would that play out for a new manager?",

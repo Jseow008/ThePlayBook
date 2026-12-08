@@ -32,7 +32,7 @@ export function getAnthropicModelName(intent: AskIntent) {
 
 /** Inventory references still require fresh metadata, never an earlier assistant list. */
 export function isLibraryAuthorFollowup(query: string): boolean {
-    return /\bwhich of (?:those|these|the)(?: (?:two|three|four|\d+))? (?:books?|titles?|items?|sources?) (?:is|are|was|were) (?:written )?by\b/i.test(query)
+    return /\bwhich of (?:(?:those|these)(?: (?:two|three|four|\d+))?(?: (?:books?|titles?|items?|sources?))?|the(?: (?:two|three|four|\d+))? (?:books?|titles?|items?|sources?)) (?:is|are|was|were) (?:written )?by\b/i.test(query)
         || /\bwhich of them (?:is|are|was|were) (?:written )?by\b/i.test(query);
 }
 
@@ -65,9 +65,11 @@ export function detectAskIntent(query: string): AskIntent {
         /\bwhat have i saved\b/,
         /\bcompleted\b/,
         /\bfinish(?:ed)?\b/,
-        /\bhow many\b/,
+        /\bhow many (?:items?|books?|sources?|authors?|articles?|podcasts?|videos?|titles?)\b/,
         /\bwhich authors?\b/,
         /\bwho (?:wrote|is the author)\b/,
+        /\bwhich (?:saved )?(?:book|title|item|source) did [^?\n]+ (?:write|author)\b/,
+        /\b(?:books?|articles?|podcasts?|videos?) (?:are|is) in my (?:saved items|library)\b/,
         /\bwhich (?:saved )?(?:books?|titles?|items?|sources?) (?:is|are) (?:written )?by\b/,
         /\blist\b/,
         /\bwhat books?\b/,
@@ -89,7 +91,7 @@ export function detectAskIntent(query: string): AskIntent {
         /\boverlap\b/,
         /\bcontrast\b/,
         /\brelevant\b/,
-        /\bwhy\b/,
+        /\b(?:why|reasons?|observe[ds]?|observations?|report(?:ed|s)?)\b/,
         /\bidea\b/,
         /\bideas\b/,
         /\bdiscipline\b/,

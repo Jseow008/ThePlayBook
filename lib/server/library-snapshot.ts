@@ -1,11 +1,15 @@
+type LibraryMediaType = "book" | "article" | "podcast" | "video";
+
+type LibraryContent = { title: string | null; author: string | null; category?: string | null; type?: LibraryMediaType | null };
+
 export type LibraryItemRow = {
     content_id: string;
     is_bookmarked: boolean | null;
     progress: { isCompleted?: boolean; lastReadAt?: string | null } | null;
     last_interacted_at: string | null;
     content_item:
-        | { title: string | null; author: string | null; category?: string | null }
-        | Array<{ title: string | null; author: string | null; category?: string | null }>
+        | LibraryContent
+        | LibraryContent[]
         | null;
 };
 
@@ -64,6 +68,21 @@ export function buildLibrarySnapshot(rows: LibraryItemRow[]): LibrarySnapshot {
     };
 }
 
+/** Apply an explicit inventory filter before passing rows to the existing answer. */
+export function getLibraryMediaFilter(question: string): LibraryMediaType | undefined {
+    const type = /^(?:please )?(?:list|show(?: me)?|what|which|how many) (?:all )?(?:my |the )?(?:saved )?(book|article|podcast|video)s?\b/i
+        .exec(question.trim())?.[1].toLowerCase();
+    switch (type) {
+        case "book":
+        case "article":
+        case "podcast":
+        case "video":
+            return type;
+        default:
+            return undefined;
+    }
+}
+
 export function buildLibraryMetadataContext(rows: LibraryItemRow[], maxChars: number): string {
     if (rows.length === 0) {
         return "No library metadata is available for this user yet.";
@@ -112,7 +131,7 @@ export function buildLibraryMetadataContext(rows: LibraryItemRow[], maxChars: nu
 
         return [
             `${index + 1}. ${title}${author ? ` — ${author}` : ""}`,
-            `[${status}${category ? `; ${category}` : ""}${lastTouched ? `; ${lastTouched}` : ""}]`,
+            `[${status}${contentItem?.type ? `; ${contentItem.type}` : ""}${category ? `; ${category}` : ""}${lastTouched ? `; ${lastTouched}` : ""}]`,
         ].join(" ");
     });
 

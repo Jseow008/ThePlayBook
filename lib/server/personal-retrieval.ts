@@ -28,7 +28,8 @@ export class PersonalEvidenceIndexNotReady extends Error {
 
 /** Only the latest question controls quotation mode; history cannot enable it. */
 export function exactPersonalQuoteField(question: string) {
-    if (!/\b(exact (?:quote|wording|text|passage)|verbatim|word[ -]for[ -]word|quote)\b/i.test(question)) return undefined;
+    if (!/\b(exact (?:quote|wording|text|passage)|verbatim|word[ -]for[ -]word|quote)\b/i.test(question)
+        && !/^\s*(?:(?:please|(?:can|could) you) )?(?:give|show|read|repeat|copy)\b[^?\n]*\bas (?:it was )?written\b/i.test(question)) return undefined;
     if (/\b(reflections?|reflected)\b/i.test(question)) return "reflectionText" as const;
     if (/\b(notes?|wrote|commentary)\b/i.test(question)) return "noteBody" as const;
     return "highlightedText" as const;
@@ -88,7 +89,7 @@ export async function retrievePersonalEvidence(options: {
     selectionGenerator?: PersonalEvidenceSelectionGenerator;
 }) {
     const signal = AbortSignal.any([options.signal, AbortSignal.timeout(PERSONAL_RETRIEVAL_TIMEOUT_MS)]);
-    const personalQuoteRequested = options.implicitHighlightQuote !== false || /\b(highlights?|notes?|reflections?|i wrote|i reflected|i highlighted)\b/i.test(options.question);
+    const personalQuoteRequested = options.implicitHighlightQuote !== false || /\b(highlights?|notes?|reflections?|i wrote|i reflected|i highlighted|highlighted (?:sentence|passage|line|text))\b/i.test(options.question);
     const detected = personalQuoteRequested ? exactPersonalQuoteField(options.question) : undefined;
     const quoteField = detected === "highlightedText" && options.scope.itemType === "reflection" ? "reflectionText"
         : detected === "highlightedText" && options.scope.itemType === "note" ? "noteBody" : detected;
@@ -100,10 +101,13 @@ export async function retrievePersonalEvidence(options: {
     // SSR 0.5 uses the earlier Supabase generic ordering; the unchanged RPC
     // method remains checked against our generated database function definitions.
     const client = options.supabase as unknown as Pick<SupabaseClient<Database>, "rpc">;
+    // Quote requests can name a record by its source while its stored note body
+    // uses different words. Keep the read bounded and let the selector decide.
+    const similarityThreshold = quoteField ? 0.40 : 0.55;
     const search = async () => {
         const { data, error } = await client.rpc("match_personal_evidence", {
             p_scope: options.scope as Json, p_query_embedding: JSON.stringify(queryEmbedding),
-            p_match_count: 32, p_min_similarity: 0.55, p_field: quoteField ?? undefined,
+            p_match_count: 32, p_min_similarity: similarityThreshold, p_field: quoteField ?? undefined,
         }).abortSignal(signal);
         signal.throwIfAborted();
         if (error) throw new Error("Personal evidence search failed", { cause: error });
@@ -160,7 +164,7 @@ export async function retrievePersonalEvidence(options: {
             chunkCount: result.matches.length, cacheHits: 0, embeddedInputs: options.queryEmbedding ? 0 : 1,
             embeddingBatches: options.queryEmbedding ? 0 : 1, eligibleCount: eligible.length, selectedCount: formatted.items.length,
             omittedByLimit: formatted.omittedByLimit, omittedByContext: formatted.omittedByContext,
-            contextBytes: formatted.contextBytes, contextByteLimit: 4_000, similarityThreshold: 0.55 },
+            contextBytes: formatted.contextBytes, contextByteLimit: 4_000, similarityThreshold },
     };
 }
 
