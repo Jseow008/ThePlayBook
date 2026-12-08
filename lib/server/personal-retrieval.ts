@@ -102,7 +102,10 @@ export async function retrievePersonalEvidence(options: {
     // SSR 0.5 uses the earlier Supabase generic ordering; the unchanged RPC
     // method remains checked against our generated database function definitions.
     const client = options.supabase as unknown as Pick<SupabaseClient<Database>, "rpc">;
-    const scope = quoteField === "noteBody" && options.scope.itemType === "all"
+    const namedNote = quoteField === "noteBody" && !options.deferSelection
+        ? /^quote my ([\p{L}\p{N}]+(?: [\p{L}\p{N}]+){0,4}) note (?:exactly|verbatim|word[ -]for[ -]word)[.?!]*$/iu.exec(options.question)?.[1]
+        : undefined;
+    const scope = namedNote && options.scope.itemType === "all"
         ? { ...options.scope, itemType: "note" as const } : options.scope;
     const search = async () => {
         const { data, error } = await client.rpc("match_personal_evidence", {
@@ -143,9 +146,7 @@ export async function retrievePersonalEvidence(options: {
         question, candidates: personalSelectionCandidates(eligible, quoteField), exactQuote: Boolean(quoteField),
         signal, generate: options.selectionGenerator,
     });
-    const quoteTopic = quoteField === "noteBody" && !options.deferSelection && result.total_records === ranked.length
-        ? /^quote my ([\p{L}\p{N}]+(?: [\p{L}\p{N}]+){0,4}) note (?:exactly|verbatim|word[ -]for[ -]word)[.?!]*$/iu.exec(options.question)?.[1]
-        : undefined;
+    const quoteTopic = result.total_records === ranked.length ? namedNote : undefined;
     // The entire scope must be present before a literal phrase can identify one
     // note. Matching only the stored note field prevents quoting its highlight.
     const literalMatches = quoteTopic ? ranked.filter(({ evidence }) => {

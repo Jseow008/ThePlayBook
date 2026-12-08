@@ -17,7 +17,8 @@ const AUTHOR_CHAT_WORDING_REFERENCE = /^(?:(?:was|is) (?:the )?(?:exact )?(?:wor
 const AUTHOR_CHAT_ABOUT_REFERENCE = /^(?:who|what|when|where|why|how|which)\b[^?\n]*\b(?:about|regarding|supports?) (?:that|this|it)(?=$|[?.!,;:]|\s+(?:in|at|during|on|when)\b)/i;
 const AUTHOR_CHAT_CAUSAL_LEAD = /^(?:why (?:(?:exactly|specifically) )?(?:did|does|do|would|might|should) |what (?:made|prompted|led) )/i;
 const AUTHOR_CHAT_CAUSAL_SUBJECT = /^(?:[\p{L}\p{M}]+(?:['’.-][\p{L}\p{M}]+)? ){1,5}$/u;
-const AUTHOR_CHAT_REPORTED_ACTION = /^(?:(?:what|which|when|where|why|how)(?: [\p{L}-]+){0,3} )?(?:did|does) (?!you\b|I\b|we\b)\p{L}/iu;
+const AUTHOR_CHAT_REPORTED_ACTION = /^(?:(?:what|when|where|why|how) )?did (?!you\b|I\b|we\b)\p{L}/iu;
+const AUTHOR_CHAT_NAMED_ACTION = /^(?:[Ww]hat|[Ww]hich|[Ww]hen|[Ww]here|[Ww]hy|[Hh]ow)(?: [\p{L}-]+){0,3} (?:did|does) (?:\p{Lu}[\p{L}\p{M}'’-]+|he|she|they)\b/u;
 const AUTHOR_CHAT_ACTION_REFERENCE = /\b(?:do|choose|pick|make|take|decide on|go with|recommend|suggest) (?:it|(?:that|this)(?: (?:choice|decision|move|step|option|(?:(?:meeting|office|workplace) )?(?:setup|arrangement|format)))?)[.?!]*$/i;
 const AUTHOR_CHAT_DECISION_REFERENCE = /^what (?:prompted|motivated|explains|led to) (?:that|this) (?:choice|decision|move|step|action|recommendation|suggestion)[.?!]*$/i;
 const AUTHOR_CHAT_GUIDANCE_TOPIC = /\b(?:should|advice|advis(?:e|es|ed)|recommend(?:s|ed|ation)?|suggest(?:s|ed)?)\b/i;
@@ -123,7 +124,7 @@ export function contextualizeUserQuestion(messages: readonly UserContextMessage[
     const actionSubject = authorChat ? authorCausalSubject(inquiry) : null;
     const authorUseNeutralNarrator = authorChat && (actionSubject !== null
         ? !/^(?:I|you|we|me|us)(?: to)?$/i.test(actionSubject)
-        : AUTHOR_CHAT_REPORTED_ACTION.test(inquiry));
+        : AUTHOR_CHAT_REPORTED_ACTION.test(inquiry) || AUTHOR_CHAT_NAMED_ACTION.test(inquiry));
     const inventoryFollowup = isLibraryAuthorFollowup(currentQuestion);
     const requiresPassageEvidence = isContextual && (
         /\b(support|supports|supporting|cite|perspective|theme|idea|compare|contrast|overlap|evidence|passage|quote|quotation|extract)\b/i.test(currentQuestion)

@@ -77,7 +77,7 @@ describe("fresh exact quotations from preceding signed references", () => {
             type: "reflection", id, evidenceId: `reflection:${id}`, userId, contentItemId,
             createdAt: null, updatedAt: null, fingerprint: "reflection-reference",
             sourceStatus: "available", source: selected().evidence.source,
-            prompt: null, reflectionText: text,
+            prompt: "What matters?", reflectionText: text,
         }, spans: [{ field: "reflectionText", start: 0, end: text.length, text, score: 1 }] };
         const args = {
             messages: [{ role: "assistant", parts: [
