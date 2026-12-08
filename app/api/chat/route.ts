@@ -5,7 +5,7 @@ import { aiRateLimit } from "@/lib/server/ai-rate-limit";
 import { issueEvidenceCitations, resolvePersonalQuotationReference } from "@/lib/server/evidence-citation";
 import { renderEvidenceExtractsWithRanges } from "@/lib/server/evidence-extract-response";
 import { generateEvidenceComparison, isEvidenceComparison, prependEvidenceComparison } from "@/lib/server/evidence-comparison";
-import { MAX_LIBRARY_CONTEXT_CHARS, getOutputTokenCap, detectAskIntent, getLibraryElapsedTimeSubject, libraryRecommendationNeedsPassage, shouldBoostCompletedForIntent, buildRetrievalFallbackText, LIBRARY_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
+import { MAX_LIBRARY_CONTEXT_CHARS, getOutputTokenCap, detectAskIntent, getLibraryElapsedTimeSubject, clarifyApproximateLibraryDuration, libraryRecommendationNeedsPassage, shouldBoostCompletedForIntent, buildRetrievalFallbackText, LIBRARY_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
 import { assertActiveChatSession, assertActivePersonalRetrievalSession, ChatSessionValidationError } from "@/lib/server/personal-retrieval-session";
 import { afterResponse } from "@/lib/server/after-response";
 import { createClient } from "@/lib/supabase/server";
@@ -397,14 +397,15 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                     });
                     let text = extracts.text;
                     const requestsMultipleFacts = /\band (?:how many|why|when|where|what did|what was)\b/i.test(userQuery);
-                    if ((isEvidenceComparison(userQuery) || requestsMultipleFacts || getLibraryElapsedTimeSubject(userQuery) || intent === "reading_advisor") && selected.contextText) {
+                    const asksForElapsedTime = Boolean(getLibraryElapsedTimeSubject(userQuery));
+                    if ((isEvidenceComparison(userQuery) || requestsMultipleFacts || asksForElapsedTime || intent === "reading_advisor") && selected.contextText) {
                         const answer = await generateEvidenceComparison({
                             surface: "library", system: buildLibraryEvidencePrompt(intent === "reading_advisor" ? metadataContext : "", selected.contextText, intent),
                             question: questionContext.semanticQuestion, maxOutputTokens: getOutputTokenCap(intent), signal,
                             deadlineAt: Math.min(requestDeadline, retrievalDeadline),
                         });
                         await revalidateSelection();
-                        text = prependEvidenceComparison(extracts, answer).text;
+                        text = prependEvidenceComparison(extracts, asksForElapsedTime ? clarifyApproximateLibraryDuration(answer) : answer).text;
                     }
                     if (messages.filter((message) => message.role === "user").length === 1) {
                         afterResponse(() => captureServerAnalyticsEvent({ event: "ai_chat_started", distinctId: user.id,

@@ -40,6 +40,13 @@ export function getLibraryElapsedTimeSubject(query: string) {
     return /^how many (?:seconds?|minutes?|hours?|days?|weeks?|months?|years?) did it take (.+?)[?.!]*$/i.exec(query.trim())?.[1];
 }
 
+export function clarifyApproximateLibraryDuration(answer: string | null) {
+    if (!answer || !/^(?:(?:within|in) (?:(?:a few|several) )?|(?:a few|several) )(?:seconds|minutes|hours|days|weeks|months|years)\.?$/i.test(answer)) {
+        return answer;
+    }
+    return `${answer.replace(/\.?$/, ".")} That gives a timeframe without an exact count.`;
+}
+
 export function libraryRecommendationNeedsPassage(question: string) {
     return /\b(?:if i want to|to help me|that (?:explains?|covers?|teaches?|discusses?))\b/i.test(question);
 }

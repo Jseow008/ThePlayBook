@@ -1,9 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectAskIntent, getNotesAnthropicModelName, getNotesOutputTokenCap } from "@/lib/server/retrieval-generation";
+import { clarifyApproximateLibraryDuration, detectAskIntent, getNotesAnthropicModelName, getNotesOutputTokenCap } from "@/lib/server/retrieval-generation";
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Library evidence routing", () => {
+    it("clarifies a bare timeframe without changing a sourced count or an existing limitation", () => {
+        expect(clarifyApproximateLibraryDuration("Within minutes.")).toBe("Within minutes. That gives a timeframe without an exact count.");
+        expect(clarifyApproximateLibraryDuration("Within five minutes.")).toBe("Within five minutes.");
+        expect(clarifyApproximateLibraryDuration("Within minutes, but the text gives no exact count.")).toBe("Within minutes, but the text gives no exact count.");
+        expect(clarifyApproximateLibraryDuration(null)).toBeNull();
+    });
+
     it.each([
         "What does my library say about Lee’s case for merger, and what did I write disagreeing with it?",
         "What did I write about patience in my library?",
