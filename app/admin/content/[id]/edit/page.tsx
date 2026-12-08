@@ -10,7 +10,7 @@ import { fetchPublishedContentOptions } from "@/lib/server/content-requests";
 import { ContentVersionActions } from "@/components/admin/ContentVersionActions";
 import { ReplaceContentPanel } from "@/components/admin/ReplaceContentPanel";
 import { ContentContributors } from "@/components/admin/ContentContributors";
-import { isContributorRole } from "@/lib/content-contributors";
+import { getContentSpeakerCredits, isContributorRole } from "@/lib/content-contributors";
 import { ContentForm } from "@/components/admin/ContentForm";
 import { getAdminSeriesOptions } from "@/lib/server/admin-series";
 import { getAdminAiReadinessMap } from "@/lib/server/admin-ai-readiness";
@@ -58,6 +58,9 @@ export default async function EditContentPage({ params, searchParams }: EditCont
     if (credits.error) throw credits.error;
     const contributors = (credits.data ?? []).flatMap((credit) =>
         isContributorRole(credit.role) ? [{ ...credit, role: credit.role }] : []);
+    const editableContributors = contributors.length ? contributors
+        : getContentSpeakerCredits({ author: contentItemRaw.author, type: contentItemRaw.type }).flatMap((credit) =>
+            isContributorRole(credit.role) ? [{ ...credit, id: `suggested-${credit.position}`, role: credit.role }] : []);
     if (highlights.error || reflections.error) throw highlights.error || reflections.error;
     const hasAnnotations = (highlights.count ?? 0) > 0 || (reflections.count ?? 0) > 0;
     const narrationJob = getNarrationJobState({
@@ -141,7 +144,8 @@ export default async function EditContentPage({ params, searchParams }: EditCont
                 narrationEstimate={narrationEstimate}
                 returnTo={resolvedSearchParams?.returnTo}
             />
-            <ContentContributors key={id + "-contributors"} contentId={id} initial={contributors} />
+            <ContentContributors key={id + "-contributors"} contentId={id} initial={editableContributors}
+                contentType={contentItemRaw.type} byline={contentItemRaw.author} />
         </div>
     );
 }
