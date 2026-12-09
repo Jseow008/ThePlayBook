@@ -1,7 +1,17 @@
 // @vitest-environment jsdom
-import { renderHook, act } from "@testing-library/react";
+import { renderHook as renderTestHook, act } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { useReadingTimer } from "../useReadingTimer";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { createElement, type ReactNode } from "react";
+
+function renderHook(callback: () => ReturnType<typeof useReadingTimer>) {
+    const client = new QueryClient();
+    return renderTestHook(callback, {
+        wrapper: ({ children }: { children: ReactNode }) =>
+            createElement(QueryClientProvider, { client }, children),
+    });
+}
 
 describe("useReadingTimer", () => {
     function getActivityLogFetchCall() {

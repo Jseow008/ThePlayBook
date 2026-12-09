@@ -9,22 +9,7 @@ import { useBatchContentItems } from "@/hooks/use-content-queries";
 import { buildReadPath } from "@/lib/content-paths";
 import { ResilientImage } from "@/components/ui/ResilientImage";
 import { cn } from "@/lib/utils";
-
-type ActivityDay = {
-    activity_date: string;
-    duration_seconds: number;
-};
-
-function getCurrentUtcWeek() {
-    const today = new Date();
-    const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
-    start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
-
-    return {
-        start: start.toISOString().slice(0, 10),
-        end: today.toISOString().slice(0, 10),
-    };
-}
+import { browseReadingDaysKey, type ActivityDay } from "@/lib/browse-reading-days";
 
 export function BrowseReadingPanel() {
     const authUser = useAuthUser();
@@ -40,19 +25,19 @@ export function BrowseReadingPanel() {
         ? resumeIds.slice(1).map((id) => resumeItems.find((item) => item.id === id)).find((item) => item !== undefined) ?? null
         : null;
     const resumeItem = isReady ? preferredResumeItem ?? fallbackResumeItem : null;
-    const week = getCurrentUtcWeek();
+    const queryKey = browseReadingDaysKey(authUser?.id ?? null);
 
     const { data: activityDays, isError: activityError, isPending: activityPending, refetch: refetchActivity } = useQuery({
-        queryKey: ["browse-reading-days", authUser?.id ?? null, week.start, week.end],
+        queryKey,
         enabled: isAuthenticated,
-        queryFn: async (): Promise<ActivityDay[]> => {
-            const params = new URLSearchParams({ start: week.start, end: week.end });
-            const response = await fetch(`/api/activity/history?${params}`);
+        queryFn: async ({ signal }): Promise<ActivityDay[]> => {
+            const [, , start, end] = queryKey;
+            const params = new URLSearchParams({ start, end });
+            const response = await fetch(`/api/activity/history?${params}`, { signal });
             if (!response.ok) throw new Error("Could not load reading activity");
             return (await response.json()) as ActivityDay[];
         },
         staleTime: 30_000,
-        refetchOnMount: "always",
         retry: 1,
     });
 

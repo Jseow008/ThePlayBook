@@ -356,6 +356,11 @@ describe("Activity Log API", () => {
         const res = await POST(req);
 
         expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({
+            success: true,
+            user_id: "user-123",
+            activity_date: "2026-04-08",
+        });
         expect(mockAdminRpc).toHaveBeenCalledWith("log_reading_activity_for_user", {
             p_activity_date: "2026-04-08",
             p_duration_seconds: 120,
