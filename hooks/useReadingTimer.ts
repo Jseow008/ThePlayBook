@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { browseReadingDaysKey, type ActivityDay } from "@/lib/browse-reading-days";
 
 const VISITOR_ID_STORAGE_KEY = "netflux_reader_visitor_id";
 const VISITOR_TOKEN_STORAGE_KEY = "netflux_reader_visitor_token";
@@ -86,6 +88,7 @@ async function getAnonymousActivitySession() {
  * Tracks time only when the window is focused and user is "active" (optional).
  */
 export function useReadingTimer(contentId?: string) {
+    const queryClient = useQueryClient();
     const [secondsRead, setSecondsRead] = useState(0);
     const intervalRef = useRef<NodeJS.Timeout | null>(null);
     const pendingSecondsRef = useRef(0);
@@ -166,6 +169,23 @@ export function useReadingTimer(contentId?: string) {
                 if (!response.ok) {
                     throw new Error(`Failed to log activity (${response.status})`);
                 }
+
+                const receipt = await response.json().catch(() => null) as {
+                    user_id?: unknown;
+                    activity_date?: unknown;
+                } | null;
+                if (typeof receipt?.user_id === "string" && typeof receipt.activity_date === "string") {
+                    const activityDate = new Date(`${receipt.activity_date}T00:00:00Z`);
+                    if (!Number.isFinite(activityDate.getTime())) return;
+
+                    const queryKey = browseReadingDaysKey(receipt.user_id, activityDate);
+                    const filters = { queryKey, exact: true };
+                    const query = queryClient.getQueryState<ActivityDay[]>(queryKey);
+                    if (query && !query.data?.some(day => day.activity_date === receipt.activity_date && day.duration_seconds > 0)) {
+                        // A history request started before the write can still return the old count.
+                        void queryClient.cancelQueries(filters).then(() => queryClient.invalidateQueries(filters));
+                    }
+                }
             } catch (error) {
                 console.error("Failed to send reading heartbeat", error);
                 pendingSecondsRef.current += toSend;
@@ -201,7 +221,7 @@ export function useReadingTimer(contentId?: string) {
             window.removeEventListener('pagehide', flushSession);
             window.removeEventListener('beforeunload', flushSession);
         };
-    }, [contentId]);
+    }, [contentId, queryClient]);
 
     return { secondsRead, formattedTime: formatTime(secondsRead) };
 }

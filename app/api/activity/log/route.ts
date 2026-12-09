@@ -198,7 +198,9 @@ export async function POST(req: NextRequest) {
 
         if (error) throw error;
 
-        return NextResponse.json({ success: true });
+        return NextResponse.json(user
+            ? { success: true, user_id: user.id, activity_date: activityDate }
+            : { success: true });
     } catch (error) {
         logApiError({
             requestId,
