@@ -52,7 +52,8 @@ import { ReaderSyncStatus } from "./ReaderSyncStatus";
 
 interface ReaderViewProps {
     content: ContentItemWithSegments;
-    versionNotice?: ReactNode;
+    archiveVersionNotice?: ReactNode;
+    earlierVersionNotice?: ReactNode;
 }
 
 
@@ -82,7 +83,7 @@ function wait(ms: number) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-export function ReaderView({ content, versionNotice }: ReaderViewProps) {
+export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice }: ReaderViewProps) {
     const quickMode = content.quick_mode_json as QuickMode | null;
     const segmentIdSet = useMemo(() => new Set(content.segments.map((segment) => segment.id)), [content.segments]);
     const segmentIds = useMemo(() => content.segments.map((segment) => segment.id), [content.segments]);
@@ -1148,7 +1149,7 @@ export function ReaderView({ content, versionNotice }: ReaderViewProps) {
                     "--reader-audio-viewport-bottom": `${audioMiniPlayerBottomInset}px`,
                 } as React.CSSProperties}
             >
-                {versionNotice}
+                {archiveVersionNotice}
                 {/* Hero Header */}
                 <ReaderHeroHeader
                     contentId={content.id}
@@ -1262,6 +1263,8 @@ export function ReaderView({ content, versionNotice }: ReaderViewProps) {
                         </div>
                     </div>
                 )}
+
+                {earlierVersionNotice}
 
                 {destinationId && (destination.isError || (destination.isSuccess && !destination.data) || destinationState === "unmatched") && (
                     <div role="alert" className="mb-6 rounded-xl border border-border bg-card p-4 text-sm">

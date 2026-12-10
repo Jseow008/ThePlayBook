@@ -101,7 +101,7 @@ export default async function ReadPage({ params, searchParams }: PageProps) {
             return (
                 <ReaderView
                     content={original}
-                    versionNotice={<VersionNotice original href={buildCanonicalReadPath(archive.replacement.id, archive.replacement.title)} />}
+                    archiveVersionNotice={<VersionNotice original href={buildCanonicalReadPath(archive.replacement.id, archive.replacement.title)} />}
                 />
             );
         }
@@ -140,7 +140,7 @@ export default async function ReadPage({ params, searchParams }: PageProps) {
             />
             <ReaderView
                 content={content}
-                versionNotice={
+                earlierVersionNotice={
                     <Suspense fallback={null}>
                         <EarlierVersionNotice contentId={id} />
                     </Suspense>
