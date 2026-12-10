@@ -649,7 +649,37 @@ describe('Chat API', () => {
         expect(assertActivePersonalRetrievalSession).toHaveBeenCalled();
         expect(embedContentMock).not.toHaveBeenCalled(); expect(retrievePersonalEvidence).not.toHaveBeenCalled(); expect(selectLibraryEvidence).not.toHaveBeenCalled();
     });
-    it.each(['Quote the previous note from 1998 exactly.', 'Quote the previous note about investing exactly.'])('does not let a prior citation bypass a new constraint: %s', async question => {
+    it.each(['available', 'stale or ambiguous'] as const)('handles an exact prior saved reflection when its citation is %s', async state => {
+        const reflection = 'I wrote one sentence on a card after each page.';
+        const item = selectedPersonalEvidence();
+        item.evidence = { ...item.evidence, type: 'reflection', evidenceId: 'reflection:owned',
+            prompt: 'Reading cards', reflectionText: reflection };
+        item.exactQuote = reflection;
+        item.spans = [{ field: 'reflectionText', start: 0, end: reflection.length, text: reflection, score: 1 }];
+        vi.mocked(resolvePersonalQuotationReference).mockResolvedValue(state === 'available' ? item : null);
+
+        const response = await POST(new NextRequest('http://localhost/api/chat', { method: 'POST', body: JSON.stringify({
+            messages: [
+                { role: 'user', content: 'What did my own reflection say helped me find examples faster?' },
+                { role: 'assistant', parts: [{ type: 'text', text: 'Reflection excerpt' }, { type: 'data-citations', data: [{ href: '/evidence#signed' }] }] },
+                { role: 'user', content: 'Quote my prior saved reflection exactly.' },
+            ],
+        }) }));
+        expect(response.status).toBe(200);
+        const body = await response.text();
+        expect(resolvePersonalQuotationReference).toHaveBeenCalledWith(expect.objectContaining({ field: 'reflectionText', userId: 'user-123' }));
+        if (state === 'available') {
+            expect(body).toContain(reflection);
+            expect(body).toContain('/evidence#fixture');
+            expect(recheckPersonalEvidenceCandidates).toHaveBeenCalledWith(expect.objectContaining({ candidates: [item.evidence] }));
+        } else {
+            expect(body).toContain('Which topic, theme, or point');
+            expect(body).not.toContain(reflection);
+        }
+        expect(embedContentMock).not.toHaveBeenCalled();
+        expect(streamText).not.toHaveBeenCalled();
+    });
+    it.each(['Quote the previous note from 1998 exactly.', 'Quote the previous note about investing exactly.', 'Quote my prior saved reflection from 1998 exactly.'])('does not let a prior citation bypass a new constraint: %s', async question => {
         const item = selectedPersonalEvidence(); item.exactQuote = 'PRIVATE QUOTE';
         vi.mocked(resolvePersonalQuotationReference).mockResolvedValue(item);
         const response = await POST(new NextRequest('http://localhost/api/chat', { method: 'POST', body: JSON.stringify({ messages: [
