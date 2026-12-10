@@ -1,0 +1,181 @@
+{
+  "version": 1,
+  "date": "2026-12-11",
+  "candidateCodeCommit": "8988995231285d5e34aee068b4a847b14c135f9f",
+  "modelConfig": {
+    "version": "personal-evidence-selector-model-v4",
+    "promptVersion": "personal-evidence-selector-v4",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "maxOutputTokens": 1600,
+    "maxRetries": 0,
+    "temperature": "provider default",
+    "reasoningEffort": "none",
+    "forceReasoning": true,
+    "store": false,
+    "responseAdapter": "explicit-final-phase-v1"
+  },
+  "hostedGatePassed": true,
+  "productionUnchanged": true,
+  "chatChecks": [
+    "library",
+    "notes",
+    "author"
+  ],
+  "productionProjectRef": "xmuqsgfxuaaophxnwure",
+  "candidateProjectRef": "oxhtixmotlmodzfxhxfa",
+  "databaseGate": {
+    "region": "Mumbai",
+    "migrationsReplayed": 129,
+    "finalDryRunClean": true,
+    "matchedFingerprints": 14,
+    "generatedTypesMatched": true,
+    "privilegeChecksPassed": 5,
+    "db002Passed": true,
+    "advisorDifferences": "Expected disposable Auth warning for leaked-password protection. Production has protection enabled."
+  },
+  "applicationSmoke": {
+    "expected": 7,
+    "p1Journeys": [
+      "PASS Fresh browser recovered the saved title and partial reading progress with snapshots unavailable.",
+      "PASS Mobile Save and Send accepted ordinary taps during the simulated sync failure.",
+      "PASS Ask quoted the edited note and its citation opened the same text."
+    ],
+    "browserChecks": [
+      {
+        "chat": "library",
+        "width": 1440,
+        "status": 200
+      },
+      {
+        "chat": "notes",
+        "width": 390,
+        "status": 200
+      },
+      {
+        "chat": "author",
+        "width": 1440,
+        "status": 200
+      },
+      {
+        "chat": "author",
+        "width": 390,
+        "status": 200
+      }
+    ]
+  },
+  "quality": {
+    "directCasepackVerifiedAgainst": "53fa31cf7f72928107bf50e154d0d4a49e7007b3",
+    "casesByChat": {
+      "library": 19,
+      "notes": 12,
+      "author": 14
+    },
+    "cases": 45,
+    "supplementaryDurationReplay": {
+      "routingAndEmbeddingInputsMatchProduction": true,
+      "outcomes": [
+        {
+          "id": "F-L03",
+          "status": 200,
+          "problems": [
+            "required citation absent",
+            "expected fact or limitation absent"
+          ]
+        },
+        {
+          "id": "G-L02",
+          "status": 200,
+          "problems": []
+        },
+        {
+          "id": "J-L01",
+          "status": 200,
+          "problems": []
+        }
+      ],
+      "earlierFrozenOutcome": [],
+      "note": "The original 45-case result is preserved. The same build gave a different answer on a separate repeat of F-L03, a duration question outside the changed prior-quotation branch."
+    },
+    "accessAndCitationControls": 10,
+    "matchedCasesPerBuild": 6,
+    "originalHostedThenMatched": {
+      "baseline": "2e41a25d6b48c4a679620535cbac5a9a99649fc5",
+      "reader": "ca6d6dea62305c5a927ccb8b28deb82f76662b07"
+    },
+    "exactFollowUp": "The prior saved reflection request returned the current stored quote and its signed citation.",
+    "evidenceReuse": "The full 45 direct API cases and 10 controls ran with identical chat implementation in the Library build. The combined build passed the exact quote follow-up, three P1 journeys and all four chat browser checks."
+  },
+  "billingAcrossRehearsal": {
+    "google": {
+      "calls": 61,
+      "estimatedUpperUsd": 0.03194880000000002
+    },
+    "openai": {
+      "calls": 108,
+      "estimatedUpperUsd": 0.017591304999999995
+    }
+  },
+  "cleanup": {
+    "candidateRef": "oxhtixmotlmodzfxhxfa",
+    "usersRemoved": 7,
+    "sourcesRemoved": 10,
+    "remaining": {
+      "users": 0,
+      "sessions": 0,
+      "replay_attempts": 0,
+      "evidence_index": 0,
+      "library": 0,
+      "reflections": 0,
+      "highlights": 0,
+      "content": 0,
+      "segments": 0
+    },
+    "verified": true,
+    "candidateDeletionVerified": true,
+    "testServicesStopped": true,
+    "dockerCleanup": "Docker Desktop did not respond to the removal request for the initial container. No isolated test ports remained open. The native Redis process used for actual testing was stopped."
+  },
+  "fixtureCleanupVerified": true,
+  "candidateDeletionVerified": true,
+  "codeHashes": {
+    "app/(public)/read/[id]/[[...slug]]/page.tsx": "7a52a56acbe43adea56e473de4f1393adef0f05936d427fca2031e400c6b474e",
+    "app/admin/content/[id]/edit/contributors.ts": "5ab96acc6685f2c164259c0dba86ad81f1ab0fed7bf6dbfa53601804bdb5a7db",
+    "app/admin/content/[id]/edit/page.tsx": "9492d47754211ec83a6ec9b133e6575ceabbc68bad52eb22e8d16ec53ab66b86",
+    "app/api/chat/author/route.ts": "f92ce9ecf415b2179ba7fa5f918ea69b8cf29a856a988cbc6713f00c805e7877",
+    "app/api/chat/notes/route.ts": "ea8d23fd0a2ffff380233b25d8ba11cd4b338b756de2c3aa9c11688e2f639b1c",
+    "app/api/chat/route.ts": "41421dd21a98f5563c4174e9e69b37e71c5030dd7018e609274d6d02aec01283",
+    "app/api/library/highlights/[id]/route.ts": "c208e7f3f53a43f3a2361a794016c8f19cce67424b3698413400458e90a789df",
+    "app/api/library/highlights/route.ts": "710c62eca965be5007859e785654fc2484f504a680a8787beb1b71fe50ce8684",
+    "app/api/library/reflections/[id]/route.ts": "6bbbaf6d3ed21c0c8a3a0b318110344599f51a0595a399578c86806d93a1a0b7",
+    "app/api/library/reflections/route.ts": "5f63db3b2d672a7154a035df2c484511b30c28a572ea5c3e806078e7c27dafa2",
+    "components/admin/ContentContributors.tsx": "f80d2186931afaeb012877c2258380e35f40e42f49339d82cb242567ef0440cc",
+    "components/reader/AuthorChat.tsx": "086f91babc8dfb1cd496661233e62a4fa269addf326b502817584cc4a938ac88",
+    "components/reader/CompletionCard.tsx": "9415ecf728ad02aa756b7cab09bcdd7d58a5ef38d70166b4c3b55cce0747461e",
+    "components/reader/ReaderView.tsx": "ce6420d3d5d494a9e194b894870721cec735e081e9dc3f21627a98a98ff9cc35",
+    "lib/content-contributors.ts": "ed2516b971316f4d14e5ba7a9617cbedd5ea6674a3be5a5623283f79550fd9ba",
+    "lib/server/ai-spending.ts": "20c4471e27191ba61b2f562720877b528f736c7878b8acb32d838921d77fb5dc",
+    "lib/server/author-evidence.ts": "053a2d82ad3980e7abe74a61fe1376a23d0dfbf170e35921841296658dff8c3d",
+    "lib/server/evidence-citation.ts": "cf1a4b24e8f3cae62b49fb78b6de53703e0d3e9c40761e9f5abf21effad651ec",
+    "lib/server/evidence-comparison.ts": "96ced32c4308c12c0d43fd48a76880954cfcf06a4210ce72a68a9ad278ff2a33",
+    "lib/server/health.ts": "5853d068f31a4ebf5828262237e5bc81a62d7b611639b4293e5a57e1b984a2db",
+    "lib/server/interactive-ai.ts": "e445e9e4c5ee3043893a8fedc130f4e63e6526eca2bbfb0fd50a6dee353d67ef",
+    "lib/server/library-evidence.ts": "bf64ee48e2f95a6f2bec1b23257b712e1a332634d97d59ada852398742a07e44",
+    "lib/server/library-followup-output.ts": "705d385c7f964a4339cbfc8f3e2cb8852b56ed4dca053ac622d007578c3abaaf",
+    "lib/server/library-snapshot.ts": "7ce6a6a4e04ec1ce983d2d168da47dc694c124ced10a2aa6644416bd9be29785",
+    "lib/server/luna-final-phase.ts": "2b0dd64411eeae2eba9e41c65a4c594e784c6e7c44ea17bb09355ea0a4fc7636",
+    "lib/server/notes-comparison-context.ts": "3f474c5cd700561edf8b5a3d6d43e1b3774f982f1ac9bddaeb8ecdbca8de3b5d",
+    "lib/server/notes-comparison-outcome.ts": "f00156f692408d5e96ab466099ef138b7d64795d7380b991293015df5c85d8e1",
+    "lib/server/notes-replay.ts": "55a780bcd9663ec3fda1913865ea2fc1f197628730f612bc0d26feb1bb77783a",
+    "lib/server/personal-evidence-indexer.ts": "ac6195f9fb2a7fee337b8b7de2f1607a29641ab5dead5ae1713dc8f036d2b10e",
+    "lib/server/personal-evidence-selector.ts": "932385f8eb4ae3ae77f39cd7a1f2f7fa6ad79f014979915fa33009d83b699696",
+    "lib/server/personal-retrieval.ts": "1616c5409f96f62755b9962fa661e60d28cdc25aebd24c911959fa558eb88170",
+    "lib/server/public-content.ts": "46c161d85bf5dca5b2bee94771c7f716d52a810a4d43e8969a69b297951e073b",
+    "lib/server/retrieval-generation.ts": "56e0f95d6de773187afe7739100e5ab325f4ac52d8329e925ff5fc5dc2517b60",
+    "lib/server/retrieval-user-context.ts": "32c6cda243ef7ce24b650ade73e687bcbef695eabfe45d2b7636dfb79b2fc627",
+    "lib/server/revalidation.ts": "2f9c6170a60bf5b888cf3a40bf4af3a01ee23fe9ba667e218fa4ac9b744df658",
+    "lib/server/wake-personal-evidence-worker.ts": "589adf10c2562738b7b099449fd1736b457ba0a4ee9c63e5b6330be96af12eef",
+    "supabase/migrations/20261119100630_notes_comparison_replay_stage.sql": "60db9bfe23a82b9d91d213d81aaf99596c94120ece33c6ba92767146ca7d6cc5",
+    "supabase/migrations/20261124101137_content_contributors.sql": "7ff85b950d05d39c7881185b0e13d7516e46ee5779e47a4bc9eb6480ead38fef"
+  }
+}
