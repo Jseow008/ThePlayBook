@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Link from "next/link";
 import { getAnnotatedArchiveReader, getAnnotatedEarlierVersion } from "@/lib/server/annotated-reader";
 import { getContentReplacement } from "@/lib/server/content-replacement";
 import { ContentReplacementNotice } from "@/components/reader/ContentReplacementNotice";
@@ -6,6 +8,7 @@ import type { Metadata } from "next";
 import { ReaderView } from "@/components/reader/ReaderView";
 import { buildPublicContentDescription, buildPublicContentMetadata, getReadPageData } from "@/lib/server/public-content";
 import { buildCanonicalReadPath, isCanonicalReadSlug } from "@/lib/content-paths";
+import { getRequestId, logApiError } from "@/lib/server/api";
 import { buildArticleJsonLd, buildBreadcrumbJsonLd, serializeJsonLdGraph } from "@/lib/seo";
 
 interface PageProps {
@@ -55,6 +58,32 @@ function buildRedirectTarget(
     return queryString ? `${canonicalPath}?${queryString}` : canonicalPath;
 }
 
+function VersionNotice({ href, original }: { href: string; original: boolean }) {
+    return (
+        <aside aria-label="Summary version" className="sticky top-0 z-20 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-sm lg:top-2">
+            <span>{original ? "You’re reading the version you annotated." : "You have notes or highlights on an earlier version."}</span>
+            <Link prefetch={false} href={href} className="focus-ring font-medium text-primary underline underline-offset-4">
+                {original ? "Open updated summary" : "Open annotated version"}
+            </Link>
+        </aside>
+    );
+}
+
+async function EarlierVersionNotice({ contentId }: { contentId: string }) {
+    const earlier = await getAnnotatedEarlierVersion(contentId).catch((error: unknown) => {
+        logApiError({
+            requestId: getRequestId(),
+            route: "/read/[id]/[[...slug]]",
+            message: "Could not load the annotated earlier version link",
+            error,
+        });
+        return null;
+    });
+    return earlier
+        ? <VersionNotice original={false} href={buildCanonicalReadPath(earlier.id, earlier.title)} />
+        : null;
+}
+
 export default async function ReadPage({ params, searchParams }: PageProps) {
     const [{ id, slug }, resolvedSearchParams] = await Promise.all([
         params,
@@ -69,7 +98,12 @@ export default async function ReadPage({ params, searchParams }: PageProps) {
             if (!isCanonicalReadSlug(slug, original.title)) {
                 redirect(buildRedirectTarget(buildCanonicalReadPath(id, original.title), resolvedSearchParams));
             }
-            return <ReaderView content={original} versionLink={{ original: true, href: buildCanonicalReadPath(archive.replacement.id, archive.replacement.title) }} />;
+            return (
+                <ReaderView
+                    content={original}
+                    versionNotice={<VersionNotice original href={buildCanonicalReadPath(archive.replacement.id, archive.replacement.title)} />}
+                />
+            );
         }
         const replacement = await getContentReplacement(id);
         if (replacement) return <ContentReplacementNotice {...replacement} />;
@@ -80,7 +114,6 @@ export default async function ReadPage({ params, searchParams }: PageProps) {
         permanentRedirect(buildRedirectTarget(buildCanonicalReadPath(content.id, content.title), resolvedSearchParams));
     }
 
-    const earlier = await getAnnotatedEarlierVersion(id);
     const readPath = buildCanonicalReadPath(content.id, content.title);
     const readJsonLd = [
         buildArticleJsonLd({
@@ -105,7 +138,14 @@ export default async function ReadPage({ params, searchParams }: PageProps) {
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{ __html: serializeJsonLdGraph(readJsonLd) }}
             />
-            <ReaderView content={content} versionLink={earlier ? { original: false, href: buildCanonicalReadPath(earlier.id, earlier.title) } : undefined} />
+            <ReaderView
+                content={content}
+                versionNotice={
+                    <Suspense fallback={null}>
+                        <EarlierVersionNotice contentId={id} />
+                    </Suspense>
+                }
+            />
         </>
     );
 }

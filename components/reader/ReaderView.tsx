@@ -4,7 +4,7 @@ import { findSearchPassageRange } from "./search-passage-range";
 import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import Link from "next/link";
-import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, MessageCircleQuestion, List } from "lucide-react";
 import { toast } from "sonner";
@@ -52,7 +52,7 @@ import { ReaderSyncStatus } from "./ReaderSyncStatus";
 
 interface ReaderViewProps {
     content: ContentItemWithSegments;
-    versionLink?: { original: boolean; href: string };
+    versionNotice?: ReactNode;
 }
 
 
@@ -82,7 +82,7 @@ function wait(ms: number) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-export function ReaderView({ content, versionLink }: ReaderViewProps) {
+export function ReaderView({ content, versionNotice }: ReaderViewProps) {
     const quickMode = content.quick_mode_json as QuickMode | null;
     const segmentIdSet = useMemo(() => new Set(content.segments.map((segment) => segment.id)), [content.segments]);
     const segmentIds = useMemo(() => content.segments.map((segment) => segment.id), [content.segments]);
@@ -1148,14 +1148,7 @@ export function ReaderView({ content, versionLink }: ReaderViewProps) {
                     "--reader-audio-viewport-bottom": `${audioMiniPlayerBottomInset}px`,
                 } as React.CSSProperties}
             >
-                {versionLink && (
-                    <aside aria-label="Summary version" className="sticky top-0 z-20 mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-border bg-card px-3 py-2 text-sm shadow-sm lg:top-2">
-                        <span>{versionLink.original ? "You’re reading the version you annotated." : "You have notes or highlights on an earlier version."}</span>
-                        <Link prefetch={false} href={versionLink.href} className="focus-ring font-medium text-primary underline underline-offset-4">
-                            {versionLink.original ? "Open updated summary" : "Open annotated version"}
-                        </Link>
-                    </aside>
-                )}
+                {versionNotice}
                 {/* Hero Header */}
                 <ReaderHeroHeader
                     contentId={content.id}
