@@ -62,6 +62,7 @@ function isAuthorChatReference(question: string) {
 // "my library" refer to the current data scope, not an earlier conversation.
 function refersToEarlierTurn(question: string, authorChat: boolean): boolean {
     return (authorChat && isAuthorChatReference(question))
+        || bareRecordRequest(question) !== null
         || /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
         || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(
             authorChat ? question.replace(AUTHOR_CHAT_NAMED_TOPIC, "") : question)
@@ -94,7 +95,7 @@ function namesUserTopic(question: string, authorChat: boolean): boolean {
 }
 
 function bareRecordRequest(question: string) {
-    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:(?:(?:the|that|this) )?(?:previous|earlier)|(?:that|this|the same)) (?:saved )?(note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word|as written))?(?:,? please)?[.!?]?$/i.exec(question.trim());
+    return /^(?:(?:can|could|would|will) you (?:please )?|please )?(?:quote|repeat|show|give|read|copy)(?: me)? ((?:(?:(?:the|that|this) )?(?:previous|earlier)|(?:that|this|the same|my prior)) (?:saved )?(note|reflection|highlight|highlighted passage|passage|quotation|quote|extract|entry|record|capture))(?: (?:exactly|verbatim|word[ -]for[ -]word|as written))?(?:,? please)?[.!?]?$/i.exec(question.trim());
 }
 
 /** Only an unqualified personal-record pointer can use a preceding signed citation. */
