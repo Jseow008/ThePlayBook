@@ -31,6 +31,7 @@ Use the mutation-specific helpers instead of importing `revalidatePath` directly
 - `revalidateContentBulkChanged`
 - `revalidateContentFeaturedChanged`
 - `revalidateNarrationContentChanged`
+- `revalidateNarrationCompleted`
 - `revalidateSeriesAdminSurfaces`
 
 Lower-level helper functions may be reused when a mutation has a narrower scope, but route handlers should not rebuild public content path lists locally.
@@ -92,7 +93,7 @@ Invalidates:
 - canonical read slug path when the title is available
 - `/admin/content/:id/edit`
 
-Narration completion changes reader/audio state, so read paths and admin edit pages must refresh. State-only narration resets may only know ids; those still invalidate id-based read and preview paths.
+Narration completion refreshes the affected Reader and Preview and the collections and card caches that include the audio URL. State-only narration resets may only know the IDs and still invalidate the id-based read and preview paths.
 
 ### Series Changes
 
@@ -121,7 +122,8 @@ The boundary is enforced by `scripts/check-revalidation-boundaries.mjs`.
 Tag ownership is centralized in `lib/server/revalidation.ts`:
 
 - `search-catalog-v1`: public Search/catalog and batch-card data. Helpers that invalidate `/search` hard-expire this tag.
-- `public-reader-v1`: public Reader content, active segments, artifact templates, reading revision, timestamps and series context. Content create/update/delete/bulk/narration/replacement changes, and series metadata/path changes hard-expire this tag with `{ expire: 0 }`. The shared tag covers neighboring titles, publication state and series counts, including Readers other than the edited item. Featured-only ordering changes do not change Reader data.
+- `public-reader-v1`: shared public Reader data and series context. Content create/update/delete/bulk, narration queue and reset operations, replacement, and series metadata or path changes hard-expire this tag with `{ expire: 0 }`. Featured-only ordering changes do not change Reader data.
+- `public-reader-item:<id>`: public Reader data for one item. Successful narration completion hard-expires this tag so its media URL and segment timings refresh while unrelated Reader entries keep their existing freshness.
 
 Reader uses the cookie-free anonymous Supabase client and an explicit public projection. Sessions, progress, bookmarks, highlights and notes are never shared-cache inputs or values. The cache key includes the Supabase project URL and normalized content UUID, not query parameters or cookies. React render-local memoization still deduplicates metadata and page reads.
 

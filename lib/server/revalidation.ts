@@ -3,7 +3,7 @@ import "server-only";
 import { revalidatePath, revalidateTag } from "next/cache";
 import { buildCanonicalReadPath } from "@/lib/content-paths";
 import { SEARCH_CATALOG_CACHE_TAG } from "@/lib/server/search-cache-config";
-import { PUBLIC_READER_CACHE_TAG } from "@/lib/server/reader-cache-config";
+import { PUBLIC_READER_CACHE_TAG, publicReaderItemCacheTag } from "@/lib/server/reader-cache-config";
 import type { getAdminClient } from "@/lib/supabase/admin";
 
 type AdminSupabaseClient = ReturnType<typeof getAdminClient>;
@@ -25,6 +25,10 @@ const ADMIN_CONTENT_LIST_PATHS = ["/admin", "/admin/content"] as const;
 const SERIES_ADMIN_SURFACE_PATHS = ["/admin/series", "/admin/content/new"] as const;
 
 export function revalidatePaths(paths: Iterable<string | null | undefined>) {
+    revalidateContentPaths(paths);
+}
+
+function revalidateContentPaths(paths: Iterable<string | null | undefined>, readerItemId?: string) {
     const uniquePaths = new Set<string>();
 
     for (const path of paths) {
@@ -37,7 +41,9 @@ export function revalidatePaths(paths: Iterable<string | null | undefined>) {
     if (uniquePaths.has("/search")) {
         revalidateTag(SEARCH_CATALOG_CACHE_TAG, { expire: 0 });
     }
-    if ([...uniquePaths].some(path => path === "/search" || path.startsWith("/read/") || path.startsWith("/series/"))) {
+    if (readerItemId) {
+        revalidateTag(publicReaderItemCacheTag(readerItemId), { expire: 0 });
+    } else if ([...uniquePaths].some(path => path === "/search" || path.startsWith("/read/") || path.startsWith("/series/"))) {
         // Reader payloads include series neighbors/counts as well as item data.
         revalidateTag(PUBLIC_READER_CACHE_TAG, { expire: 0 });
     }
@@ -160,12 +166,21 @@ export function revalidateContentFeaturedChanged(params: { ids: string[] }) {
 }
 
 export function revalidateNarrationContentChanged(items: ContentRevalidationItem[]) {
-    revalidatePaths([
+    revalidateContentPaths(buildNarrationPaths(items));
+}
+
+function buildNarrationPaths(items: ContentRevalidationItem[]) {
+    return [
         ...PUBLIC_CONTENT_COLLECTION_PATHS,
         ...ADMIN_CONTENT_LIST_PATHS,
         ...items.flatMap(buildPublicContentItemPaths),
         ...buildAdminContentEditPaths(items.map((item) => item.id)),
-    ]);
+    ];
+}
+
+export function revalidateNarrationCompleted(item: ContentRevalidationItem) {
+    // Search and the public card API cache the media URL as well as its presence.
+    revalidateContentPaths(buildNarrationPaths([item]), item.id);
 }
 
 export function revalidateSeriesAdminSurfaces(slugs: Array<string | null | undefined>) {

@@ -8,7 +8,7 @@ import { APP_NAME } from "@/lib/brand";
 import { buildReadPath } from "@/lib/content-paths";
 import { SITE_URL } from "@/lib/seo";
 import { createPublicServerClient } from "@/lib/supabase/public-server";
-import { PUBLIC_READER_CACHE_TAG, PUBLIC_READER_MAX_AGE_MS } from "@/lib/server/reader-cache-config";
+import { PUBLIC_READER_CACHE_TAG, PUBLIC_READER_MAX_AGE_MS, publicReaderItemCacheTag } from "@/lib/server/reader-cache-config";
 import type { ContentItem } from "@/types/database";
 import { QuickModeSchema } from "@/types/domain";
 import type {
@@ -369,12 +369,13 @@ async function readPublicReader(id: string): Promise<ContentItemWithSegments | n
 export const getReadPageData = cache(async (id: string): Promise<ContentItemWithSegments | null> => {
     if (!z.guid().safeParse(id).success) return null;
     let refresh: Promise<{ item: ContentItemWithSegments | null; checkedAt: number }> | undefined;
+    // Use a new key so pre-existing cache entries are rebuilt with the item tag.
     const cachedRead = unstable_cache(async (contentId: string) => {
         refresh = readPublicReader(contentId).then(item => ({ item, checkedAt: Date.now() }));
         return refresh;
-    }, ["public-reader-v3", process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""], {
+    }, ["public-reader-v4", process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""], {
         revalidate: PUBLIC_READER_MAX_AGE_MS / 1000,
-        tags: [PUBLIC_READER_CACHE_TAG],
+        tags: [PUBLIC_READER_CACHE_TAG, publicReaderItemCacheTag(id)],
     });
     const cached = await cachedRead(id.toLowerCase());
     // Next's time-based revalidation can return stale data while refreshing.

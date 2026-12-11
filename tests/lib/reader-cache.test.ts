@@ -15,7 +15,7 @@ vi.mock("next/cache", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createClient: () => { throw new Error("Private session must not enter the public cache"); } }));
 vi.mock("@/lib/supabase/public-server", () => ({ createPublicServerClient: mocks.publicClient }));
 import { getReadPageData } from "@/lib/server/public-content";
-import { revalidateContentCreated, revalidateContentUpdated, revalidateContentDeleted, revalidateContentBulkChanged, revalidateNarrationContentChanged, revalidateSeriesAdminSurfaces, revalidateReplacementRoutes } from "@/lib/server/revalidation";
+import { revalidateContentCreated, revalidateContentUpdated, revalidateContentDeleted, revalidateContentBulkChanged, revalidateNarrationCompleted, revalidateNarrationContentChanged, revalidateSeriesAdminSurfaces, revalidateReplacementRoutes } from "@/lib/server/revalidation";
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const row = (overrides = {}) => ({ id, type: "article", title: "Published public title", status: "verified", source_url: null, quick_mode_json: null, duration_seconds: 60, author: "Public author", cover_image_url: null, category: null, audio_url: null, series_id: null, series_order: null, created_at: "2026-01-01", updated_at: "2026-11-16", reading_revision: "revision-one", segments: [{ id: "active", item_id: id, order_index: 1, title: "Public section", markdown_body: "Public text", deleted_at: null }, { id: "deleted", item_id: id, order_index: 0, title: "Removed section", markdown_body: "Removed text", deleted_at: "2026-11-15" }], artifacts: [{ id: "template", type: "checklist", payload_schema: { items: [] }, version: 1 }], ...overrides });
 function publicClient() {
@@ -69,6 +69,28 @@ describe("public Reader caching", () => {
     it("makes a previously missing item visible immediately after publishing", async () => {
         mocks.query.mockResolvedValueOnce({ data: null, error: null }); expect(await getReadPageData(id)).toBeNull();
         revalidateContentUpdated({ id }); expect((await getReadPageData(id))?.title).toBe("Published public title");
+    });
+    it.each([null, "https://media.example.test/old.wav"])("refreshes completed narration with prior audio %s without expiring other titles", async (previousAudio) => {
+        const segment = { id: "active", item_id: id, order_index: 1, title: "Public section", markdown_body: "Public text", deleted_at: null };
+        let target = row({ audio_url: previousAudio, segments: [{ ...segment, start_time_sec: 0, end_time_sec: 3 }] });
+        mocks.query.mockImplementation(({ filters }) => ({
+            data: filters["eq:id"] === id ? target : row({ id: second, title: "Unrelated title" }),
+            error: null,
+        }));
+        await getReadPageData(id);
+        const unrelated = await getReadPageData(second);
+        const nextAudio = "https://media.example.test/new.wav";
+        target = row({ audio_url: nextAudio, segments: [{ ...segment, start_time_sec: 0, end_time_sec: 7 }] });
+
+        revalidateNarrationCompleted({ id: id.toUpperCase(), title: "Published public title" });
+
+        expect(await getReadPageData(id)).toMatchObject({ audio_url: nextAudio, segments: [{ end_time_sec: 7 }] });
+        expect(await getReadPageData(second)).toEqual(unrelated);
+        expect(mocks.query).toHaveBeenCalledTimes(3);
+        expect(mocks.invalidated.mock.calls).toEqual([
+            ["search-catalog-v1", { expire: 0 }],
+            [`public-reader-item:${id}`, { expire: 0 }],
+        ]);
     });
     it("waits at the exact expiration boundary and reuses the framework refresh", async () => {
         await getReadPageData(id); vi.setSystemTime(60_999); await getReadPageData(id); expect(mocks.query).toHaveBeenCalledTimes(1);

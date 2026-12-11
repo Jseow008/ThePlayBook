@@ -1,7 +1,7 @@
 import { getAdminClient } from "@/lib/supabase/admin";
 import { FISH_AUDIO_VOICE_ID, getNarrationProvider, OPENAI_TTS_VOICE, type GeneratedNarrationSegmentTiming } from "@/lib/server/narration-script";
 import { logApiError } from "@/lib/server/api";
-import { revalidateNarrationContentChanged } from "@/lib/server/revalidation";
+import { revalidateNarrationCompleted } from "@/lib/server/revalidation";
 
 const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 const GENERATED_AUDIO_PREFIX = "/storage/v1/object/public/audio/";
@@ -394,7 +394,7 @@ export async function processNextNarrationJob(requestId: string, targetContentId
             await cleanupUploadedNarration(audioBucket, previousGeneratedStoragePath, requestId);
         }
 
-        revalidateNarrationContentChanged([{ id: contentId, title: contentItem.title }]);
+        revalidateNarrationCompleted({ id: contentId, title: contentItem.title });
 
         return {
             processed: true as const,
