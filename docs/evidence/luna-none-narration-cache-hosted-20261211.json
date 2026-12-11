@@ -1,0 +1,513 @@
+{
+  "version": 1,
+  "date": "2026-12-11",
+  "candidateCodeCommit": "1ce9297d873371a3fbffe2142bd39833f84650df",
+  "candidateProjectRef": "ucgnrzmcwanrybsuboqc",
+  "productionProjectRef": "xmuqsgfxuaaophxnwure",
+  "productionUnchanged": true,
+  "hostedGatePassed": true,
+  "chatChecks": [
+    "library",
+    "notes",
+    "author"
+  ],
+  "modelConfig": {
+    "version": "personal-evidence-selector-model-v4",
+    "promptVersion": "personal-evidence-selector-v4",
+    "provider": "openai",
+    "model": "gpt-6-luna",
+    "maxOutputTokens": 1600,
+    "maxRetries": 0,
+    "temperature": "provider default",
+    "reasoningEffort": "none",
+    "forceReasoning": true,
+    "store": false,
+    "responseAdapter": "explicit-final-phase-v1"
+  },
+  "databaseGate": {
+    "region": "Mumbai",
+    "migrationsReplayed": 129,
+    "finalDryRunClean": true,
+    "matchedFingerprints": 14,
+    "generatedTypesMatched": true,
+    "privilegeChecksPassed": 5,
+    "db002Passed": true,
+    "advisorDifferences": "No new security warnings or performance findings in the disposable rehearsal."
+  },
+  "applicationSmoke": {
+    "expected": 7,
+    "p1Journeys": [
+      "PASS Fresh browser recovered the saved title and partial reading progress with snapshots unavailable.",
+      "PASS Mobile Save and Send accepted ordinary taps during the simulated sync failure.",
+      "PASS Ask quoted the edited note and its citation opened the same text."
+    ],
+    "browserChecks": [
+      {
+        "chat": "library",
+        "width": 1440,
+        "status": 200,
+        "passed": true
+      },
+      {
+        "chat": "notes",
+        "width": 390,
+        "status": 200,
+        "passed": true
+      },
+      {
+        "chat": "author",
+        "width": 1440,
+        "status": 200,
+        "passed": true
+      },
+      {
+        "chat": "author",
+        "width": 390,
+        "status": 200,
+        "passed": true
+      }
+    ]
+  },
+  "quality": {
+    "directCasepackVerifiedAgainst": "1ce9297d873371a3fbffe2142bd39833f84650df",
+    "casesByChat": {
+      "notes": 12,
+      "author": 14,
+      "library": 19
+    },
+    "cases": 45,
+    "passed": 45,
+    "accessAndCitationControls": 10,
+    "casepackOutcomes": [
+      {
+        "id": "P-N1",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "A01",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "P-L1",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "A02",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "L01",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 2
+      },
+      {
+        "id": "N01",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 2
+      },
+      {
+        "id": "A03",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "N03",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "L05",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 2
+      },
+      {
+        "id": "A06",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "N04",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L06",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "A07",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "N06",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L07",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "A08",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "N08",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L08",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "A10",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "N10",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L09",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "A13",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "N12",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L11",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "G-A01",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "N14",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L14",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 2
+      },
+      {
+        "id": "G-A04",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "F-N04",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L16",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "H-A00",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "H-N01",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L17",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 2
+      },
+      {
+        "id": "H-A01",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "H-N02",
+        "chat": "notes",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "L18",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "H-A02",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "X-L1",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "H-A03",
+        "chat": "author",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "X-L2",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "F-L02",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "F-L03",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      },
+      {
+        "id": "F-L07",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "H-L01",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 0
+      },
+      {
+        "id": "H-L02",
+        "chat": "library",
+        "status": 200,
+        "problems": [],
+        "streamComplete": true,
+        "citationCount": 1
+      }
+    ]
+  },
+  "billingAcrossRehearsal": {
+    "google": {
+      "calls": 45,
+      "estimatedUpperUsd": 0.02611200000000001
+    },
+    "openai": {
+      "calls": 76,
+      "estimatedUpperUsd": 0.014050199999999995
+    }
+  },
+  "cleanup": {
+    "candidateRef": "ucgnrzmcwanrybsuboqc",
+    "usersRemoved": 7,
+    "sourcesRemoved": 10,
+    "remaining": {
+      "users": 0,
+      "sessions": 0,
+      "replay_attempts": 0,
+      "evidence_index": 0,
+      "library": 0,
+      "reflections": 0,
+      "highlights": 0,
+      "content": 0,
+      "segments": 0
+    },
+    "verified": true
+  },
+  "fixtureCleanupVerified": true,
+  "candidateDeletionVerified": true,
+  "codeHashes": {
+    "app/(public)/read/[id]/[[...slug]]/page.tsx": "7a52a56acbe43adea56e473de4f1393adef0f05936d427fca2031e400c6b474e",
+    "app/admin/content/[id]/edit/contributors.ts": "5ab96acc6685f2c164259c0dba86ad81f1ab0fed7bf6dbfa53601804bdb5a7db",
+    "app/admin/content/[id]/edit/page.tsx": "9492d47754211ec83a6ec9b133e6575ceabbc68bad52eb22e8d16ec53ab66b86",
+    "app/api/chat/author/route.ts": "f92ce9ecf415b2179ba7fa5f918ea69b8cf29a856a988cbc6713f00c805e7877",
+    "app/api/chat/notes/route.ts": "ea8d23fd0a2ffff380233b25d8ba11cd4b338b756de2c3aa9c11688e2f639b1c",
+    "app/api/chat/route.ts": "41421dd21a98f5563c4174e9e69b37e71c5030dd7018e609274d6d02aec01283",
+    "app/api/library/highlights/[id]/route.ts": "c208e7f3f53a43f3a2361a794016c8f19cce67424b3698413400458e90a789df",
+    "app/api/library/highlights/route.ts": "710c62eca965be5007859e785654fc2484f504a680a8787beb1b71fe50ce8684",
+    "app/api/library/reflections/[id]/route.ts": "6bbbaf6d3ed21c0c8a3a0b318110344599f51a0595a399578c86806d93a1a0b7",
+    "app/api/library/reflections/route.ts": "5f63db3b2d672a7154a035df2c484511b30c28a572ea5c3e806078e7c27dafa2",
+    "components/admin/ContentContributors.tsx": "f80d2186931afaeb012877c2258380e35f40e42f49339d82cb242567ef0440cc",
+    "components/reader/AuthorChat.tsx": "086f91babc8dfb1cd496661233e62a4fa269addf326b502817584cc4a938ac88",
+    "components/reader/CompletionCard.tsx": "9415ecf728ad02aa756b7cab09bcdd7d58a5ef38d70166b4c3b55cce0747461e",
+    "components/reader/ReaderView.tsx": "ce6420d3d5d494a9e194b894870721cec735e081e9dc3f21627a98a98ff9cc35",
+    "lib/content-contributors.ts": "ed2516b971316f4d14e5ba7a9617cbedd5ea6674a3be5a5623283f79550fd9ba",
+    "lib/server/ai-spending.ts": "20c4471e27191ba61b2f562720877b528f736c7878b8acb32d838921d77fb5dc",
+    "lib/server/author-evidence.ts": "053a2d82ad3980e7abe74a61fe1376a23d0dfbf170e35921841296658dff8c3d",
+    "lib/server/evidence-citation.ts": "cf1a4b24e8f3cae62b49fb78b6de53703e0d3e9c40761e9f5abf21effad651ec",
+    "lib/server/evidence-comparison.ts": "96ced32c4308c12c0d43fd48a76880954cfcf06a4210ce72a68a9ad278ff2a33",
+    "lib/server/health.ts": "5853d068f31a4ebf5828262237e5bc81a62d7b611639b4293e5a57e1b984a2db",
+    "lib/server/interactive-ai.ts": "e445e9e4c5ee3043893a8fedc130f4e63e6526eca2bbfb0fd50a6dee353d67ef",
+    "lib/server/library-evidence.ts": "bf64ee48e2f95a6f2bec1b23257b712e1a332634d97d59ada852398742a07e44",
+    "lib/server/library-followup-output.ts": "705d385c7f964a4339cbfc8f3e2cb8852b56ed4dca053ac622d007578c3abaaf",
+    "lib/server/library-snapshot.ts": "7ce6a6a4e04ec1ce983d2d168da47dc694c124ced10a2aa6644416bd9be29785",
+    "lib/server/luna-final-phase.ts": "2b0dd64411eeae2eba9e41c65a4c594e784c6e7c44ea17bb09355ea0a4fc7636",
+    "lib/server/notes-comparison-context.ts": "3f474c5cd700561edf8b5a3d6d43e1b3774f982f1ac9bddaeb8ecdbca8de3b5d",
+    "lib/server/notes-comparison-outcome.ts": "f00156f692408d5e96ab466099ef138b7d64795d7380b991293015df5c85d8e1",
+    "lib/server/notes-replay.ts": "55a780bcd9663ec3fda1913865ea2fc1f197628730f612bc0d26feb1bb77783a",
+    "lib/server/personal-evidence-indexer.ts": "ac6195f9fb2a7fee337b8b7de2f1607a29641ab5dead5ae1713dc8f036d2b10e",
+    "lib/server/personal-evidence-selector.ts": "932385f8eb4ae3ae77f39cd7a1f2f7fa6ad79f014979915fa33009d83b699696",
+    "lib/server/personal-retrieval.ts": "1616c5409f96f62755b9962fa661e60d28cdc25aebd24c911959fa558eb88170",
+    "lib/server/public-content.ts": "158bcbe42771c1b7f3a6fea14025afb32ff102fe5b4bcad49140f467b854dea5",
+    "lib/server/retrieval-generation.ts": "56e0f95d6de773187afe7739100e5ab325f4ac52d8329e925ff5fc5dc2517b60",
+    "lib/server/retrieval-user-context.ts": "32c6cda243ef7ce24b650ade73e687bcbef695eabfe45d2b7636dfb79b2fc627",
+    "lib/server/revalidation.ts": "831c1f644d35a3d50e31d35400c04bab8933ec3b4fc11f9bdedd02715dbc15ed",
+    "lib/server/wake-personal-evidence-worker.ts": "589adf10c2562738b7b099449fd1736b457ba0a4ee9c63e5b6330be96af12eef",
+    "supabase/migrations/20261119100630_notes_comparison_replay_stage.sql": "60db9bfe23a82b9d91d213d81aaf99596c94120ece33c6ba92767146ca7d6cc5",
+    "supabase/migrations/20261124101137_content_contributors.sql": "7ff85b950d05d39c7881185b0e13d7516e46ee5779e47a4bc9eb6480ead38fef"
+  }
+}
