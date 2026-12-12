@@ -10,8 +10,8 @@ const items = Array.from({ length: 16 }, (_, index) => ({
 const categories = ["Business", "Health", "Rare"].map(category => ({
   category, rawValues: [category], count: category === "Rare" ? 1 : 16,
 }));
-function mount() {
-  render(<LandingDiscovery items={items} categories={categories} totalContentCount={559} />);
+function mount(recentCount?: number | null) {
+  render(<LandingDiscovery items={items} categories={categories} totalContentCount={559} recentCount={recentCount} />);
 }
 const response = (results: ContentItem[]) => ({ ok: true, json: async () => ({ items: results }) });
 const pick = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp("^" + name) }));
@@ -27,8 +27,49 @@ describe("Landing discovery", () => {
     expect(links[0]).toHaveAttribute("href", "/preview/0");
     expect(links[0]).toHaveAccessibleName(/Audio summary available/);
     expect(links[1]).toHaveAttribute("href", "/preview/5");
-    expect(screen.getByText("500+ summaries")).toBeVisible();
+    expect(screen.getByText("500+", { selector: "em" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Pause/ })).toBeNull();
+  });
+
+  it("shows the rolling count and fetches recent titles once on demand in publication order", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response([items[4], items[3]])));
+    mount(12);
+    expect(screen.getByRole("heading", { name: "Discover 500+ summaries" })).toBeVisible();
+    expect(screen.getByText("12", { selector: "strong" }).parentElement).toHaveTextContent("12 added in the last 7 days");
+    expect(fetch).not.toHaveBeenCalled();
+    await act(async () => { pick("Recently Added"); });
+    expect(fetch).toHaveBeenCalledWith("/api/landing/category-content?period=7d");
+    expect(screen.getAllByRole("link", { name: /Preview/ })[0]).toHaveAttribute("href", "/preview/4");
+    expect(screen.getByRole("link", { name: "Browse all" })).toHaveAttribute("href", "/browse");
+    pick("All");
+    fireEvent.change(screen.getByLabelText("Explore library topics"), { target: { value: "Recently Added" } });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("button", { name: "Recently Added" })).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("displays a single addition without repeating the summary label", () => {
+    mount(1);
+    expect(screen.getByText("1", { selector: "strong" }).parentElement).toHaveTextContent("1 added in the last 7 days");
+  });
+
+  it.each([0, null])("avoids a freshness claim when the count is %s", count => {
+    mount(count);
+    expect(screen.queryByText(/in the last 7 days/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Recently Added" }) !== null).toBe(count !== 0);
+  });
+
+  it("shows fresh titles as guest preview cards with metadata and no NEW badge", () => {
+    const recent = {
+      ...items[0], category: "Business", duration_seconds: 180, published_at: new Date().toISOString(),
+    };
+    render(<LandingDiscovery items={[recent]} categories={[]} totalContentCount={1} />);
+    const shelf = within(screen.getByRole("group", { name: "Featured reads" }));
+    expect(shelf.getByRole("link", { name: /Preview Title 0.*Audio summary available/ })).toHaveAttribute("href", "/preview/0");
+    expect(shelf.getByRole("heading", { name: "Title 0" })).toBeVisible();
+    expect(shelf.getByText("Business")).toBeVisible();
+    expect(shelf.getByText("3 min")).toBeVisible();
+    expect(shelf.queryByText("NEW")).toBeNull();
+    expect(shelf.queryByRole("button")).toBeNull();
   });
 
   it("shares the category cache between mobile and desktop and retains thin results", async () => {

@@ -27,6 +27,8 @@ function createQuery(data: unknown[] = [], error: unknown = null) {
         in: vi.fn(() => query),
         eq: vi.fn(() => query),
         is: vi.fn(() => query),
+        gte: vi.fn(() => query),
+        lte: vi.fn(() => query),
         order: vi.fn(() => query),
         limit: vi.fn().mockResolvedValue({ data, error }),
     };
@@ -71,6 +73,28 @@ describe("Landing category content API", () => {
         await expect(response.json()).resolves.toEqual({
             items: [{ id: "content-1", category: "Finance" }],
         });
+    });
+
+    it("fetches recent releases without category restrictions or featured priority", async () => {
+        const query = createQuery();
+        vi.mocked(createPublicServerClient, { partial: true }).mockReturnValue({
+            from: vi.fn(() => query),
+        });
+        const response = await GET(new NextRequest("http://localhost/api/landing/category-content?period=7d"));
+        expect(response.status).toBe(200);
+        expect(query.eq).toHaveBeenCalledWith("status", "verified");
+        expect(query.is).toHaveBeenCalledWith("deleted_at", null);
+        expect(query.gte).toHaveBeenCalledWith("published_at", expect.any(String));
+        expect(query.lte).toHaveBeenCalledWith("published_at", expect.any(String));
+        expect(query.in).not.toHaveBeenCalled();
+        expect(query.order).toHaveBeenCalledExactlyOnceWith("published_at", { ascending: false });
+        expect(query.limit).toHaveBeenCalledWith(16);
+    });
+
+    it.each(["period=7d&category=Business", "period=7d&value=Business", "period=unknown"])("rejects invalid shelf filters %s", async params => {
+        const response = await GET(new NextRequest("http://localhost/api/landing/category-content?" + params));
+        expect(response.status).toBe(400);
+        expect(createPublicServerClient).not.toHaveBeenCalled();
     });
 
     it("rejects an empty category", async () => {

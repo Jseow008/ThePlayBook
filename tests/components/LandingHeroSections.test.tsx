@@ -9,9 +9,10 @@ describe("Landing hero", () => {
   it("preserves sign-in and gives guests a direct path to the catalogue and interactive example", () => {
     render(<><LandingHeader /><HeroSection /></>);
     expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Where did I\s*read that\?/);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Two hours of content. Under ten minutes.");
+    expect(screen.getByText(/Read or listen to the key takeaways from books, podcasts and sermons/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Explore the library" })).toHaveAttribute("href", "/browse");
-    expect(screen.getByRole("link", { name: "Try the demo" })).toHaveAttribute("href", "#how-it-works");
+    expect(screen.getByRole("link", { name: "See how it works" })).toHaveAttribute("href", "#how-it-works");
     expect(screen.queryByRole("button", { name: /Watch/ })).toBeNull();
   });
 

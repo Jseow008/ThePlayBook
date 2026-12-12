@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import type { ContentItem } from "@/types/database";
+import { useShelf } from "./useShelf";
 import { LandingContentCard } from "./LandingContentCard";
 import styles from "./LandingPage.module.css";
+
+const RECENT = "Recently Added";
 
 type Category = { category: string; count: number; rawValues: string[] };
 
@@ -33,34 +36,7 @@ function variedPicks(items: ContentItem[]) {
 }
 
 function Shelf({ items }: { items: ContentItem[] }) {
-  const row = useRef<HTMLDivElement>(null);
-  const [edges, setEdges] = useState({ start: true, end: true });
-
-  useEffect(() => {
-    const el = row.current;
-    if (!el) return;
-    const measure = () => {
-      const start = el.scrollLeft <= 1;
-      const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1;
-      setEdges(old => old.start === start && old.end === end ? old : { start, end });
-    };
-    measure();
-    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
-    observer?.observe(el);
-    el.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      observer?.disconnect();
-      el.removeEventListener("scroll", measure);
-    };
-  }, []);
-
-  function move(direction: number) {
-    const el = row.current;
-    if (!el) return;
-    const width = el.children[0]?.getBoundingClientRect().width ?? 0;
-    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-    el.scrollBy({ left: direction * (width + gap) });
-  }
+  const { row, edges, move } = useShelf();
 
   return (
     <div className={styles.shelf}>
@@ -84,9 +60,10 @@ interface DiscoveryProps {
   items: ContentItem[];
   categories: Category[];
   totalContentCount: number;
+  recentCount?: number | null;
 }
 
-export function LandingDiscovery({ items, categories, totalContentCount }: DiscoveryProps) {
+export function LandingDiscovery({ items, categories, totalContentCount, recentCount }: DiscoveryProps) {
   const [active, setActive] = useState("");
   const [results, setResults] = useState<ContentItem[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -95,7 +72,8 @@ export function LandingDiscovery({ items, categories, totalContentCount }: Disco
   const request = useRef(0);
   const topics = categories.filter(topic => topic.count >= 8).slice(0, 5);
   const roundedCount = Math.floor(totalContentCount / 100) * 100;
-  const destination = active ? `/search?category=${encodeURIComponent(active)}` : "/browse";
+  const topic = active !== "" && active !== RECENT;
+  const destination = topic ? `/search?category=${encodeURIComponent(active)}` : "/browse";
 
   async function select(category: string) {
     if (active === category) return;
@@ -109,7 +87,8 @@ export function LandingDiscovery({ items, categories, totalContentCount }: Disco
       return;
     }
 
-    const params = new URLSearchParams({ category });
+    const recent = category === RECENT;
+    const params = new URLSearchParams(recent ? { period: "7d" } : { category });
     topics.find(topic => topic.category === category)?.rawValues.forEach(v => params.append("value", v));
     setBusy(true);
     try {
@@ -122,10 +101,10 @@ export function LandingDiscovery({ items, categories, totalContentCount }: Disco
         setResults(payload.items);
         return;
       }
-      setError("This topic has no titles yet. Showing all topics.");
+      setError(recent ? "No recent titles available. Showing all topics." : "This topic has no titles yet. Showing all topics.");
     } catch {
       if (request.current !== id) return;
-      setError("Couldn’t load this topic. Showing all topics.");
+      setError(recent ? "Couldn’t load recent titles. Showing all topics." : "Couldn’t load this topic. Showing all topics.");
     } finally {
       if (request.current === id) setBusy(false);
     }
@@ -134,37 +113,45 @@ export function LandingDiscovery({ items, categories, totalContentCount }: Disco
   }
 
   return (
-    <section id="featured-reads" className={`${styles.wrap} ${styles.discovery}`} aria-label="Explore the library">
+    <div>
       <div className={styles.libraryHeading}>
-        <h2>From the library</h2>
-        {roundedCount > 0 && <span>{roundedCount}+ summaries</span>}
-        <Link prefetch={false} href={destination} aria-label={active ? `Browse ${active}` : "Browse all"}>
-          {active ? "View topic" : "Browse all"} <ArrowUpRight size={16} aria-hidden="true" />
+        <div>
+          <h2>{roundedCount > 0 ? <>Discover <em>{roundedCount}+</em> summaries</> : "From the library"}</h2>
+          {recentCount != null && recentCount > 0 && (
+            <p className={styles.freshness}>
+              <strong>{recentCount}</strong> added in the last 7 days
+            </p>
+          )}
+        </div>
+        <Link prefetch={false} href={destination} aria-label={topic ? `Browse ${active}` : "Browse all"}>
+          {topic ? "View topic" : "Browse all"} <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
       </div>
-      {topics.length > 0 && (
-        <div className={styles.filters}>
-          <select aria-label="Explore library topics" value={active} onChange={e => void select(e.target.value)}>
-            <option value="">All topics</option>
-            {topics.map(t => <option key={t.category}>{t.category}</option>)}
-          </select>
-          <div role="group" aria-label="Filter by topic">
-            <button type="button" aria-pressed={!active} onClick={() => void select("")}>All</button>
-            {topics.map(({ category, count }) => (
-              <button key={category} type="button" aria-pressed={active === category}
-                aria-label={`${category}, ${count} reads`} onClick={() => void select(category)}>
-                {category}
-              </button>
-            ))}
-          </div>
+      <div className={styles.filters}>
+        <select aria-label="Explore library topics" value={active} onChange={e => void select(e.target.value)}>
+          <option value="">All topics</option>
+          {recentCount !== 0 && <option>{RECENT}</option>}
+          {topics.map(t => <option key={t.category}>{t.category}</option>)}
+        </select>
+        <div role="group" aria-label="Filter by topic">
+          <button type="button" aria-pressed={!active} onClick={() => void select("")}>All</button>
+          {recentCount !== 0 && (
+            <button type="button" aria-pressed={active === RECENT} onClick={() => void select(RECENT)}>{RECENT}</button>
+          )}
+          {topics.map(({ category, count }) => (
+            <button key={category} type="button" aria-pressed={active === category}
+              aria-label={`${category}, ${count} reads`} onClick={() => void select(category)}>
+              {category}
+            </button>
+          ))}
         </div>
-      )}
-      <p role="status" className={error || busy ? styles.status : "sr-only"}>
-        {busy ? `Loading ${active}…` : error || (active ? `${results?.length} titles in ${active}` : "Showing all topics")}
-      </p>
+      </div>
       <div aria-busy={busy} inert={busy}>
         <Shelf key={results ? active : "all"} items={results ?? variedPicks(items)} />
       </div>
-    </section>
+      <p role="status" className={error ? styles.status : "sr-only"}>
+        {busy ? `Loading ${active}…` : error || (active ? `${results?.length} titles in ${active}` : "Showing all topics")}
+      </p>
+    </div>
   );
 }

@@ -1,0 +1,43 @@
+{
+  "habits": {
+    "title": "Atomic Habits",
+    "credit": "James Clear",
+    "segment": "The Compounding Nature of Marginal Gains",
+    "highlight": "Habits function as the compound interest of self improvement.",
+    "note": "I’ll read five pages every evening. That adds up to 35 pages a week.",
+    "reflection": "I used to judge my reading by the number of books I finished. This month I’ll pay attention to how often I pick one up, even if I only read five pages."
+  },
+  "money": {
+    "title": "The Psychology of Money",
+    "credit": "Morgan Housel",
+    "segment": "Compounding Needs Time",
+    "highlight": "The profound impact of compounding requires uninterrupted time to run its course.",
+    "note": "Compare a single great year with decades of steady returns. How much of the difference comes from time?",
+    "reflection": "I check the balance every Friday and get impatient. I want to give my plan time before deciding whether it works."
+  },
+  "focus": {
+    "title": "Deep Work",
+    "credit": "Cal Newport",
+    "segment": "Attention Residue and Cognitive Fragmentation",
+    "highlight": "Newport draws on management researcher Sophie Leroy’s concept of attention residue. He explains it as the attention that stays on a task after someone switches away.",
+    "note": "I keep rereading the same page after checking messages. Put my phone in the hallway before I open the book.",
+    "reflection": "Even after I close my inbox I’m still composing replies in my head. I read best before I check messages."
+  },
+  "discipline": {
+    "title": "Can’t Hurt Me",
+    "credit": "David Goggins",
+    "segment": "Sustaining the Practice Over Years",
+    "highlight": "Progress comes from making small efforts beyond a familiar stopping point, day after day.",
+    "note": "When I feel like stopping at the end of a page, try one more paragraph.",
+    "reflection": "I missed one evening and gave up on the whole week. Next time I’ll just pick up the book the following night."
+  },
+  "selfControl": {
+    "title": "Huberman Lab",
+    "credit": "Andrew Huberman with Dr. Kentaro Fujita",
+    "segment": "Self-Control Is a Toolkit, Not a Fixed Reserve",
+    "highlight": "Self-control includes other ways of changing the conflict itself. A person can alter the environment, redirect attention, reinterpret a temptation, recall someone affected by the choice, or adopt a more distant perspective.",
+    "note": "Putting my phone out of reach is easier than trying to ignore it every time it lights up.",
+    "reflection": "I keep blaming my willpower, yet I leave the phone right next to my book. I’ll try moving it before I sit down.",
+    "episode": "The Science of Learned Self-Control and Motivation"
+  }
+}

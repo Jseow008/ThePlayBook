@@ -49,8 +49,9 @@ Do not revert documentation to the older “system serif / Georgia” descriptio
 
 The standalone guest landing page uses a charcoal background, cream text, a
 muted gold accent and an original engraved book illustration. Styles are scoped
-to `components/ui/landing/LandingPage.module.css`. The shared ambient background,
-app shell and catalogue cards do not participate in the landing composition.
+to `components/ui/landing/LandingPage.module.css`. The shared ambient background
+and app shell stay outside this composition. The library uses the shared
+`ContentCard` in guest mode without NEW badges or account controls.
 
 - The sticky header keeps Browse and Sign In accessible. The hero offers direct
   library navigation and an anchor to the sample. A captioned introduction can

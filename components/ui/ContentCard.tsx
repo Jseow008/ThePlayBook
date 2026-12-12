@@ -40,6 +40,7 @@ interface ContentCardProps {
     showRemoveMenu?: boolean;
     hideProgressBar?: boolean;
     hideBookmark?: boolean;
+    hideNewBadge?: boolean;
     hasMobileAudioShortcut?: boolean;
     enableUserState?: boolean;
     passage?: { id: string; match: string };
@@ -196,6 +197,7 @@ function BaseContentCard({
     secondaryRemoveIcon = "trash",
     showRemoveMenu = false,
     hideBookmark = false,
+    hideNewBadge = false,
     hasMobileAudioShortcut = false,
     isBookmarked = false,
     progressPercentage = 0,
@@ -228,7 +230,7 @@ function BaseContentCard({
     const publicationDate = item.published_at ?? item.created_at;
     const publishedAt = publicationDate ? new Date(publicationDate) : null;
     const isNew = publishedAt ? publishedAt > new Date(Date.now() - 7 * 24 * 60 * 60 * 1000) : false;
-    const renderNewBadge = isNew && !showCompletedBadge;
+    const renderNewBadge = !hideNewBadge && isNew && !showCompletedBadge;
     const hasAudioSummary = Boolean(item.audio_url?.trim());
     const linkLabel = getContentCardLabel(href, item.title, hasAudioSummary);
     const showBookmarkButton = !hideBookmark && Boolean(onToggleBookmark);
@@ -340,6 +342,7 @@ function BaseContentCard({
                     <div
                         aria-hidden="true"
                         data-testid="content-card-image-loading"
+                        data-cover-loaded={isCoverLoaded}
                         className={cn(
                             "pointer-events-none absolute inset-0 z-0 bg-gradient-to-br from-muted/70 via-secondary/55 to-card transition-opacity duration-300 motion-safe:animate-pulse motion-reduce:transition-none",
                             isCoverLoaded ? "opacity-0" : "opacity-100",

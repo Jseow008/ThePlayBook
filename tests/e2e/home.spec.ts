@@ -11,7 +11,7 @@ test('landing page loads and renders correctly', async ({ page }) => {
     await expect(heading).toHaveCSS('opacity', '1');
     await expect(heading).toHaveCSS('filter', 'none');
     await expect(heroSection.getByRole('link', { name: 'Explore the library' })).toHaveAttribute('href', '/browse');
-    await expect(heroSection.getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', '#how-it-works');
+    await expect(heroSection.getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how-it-works');
     await expect(page.locator('video')).toHaveCount(0);
     const signIn = page.getByRole('link', { name: 'Sign In', exact: true });
     expect((await signIn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -80,19 +80,36 @@ test('landing shelf has unique links and only moves on request', async ({ page }
     await expect(page).toHaveURL(new RegExp(`${href}$`));
 });
 
-test('guest can save, retrieve and reset an example on the landing page', async ({ page }) => {
-    await page.goto('/');
-    await page.getByRole('link', { name: 'Try the demo' }).click();
-    await page.getByRole('button', { name: /baseball cards/ }).click();
+test('guest can annotate a passage and revisit the saved note', async ({ page }) => {
+    await page.goto('/#how-it-works');
+    const tap = (name: string) => page.getByRole('button', { name, exact: true }).click();
+    await tap('Notes');
+    const sentence = page.getByRole('button', { name: /^Habits function/ });
+    await sentence.press('Enter');
+    await tap('Add note');
     await page.getByLabel('Your note').fill('A takeaway to revisit');
-    await page.getByRole('button', { name: 'Save in demo' }).click();
-    await page.getByRole('searchbox').fill('takeaway');
-    await page.getByRole('button', { name: 'Search sample' }).click();
+    await tap('Save note');
+    await tap('Highlights');
+    await tap('Notes');
+    await sentence.press('Enter');
     await expect(page.getByText('A takeaway to revisit')).toBeVisible();
-    await page.getByRole('button', { name: 'Start over' }).click();
-    await expect(page.getByRole('button', { name: /baseball cards/ })).toBeVisible();
-    await expect(page.getByText('A takeaway to revisit')).toHaveCount(0);
+    await tap('Delete note');
+    await expect(sentence).toHaveAttribute('aria-pressed', 'false');
     await expect(page).toHaveURL(/\/#how-it-works$/);
+});
+
+test('guest reflection stays in the demo until deleted', async ({ page }) => {
+    await page.goto('/#how-it-works');
+    await page.getByRole('button', { name: 'Reflections' }).click();
+    await page.getByLabel('What idea do you want to remember from this?').fill('Read each day');
+    await page.getByRole('button', { name: 'Save reflection' }).click();
+    await expect(page.getByText('Read each day')).toBeVisible();
+    await page.getByRole('button', { name: 'Edit reflection' }).click();
+    await page.getByLabel('What idea do you want to remember from this?').fill('Read before bed');
+    await page.getByRole('button', { name: 'Save reflection' }).click();
+    await expect(page.getByText('Read before bed')).toBeVisible();
+    await page.getByRole('button', { name: 'Delete reflection' }).click();
+    await expect(page.getByLabel('What idea do you want to remember from this?')).toHaveValue('');
 });
 
 test('public layout chrome is excluded on landing and present on browse', async ({ page }) => {

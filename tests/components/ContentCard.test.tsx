@@ -3,6 +3,7 @@ import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContentCard } from "@/components/ui/ContentCard";
+import { LandingContentCard } from "@/components/ui/landing/LandingContentCard";
 import {
     CONTENT_CARD_ASPECT_CLASS,
     CONTENT_CARD_IMAGE_SIZES,
@@ -41,6 +42,8 @@ vi.mock("next/image", () => ({
         return <img alt={alt} {...props} />;
     },
 }));
+
+vi.mock("@/lib/image-fallback", () => ({ reportImageFallback: vi.fn() }));
 
 vi.mock("sonner", () => ({
     toast: {
@@ -302,6 +305,41 @@ describe("ContentCard", () => {
 
         expect(placeholder).toHaveClass("opacity-0");
         expect(image).toHaveClass("opacity-100");
+    });
+
+    it("keeps the landing preview link and metadata available throughout cover loading", () => {
+        render(<LandingContentCard item={{ ...item, cover_image_url: "/pending.jpg" }} />);
+        const image = screen.getByAltText("Deep Work");
+        const skeleton = screen.getByTestId("content-card-image-loading");
+        expect(skeleton).toHaveAttribute("data-cover-loaded", "false");
+        expect(image.closest("[data-fade-cover]")).not.toBeNull();
+        const link = screen.getByRole("link", { name: "Preview Deep Work" });
+        expect(link).toHaveAttribute("href", "/preview/" + item.id);
+        expect(screen.getByRole("heading", { name: "Deep Work" })).toBeVisible();
+        expect(screen.getByText("Productivity")).toBeVisible();
+        expect(screen.getByText("30 min")).toBeVisible();
+        fireEvent.load(image);
+        expect(skeleton).toHaveAttribute("data-cover-loaded", "true");
+        expect(link).toBeInTheDocument();
+    });
+
+    it("skips the landing fade for a cached image", () => {
+        const complete = vi.spyOn(HTMLImageElement.prototype, "complete", "get").mockReturnValue(true);
+        try {
+            render(<LandingContentCard item={{ ...item, cover_image_url: "/cached.jpg" }} />);
+            expect(screen.getByAltText("Deep Work").closest("[data-fade-cover]")).toBeNull();
+        } finally {
+            complete.mockRestore();
+        }
+    });
+
+    it("replaces a failed landing image with the static type icon while preserving the link", () => {
+        render(<LandingContentCard item={{ ...item, cover_image_url: "/missing.jpg" }} />);
+        fireEvent.error(screen.getByAltText("Deep Work"));
+        const layer = screen.getByTestId("content-card-image-loading").parentElement;
+        expect(layer?.querySelector("img")).toBeNull();
+        expect(layer?.querySelector("svg")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Preview Deep Work" })).toHaveAttribute("href", "/preview/" + item.id);
     });
 
     it("keeps card actions discoverable without large-screen hover-only opacity classes", () => {
