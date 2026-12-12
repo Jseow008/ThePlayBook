@@ -1,3 +1,24 @@
+## 2026-12-13 | Guest landing page
+
+Branch `codex/landing-editorial-demo`, isolated worktree `/tmp/netflux-home-20261212`
+from `037b9f9f`, local implementation `ad304c70`. The guest route now uses
+the literary concept plus a local, attributed demo. Intro playback is ready
+for a film with captions and poster. No film is configured. No schema, query,
+auth, shared card, or destination changes. The same 16-title sample produced
+48 to 16 preview links and 1,060 to 213 elements in the component render.
+These are static markup comparisons, not field performance.
+
+Baseline landing tests passed (23). The candidate passed 40 focused checks,
+34 capacity harness tests, lint, type checking, and the offline Webpack
+production build with cached fonts, Sharp traces and critical CSS. Default
+Turbopack could not open its local port or fetch fonts. The broader unit run
+had 2,874 passes, 326 skips, and three blocked socket tests in the deployment
+and Supabase scripts. Local browser processes could not start. GitHub's API
+integration denied branch and blob writes, so the branch was created in
+GitHub's web UI. Verify the complete remote file list and rely on hosted
+validation for the default build and live browser checks before release.
+Confirm the final media separately if an introduction is to be displayed.
+
 ## 2026-11-20 — Align Browse mobile navigation (issue 6)
 
 Branch `codex/browse-mobile-nav-alignment`, worktree `/tmp/netflux-browse-nav`, base `3afd49bf`. Browse now inherits the standard route policy. At 390 × 844, Chrome measured identical 56 px headers, 80 × 24 px logos, button positions and 72 px bottom bars across signed-in Browse, Search and Notes, and across guest Browse and Search. With a simulated 34 px bottom inset the last Browse control cleared the bar by 32 px. Measurements waited for the account control to finish loading. The disposable member was deleted. All 58 focused tests and the route shell documentation check passed. Next step is gated PR merge.
