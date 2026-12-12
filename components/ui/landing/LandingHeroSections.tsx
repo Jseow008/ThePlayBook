@@ -40,8 +40,8 @@ export function HeroSection({ film }: { film?: IntroFilm }) {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         className={styles.engraving}
-        src="/images/landing/book-1280.webp"
-        srcSet="/images/landing/book-640.webp 640w, /images/landing/book-1280.webp 1280w"
+        src="/images/landing/book-1280.webp?v=2"
+        srcSet="/images/landing/book-640.webp?v=2 640w, /images/landing/book-1280.webp?v=2 1280w"
         sizes="(max-width: 740px) 84vw, (max-width: 1400px) 48vw, 660px"
         width="1280" height="853" fetchPriority="high" alt=""
       />
