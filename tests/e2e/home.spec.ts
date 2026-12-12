@@ -8,28 +8,19 @@ test('landing page loads and renders correctly', async ({ page }) => {
     await expect(heading).toBeVisible();
     const heroSection = heading.locator('xpath=ancestor::section[1]');
 
-    // Reset entrance animations to their delayed starting state. Content must
-    // remain readable there, not merely become visible once the animation ends.
-    const reveals = heroSection.locator('.landing-hero-reveal');
-    await reveals.evaluateAll(elements => elements.forEach(element => {
-        element.getAnimations().forEach(animation => {
-            animation.pause();
-            animation.currentTime = 0;
-        });
-    }));
-    for (const reveal of await reveals.all()) {
-        await expect(reveal).toHaveCSS('opacity', '1');
-        await expect(reveal).toHaveCSS('filter', 'none');
-    }
-
-    // Discovery now starts in the library; signup remains in the final CTA.
-    await expect(heroSection.getByRole('link')).toHaveCount(0);
+    await expect(heading).toHaveCSS('opacity', '1');
+    await expect(heading).toHaveCSS('filter', 'none');
+    await expect(heroSection.getByRole('link', { name: 'Explore the library' })).toHaveAttribute('href', '/browse');
+    await expect(heroSection.getByRole('link', { name: 'Try the demo' })).toHaveAttribute('href', '#how-it-works');
+    await expect(page.locator('video')).toHaveCount(0);
+    const signIn = page.getByRole('link', { name: 'Sign In', exact: true });
+    expect((await signIn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     const library = page.getByRole('region', { name: 'Explore the library' });
     await expect(library).toBeVisible();
     await expect(library.getByRole('link', { name: 'Browse all', exact: true })).toHaveAttribute('href', '/browse');
     await expect(library.getByRole('link', { name: 'Browse all', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Build Your Library Free', exact: true })).toHaveAttribute('href', '/login');
-    await expect(page.getByRole('link', { name: 'Build Your Library Free', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Create your free library', exact: true })).toHaveAttribute('href', '/login');
+    await expect(page.getByRole('link', { name: 'Create your free library', exact: true })).toBeVisible();
 });
 
 test('browse page loads and renders correctly', async ({ page }) => {
@@ -53,7 +44,7 @@ test('landing library Browse all navigates to browse', async ({ page }) => {
 
 test('landing featured card opens its preview on a simple click', async ({ page, isMobile }) => {
     await page.goto('/');
-    const card = page.getByTestId('featured-reads-group-b').getByRole('link').first();
+    const card = page.getByTestId('featured-reads-carousel').getByRole('link').first();
     await expect(card).toBeVisible();
     const href = await card.getAttribute('href');
     expect(href).toMatch(/^\/preview\//);
@@ -65,79 +56,43 @@ test('landing featured card opens its preview on a simple click', async ({ page,
     await expect(page.locator('h1')).toBeVisible();
 });
 
-test('landing shelf controls preserve explicit pause and resume', async ({ page }) => {
-    await page.goto('/');
-    const carousel = page.getByTestId('featured-reads-carousel');
-    await expect(carousel).toBeVisible();
-    const pause = page.getByRole('button', { name: 'Pause featured reads', exact: true });
-    if (await page.getByTestId('featured-reads-group-b').getByRole('link').count() < 2) {
-        await expect(pause).toHaveCount(0);
-        return;
-    }
-
-    await page.mouse.move(0, 0);
-    const beforeAutoplay = await carousel.evaluate(element => element.scrollLeft);
-    await expect.poll(() => carousel.evaluate(element => element.scrollLeft)).not.toBe(beforeAutoplay);
-
-    await pause.click();
-    const play = page.getByRole('button', { name: 'Play featured reads', exact: true });
-    await expect(play).toBeVisible();
-    const initial = await carousel.evaluate(element => element.scrollLeft);
-    const next = page.getByRole('button', { name: 'Next featured reads', exact: true, includeHidden: true });
-    const previous = page.getByRole('button', { name: 'Previous featured reads', exact: true, includeHidden: true });
-    const hasDesktopControls = await page.evaluate(() =>
-        window.matchMedia('(min-width: 640px) and (pointer: fine)').matches);
-    if (hasDesktopControls) {
-        await expect(page.getByText('Drag to explore', { exact: true })).toBeVisible();
-        await expect(next).toBeVisible();
-        await expect(previous).toBeVisible();
-        await next.click();
-        await expect.poll(() => carousel.evaluate(element => element.scrollLeft)).not.toBe(initial);
-        await previous.click();
-        await expect.poll(() => carousel.evaluate(element => element.scrollLeft)).toBe(initial);
-    } else {
-        await expect(page.getByText('Swipe to explore', { exact: true })).toBeVisible();
-        await expect(next).toBeHidden();
-        await expect(previous).toBeHidden();
-    }
-    // Interaction resume timers must never override an explicit pause.
-    await page.waitForTimeout(2200);
-    expect(await carousel.evaluate(element => element.scrollLeft)).toBe(initial);
-    await expect(play).toBeVisible();
-
-    await play.click();
-    await page.mouse.move(0, 0);
-    await expect(pause).toBeVisible();
-    await expect.poll(() => carousel.evaluate(element => element.scrollLeft)).not.toBe(initial);
-});
-
-test('landing mouse drag scrolls without opening a card', async ({ page, isMobile }) => {
-    test.skip(isMobile, 'Native touch swipes are covered by responsive-surfaces-public.spec.ts.');
+test('landing shelf has unique links and only moves on request', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/');
-    const carousel = page.getByTestId('featured-reads-carousel');
-    await expect(carousel).toBeVisible();
-    const box = await carousel.boundingBox();
-    expect(box).not.toBeNull();
-    if (!box) throw new Error('Missing carousel bounds');
-    const x = box.x + Math.min(box.width * 0.6, 350);
-    const y = box.y + 100;
-    await page.mouse.move(x, y);
-    const initial = await carousel.evaluate(element => element.scrollLeft);
-    const navigated = page.waitForURL(/\/preview\//, { timeout: 700 }).then(() => true, () => false);
-    await page.mouse.down();
-    await page.mouse.move(x - 120, y, { steps: 6 });
-    await page.mouse.up();
-
-    await expect.poll(() => carousel.evaluate(element => element.scrollLeft)).not.toBe(initial);
-    expect(await navigated).toBe(false);
-    await expect(page).toHaveURL(/\/$/);
-
-    const card = page.getByTestId('featured-reads-group-b').getByRole('link').first();
+    const shelf = page.getByTestId('featured-reads-carousel');
+    const links = shelf.getByRole('link');
+    await expect(links.first()).toBeVisible();
+    const hrefs = await links.evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
+    expect(new Set(hrefs).size).toBe(hrefs.length);
+    await expect(page.getByRole('button', { name: /Pause featured reads/ })).toHaveCount(0);
+    if (await shelf.evaluate(el => el.scrollWidth > el.clientWidth + 1)) {
+        const prev = page.getByRole('button', { name: 'Previous titles' });
+        await expect(prev).toBeDisabled();
+        await page.getByRole('button', { name: 'Next titles' }).click();
+        await expect.poll(() => shelf.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
+        await prev.click();
+        await expect.poll(() => shelf.evaluate(el => el.scrollLeft)).toBeLessThanOrEqual(1);
+    }
+    const card = links.first();
     const href = await card.getAttribute('href');
     await card.focus();
     await card.press('Enter');
     await expect(page).toHaveURL(new RegExp(`${href}$`));
+});
+
+test('guest can save, retrieve and reset an example on the landing page', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Try the demo' }).click();
+    await page.getByRole('button', { name: /baseball cards/ }).click();
+    await page.getByLabel('Your note').fill('A takeaway to revisit');
+    await page.getByRole('button', { name: 'Save in demo' }).click();
+    await page.getByRole('searchbox').fill('takeaway');
+    await page.getByRole('button', { name: 'Search sample' }).click();
+    await expect(page.getByText('A takeaway to revisit')).toBeVisible();
+    await page.getByRole('button', { name: 'Start over' }).click();
+    await expect(page.getByRole('button', { name: /baseball cards/ })).toBeVisible();
+    await expect(page.getByText('A takeaway to revisit')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/#how-it-works$/);
 });
 
 test('public layout chrome is excluded on landing and present on browse', async ({ page }) => {

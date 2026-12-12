@@ -1,69 +1,50 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
-import {
-  CorePlatformFeaturesSection,
-  FinalCTASection,
-} from "@/components/ui/landing/LandingPageSections";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { LandingProductDemo } from "@/components/ui/landing/LandingProductDemo";
+import { LandingCTA } from "@/components/ui/landing/LandingFooter";
+import { captureAnalyticsEvent } from "@/lib/analytics";
 
-vi.mock("next/link", () => ({
-  default: ({
-    children,
-    href,
-    ...props
-  }: {
-    children: React.ReactNode;
-    href: string;
-  }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-}));
+vi.mock("@/lib/analytics", () => ({ captureAnalyticsEvent: vi.fn() }));
 
-vi.mock("next/image", () => ({
-  default: ({ alt }: { alt: string }) => <span role="img" aria-label={alt} />,
-}));
+afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
 
-describe("landing positioning sections", () => {
-  it("presents the explore, capture, and retrieve knowledge loop", () => {
-    render(<CorePlatformFeaturesSection />);
-
-    expect(screen.getByRole("heading", { name: "See the argument before you invest the hours." }))
-      .toBeInTheDocument();
-
-    expect(screen.getByRole("button", { name: "Show Explore storyboard" })).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show Capture storyboard" }));
-    expect(
-      screen.getByRole("heading", {
-        name: "Keep the insights and context that matter to you.",
-      })
-    ).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "Show Retrieve storyboard" }));
-    expect(
-      screen.getByRole("heading", {
-        name: "Find the exact idea when it becomes useful again.",
-      })
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Search your saved knowledge or ask questions grounded in the summaries, highlights, and notes you chose to keep."
-      )
-    ).toBeInTheDocument();
+describe("Interactive landing sample", () => {
+  it("retrieves only the selected passage or its note, with no network, text analytics or persistence", () => {
+    vi.stubGlobal("fetch", vi.fn());
+    render(<LandingProductDemo />);
+    fireEvent.click(screen.getByRole("button", { name: /baseball cards/ }));
+    fireEvent.change(screen.getByLabelText("Your note"), { target: { value: "My private thought" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save in demo" }));
+    const search = screen.getByRole("searchbox");
+    fireEvent.change(search, { target: { value: "garbage" } });
+    fireEvent.click(screen.getByRole("button", { name: "Search sample" }));
+    expect(screen.getByRole("status")).toHaveTextContent("No match");
+    fireEvent.change(search, { target: { value: "  PRIVATE  " } });
+    fireEvent.click(screen.getByRole("button", { name: "Search sample" }));
+    expect(screen.getByText("My private thought")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Preview this interview" })).toHaveAttribute("href", expect.stringMatching(/^\/preview\//));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(vi.mocked(captureAnalyticsEvent).mock.calls).toEqual([
+      ["landing_interaction", { source: "landing", action: "demo_started" }],
+      ["landing_interaction", { source: "landing", action: "demo_completed" }],
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Start over" }));
+    expect(screen.queryByText("My private thought")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /baseball cards/ }));
+    expect(screen.getByLabelText("Your note")).not.toHaveValue("My private thought");
   });
 
-  it("carries the knowledge-library positioning into the final CTA", () => {
-    render(<FinalCTASection />);
+  it("offers a working search suggestion even if the note is blank", () => {
+    render(<LandingProductDemo />);
+    fireEvent.click(screen.getByRole("button", { name: /garbage bags/ }));
+    fireEvent.change(screen.getByLabelText("Your note"), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save in demo" }));
+    fireEvent.click(screen.getByRole("button", { name: /Search for/ }));
+    expect(screen.getByRole("heading", { name: "Back in context." })).toBeVisible();
+  });
 
-    expect(screen.getByRole("heading", { name: "Stop forgetting what you learn." }))
-      .toBeInTheDocument();
-    expect(
-      screen.getByText(
-        "Start building a library of ideas you can understand, keep, and actually use."
-      )
-    ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Build Your Library Free" }))
-      .toHaveAttribute("href", "/login");
+  it("retains free registration at the end", () => {
+    render(<LandingCTA />);
+    expect(screen.getByRole("link", { name: "Create your free library" })).toHaveAttribute("href", "/login");
   });
 });
