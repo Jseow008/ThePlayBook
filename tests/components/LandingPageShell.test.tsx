@@ -1,38 +1,27 @@
 import { render, screen } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { LandingPage } from "@/components/ui/LandingPage";
+import type { ContentItem } from "@/types/database";
 
 vi.mock("next/font/google", () => ({
   Instrument_Serif: () => ({ variable: "landing-hero-font" }),
 }));
 
-vi.mock("@/components/ui/landing/LandingDeferredSections", () => ({
-  LandingDeferredSections: function DeferredSections() {
-    return <div data-testid="landing-deferred-sections" />;
-  },
-}));
+describe("Landing page shell", () => {
+  it("leaves the invitation, demo and navigation usable without catalogue results", () => {
+    render(<LandingPage featuredItems={[]} categories={[]} totalContentCount={0} />);
+    expect(screen.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(screen.getByRole("region", { name: /Try Netflux/ })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Explore the library" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Footer navigation" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Explore the library" })).toHaveAttribute("href", "/browse");
+  });
 
-vi.mock("@/components/ui/landing/LandingHeroSections", () => ({
-  LandingHeader: () => <header data-testid="landing-header" />,
-  HeroSection: () => <section data-testid="landing-hero" />,
-}));
-
-vi.mock("@/components/ui/landing/landingCategories", () => ({
-  getCuratedCategories: () => [],
-}));
-
-describe("LandingPage shell", () => {
-  it("renders the ambient background deterministically with the landing route", () => {
-    const { container } = render(
-      <LandingPage featuredItems={[]} categories={[]} totalContentCount={0} />
-    );
-
-    const ambientBackground = container.querySelector("[data-netflux-ambient-background]");
-
-    expect(ambientBackground).toBeInTheDocument();
-    expect(ambientBackground?.children).toHaveLength(3);
-    expect(screen.getByTestId("landing-header")).toBeInTheDocument();
-    expect(screen.getByTestId("landing-hero")).toBeInTheDocument();
-    expect(screen.getByTestId("landing-deferred-sections")).toBeInTheDocument();
+  it("includes the real preview links in server HTML exactly once without JS or a player", () => {
+    const items = Array.from({ length: 16 }, (_, i) => ({ id: String(i), title: "Read " + i, type: "book" } as ContentItem));
+    const html = renderToStaticMarkup(<LandingPage featuredItems={items} categories={[]} totalContentCount={16} />);
+    expect(html.match(/href="\/preview\/\d+"/g)).toHaveLength(16);
+    expect(html).not.toContain("<video");
   });
 });

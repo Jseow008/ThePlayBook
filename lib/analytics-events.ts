@@ -55,6 +55,10 @@ export interface AnalyticsCommonProperties {
 }
 
 export interface AnalyticsEventPropertiesByName {
+  landing_interaction: {
+    source: "landing";
+    action: "demo_started" | "demo_completed" | "intro_started" | "intro_completed";
+  };
   search_query_completed: AnalyticsCommonProperties & {
     source: string;
     search_scope: "content";
@@ -277,6 +281,14 @@ function eventProperties<const T extends readonly AnalyticsEventProperty[]>(
 // Keep requiredProperties in sync with the Phase 9 data-quality HogQL rules in
 // config/posthog/netflux-dashboard-spec.mjs.
 export const ANALYTICS_EVENT_CONTRACTS = {
+  landing_interaction: {
+    schemaVersion: ANALYTICS_SCHEMA_VERSION,
+    description: "Guest starts or completes the landing sample or introduction.",
+    requiredProperties: ["source", "action"],
+    allowedProperties: eventProperties(["action"]),
+    privacy: "behavioral_metadata",
+    delivery: "client_only",
+  },
   search_query_completed: {
     schemaVersion: ANALYTICS_SCHEMA_VERSION,
     description: "Completed public catalog query, including automatic searches. Query text appears only here; filter-only reruns are not query demand.",

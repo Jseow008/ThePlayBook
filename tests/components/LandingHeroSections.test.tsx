@@ -1,45 +1,34 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { HeroSection, LandingHeader } from "@/components/ui/landing/LandingHeroSections";
+import { captureAnalyticsEvent } from "@/lib/analytics";
 
-vi.mock("next/link", () => ({
-  default: ({
-    children,
-    href,
-    ...props
-  }: {
-    children: React.ReactNode;
-    href: string;
-  }) => (
-    <a href={href} {...props}>
-      {children}
-    </a>
-  ),
-}));
-
-vi.mock("@/components/ui/Logo", () => ({
-  Logo: () => <span>Netflux</span>,
-}));
+vi.mock("@/lib/analytics", () => ({ captureAnalyticsEvent: vi.fn() }));
 
 describe("Landing hero", () => {
-  it("gives the mobile sign-in action a visible 44px target", () => {
-    render(<LandingHeader />);
-
-    expect(screen.getByRole("link", { name: "Netflux" })).toHaveClass("touch-target-44");
-    expect(screen.getByRole("link", { name: "Sign In" })).toHaveClass("touch-target-44");
-    expect(screen.getByRole("link", { name: "Sign In" })).toHaveClass("min-h-11", "text-sm");
+  it("preserves sign-in and gives guests a direct path to the catalogue and interactive example", () => {
+    render(<><LandingHeader /><HeroSection /></>);
+    expect(screen.getByRole("link", { name: "Sign In" })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/Where did I\s*read that\?/);
+    expect(screen.getByRole("link", { name: "Explore the library" })).toHaveAttribute("href", "/browse");
+    expect(screen.getByRole("link", { name: "Try the demo" })).toHaveAttribute("href", "#how-it-works");
+    expect(screen.queryByRole("button", { name: /Watch/ })).toBeNull();
   });
 
-  it("shows only the two-line landing proposition", () => {
-    render(<HeroSection />);
-
-    expect(
-      screen.getByRole("heading", {
-        level: 1,
-        name: "Know what’s worth your time. Keep what’s worth remembering.",
-      })
-    ).toBeInTheDocument();
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
-    expect(screen.queryByText(/Explore structured breakdowns/)).not.toBeInTheDocument();
+  it("only mounts the captioned film on request and releases it on close", () => {
+    const { container } = render(<HeroSection film={{ src: "/film.mp4", poster: "/poster.webp", captions: "/captions.vtt" }} />);
+    const dialog = container.querySelector("dialog")!;
+    dialog.showModal = () => { dialog.open = true; };
+    dialog.close = () => { dialog.open = false; fireEvent(dialog, new Event("close")); };
+    expect(container.querySelector("video")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Watch/ }));
+    expect(container.querySelector("track")).toHaveAttribute("src", "/captions.vtt");
+    const video = container.querySelector("video")!;
+    fireEvent.playing(video);
+    fireEvent.playing(video);
+    fireEvent.ended(video);
+    expect(captureAnalyticsEvent).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Close introduction" }));
+    expect(container.querySelector("video")).toBeNull();
   });
 });
