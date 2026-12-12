@@ -1,11 +1,13 @@
 import { Instrument_Serif } from "next/font/google";
 import type { ContentItem } from "@/types/database";
-import { AmbientBackground } from "@/components/ui/AmbientBackground";
-import { HeroSection, LandingHeader } from "@/components/ui/landing/LandingHeroSections";
-import { getCuratedCategories } from "@/components/ui/landing/landingCategories";
-import { LandingDeferredSections } from "@/components/ui/landing/LandingDeferredSections";
+import { LandingHeader, HeroSection } from "./landing/LandingHeroSections";
+import { LandingDiscovery } from "./landing/LandingDiscovery";
+import { LandingProductDemo } from "./landing/LandingProductDemo";
+import { LandingCTA, LandingFooter } from "./landing/LandingFooter";
+import { getCuratedCategories } from "./landing/landingCategories";
+import styles from "./landing/LandingPage.module.css";
 
-const heroFont = Instrument_Serif({
+const headline = Instrument_Serif({
   subsets: ["latin"],
   weight: "400",
   variable: "--font-landing-hero",
@@ -19,21 +21,22 @@ interface LandingPageProps {
 }
 
 export function LandingPage({ featuredItems, categories, totalContentCount }: LandingPageProps) {
-  const curatedCategories = getCuratedCategories(categories);
-
   return (
-    <>
-      <AmbientBackground />
+    <div className={`${headline.variable} ${styles.page}`}>
       <LandingHeader />
-
-      <main className={`${heroFont.variable} landing-page-shell relative min-h-screen overflow-x-clip text-foreground`}>
+      <main>
         <HeroSection />
-        <LandingDeferredSections
-          featuredItems={featuredItems}
-          curatedCategories={curatedCategories}
-          totalContentCount={totalContentCount}
-        />
+        {featuredItems.length > 0 && (
+          <LandingDiscovery
+            items={featuredItems}
+            categories={getCuratedCategories(categories)}
+            totalContentCount={totalContentCount}
+          />
+        )}
+        <LandingProductDemo />
+        <LandingCTA />
       </main>
-    </>
+      <LandingFooter />
+    </div>
   );
 }
