@@ -7,7 +7,7 @@ import { ROOT_OG_IMAGE, ROOT_OG_IMAGE_ALT, SITE_DESCRIPTION, SITE_URL } from "@/
 
 export const revalidate = 3600;
 
-const SOCIAL_TITLE = "Discover the ideas you didn’t know you needed.";
+const SOCIAL_TITLE = "Read, listen and revisit your highlights";
 
 export const metadata: Metadata = {
   title: `${APP_NAME} | ${SOCIAL_TITLE}`,
