@@ -31,7 +31,7 @@ Current font stack:
 - `Playfair Display`
   - serif/editorial display usage
 - `Instrument Serif`
-  - landing-page-only hero headline
+  - landing-page-only display headings
 
 Tailwind font mappings in `app/globals.css`:
 
@@ -39,7 +39,7 @@ Tailwind font mappings in `app/globals.css`:
 - `--font-brand: var(--font-outfit)`
 - `--font-serif: var(--font-serif)`
 
-The landing page uses the global `Inter` and `Playfair Display` typography mappings, with `Instrument Serif` scoped only to the landing hero headline. Do not apply the hero override to the authenticated/public app shell without an explicit typography redesign.
+The landing page uses the global `Inter` and `Playfair Display` typography mappings, with `Instrument Serif` scoped to landing display headings. Do not apply the hero override to the authenticated/public app shell without an explicit typography redesign.
 
 Do not revert documentation to the older “system serif / Georgia” description unless the implementation changes back.
 
@@ -47,33 +47,25 @@ Do not revert documentation to the older “system serif / Georgia” descriptio
 
 ### 3.1 Landing Page
 
-The current landing page is not the older streaming-style hero carousel page.
+The standalone guest landing page uses a charcoal background, cream text, a
+muted gold accent and an original engraved book illustration. Styles are scoped
+to `components/ui/landing/LandingPage.module.css`. The shared ambient background
+and app shell stay outside this composition. The library uses the shared
+`ContentCard` in guest mode without NEW badges or account controls.
 
-It now ships as a marketing/editorial composition with:
-
-- sticky minimal header
-- compact two-line editorial hero without hero buttons
-- horizontally scrolling featured reads strip with compact domain filters
-- core platform feature storytelling
-- final CTA
-
-The library follows the hero immediately and remains visible before hydration.
-A single centered summaries description bridges the headline to the topic filters
-and Browse link, which share one toolbar above the cards. The former repeated
-library title/kicker and decorative hero rules are removed. On narrow screens,
-a native Topics selector exposes the same curated topics while Browse stays
-available; from `sm` upward the horizontal topic track remains. Sign In, Topics,
-Browse and shelf controls have visible 44px mobile targets. The moving shelf adds
-explicit Pause/Play alongside its existing autoplay, drag, native touch and
-reduced-motion behavior. Previous/Next controls appear from `sm` only with a
-fine primary pointer; phones and touch-first tablets use swipe. A chosen pause
-persists until Play is selected. Loop rebasing and pointer capture begin only after the mouse
-crosses the drag threshold so ordinary card clicks retain their link target.
-Narrower edge fades and stronger small card labels improve shelf readability.
-Landing-only fluid type sizing and restrained charcoal/gold shading keep the
-headline readable while bringing covers into the first desktop and mobile screen.
-The summary count, filters, card dimensions, previews, autoplay/drag/touch behavior,
-and reduced-motion support retain their existing contracts.
+- The sticky header keeps Browse and Sign In accessible. The hero offers direct
+  library navigation and an anchor to the sample. A captioned introduction can
+  replace that secondary action by passing a complete `film` to `HeroSection`.
+  No player or video request is mounted until the visitor chooses to watch.
+- The discovery section renders the public catalogue as one server-rendered
+  row, one link per item. Preserve the lead item, vary formats and authors when
+  available, and keep filtered results in server order. Use native touch scrolling,
+  keyboard links, and directional buttons for overflowing rows. No autoplay.
+- The demo uses a fixed, attributed interview sample. Notes and queries remain
+  local to the mounted example. Record only start and completion, never user text.
+  Do not reuse real library, note, search or reading events for this sample.
+- The registration invitation links to login. The hero and demo remain usable
+  if the public catalogue is empty. Keep the signed-in redirect and public caching.
 
 Landing messaging follows [POSITIONING.md](./POSITIONING.md), including its distinction between shipped capabilities and product goals. This design document does not maintain a separate copy bank.
 
@@ -106,7 +98,7 @@ Content cards use a consistent 2:3 cover/card ratio across public discovery, rea
 |--------|----------|-----------------|-------|
 | Compact shelf card | Browse lanes, horizontal app shelves | `176px` mobile, `240px` from `md` | Loading skeletons for browse/public route transitions should match this family unless a different real card is being represented. |
 | Catalog grid card | Shared `ContentCard` in search, library, browse lanes | 2:3 full-width card within the parent grid/shelf track | Text stays clamped inside the overlay; actions remain discoverable without hover-only opacity requirements. |
-| Landing featured card | Landing featured reads strip | `10.75rem x 16.125rem`, `13.125rem x 19.7rem` at `sm`, `15.5rem x 23rem` at `md` | One horizontal row with native touch scrolling and mouse drag. Keep its sizing in landing CSS custom properties. |
+| Landing featured card | Landing discovery only | Single native scroll-snap row. Artwork uses a 1.05 aspect ratio with the full metadata below it. |
 | Focus card cover | Focus feed | Desktop cover widths are `132px`, `116px`, `104px`, and `92px` by compact level; mobile uses `96px/112px` compact and `112px/124px` default | Preserve `getDesktopCoverWidth()` as the behavior API because it factors viewport height and compact level. |
 | Preview cover | Preview hero and Preview loading placeholder | `96px` below `sm`, then `192px` at `sm`, `224px` at `md` | Compact Preview sizing stays independent from reader covers. |
 | Reader cover | Compact reader hero and reader loading placeholder | `64px` below `sm`, then `112px` | Cover sits beside title/author; narrow metadata and controls flow immediately below the author in the title column, sharing one compact row where space allows and wrapping safely on smaller screens. Typography and Preview sizing remain independent. |
@@ -252,7 +244,7 @@ The product uses restrained motion and transition polish rather than heavy anima
 
 Common patterns:
 
-- fade-in reveals on landing sections
+- optional cover hover and shelf scrolling on the landing page
 - subtle hover translation and shadow changes
 - sticky surfaces with backdrop blur
 - toast feedback via `sonner`

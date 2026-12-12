@@ -1,38 +1,76 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { LandingPage } from "@/components/ui/LandingPage";
+import { trackedShows } from "@/lib/landing-podcasts";
+import type { ContentItem } from "@/types/database";
 
 vi.mock("next/font/google", () => ({
   Instrument_Serif: () => ({ variable: "landing-hero-font" }),
 }));
 
-vi.mock("@/components/ui/landing/LandingDeferredSections", () => ({
-  LandingDeferredSections: function DeferredSections() {
-    return <div data-testid="landing-deferred-sections" />;
-  },
-}));
+describe("Landing page shell", () => {
+  it("leaves the invitation, demo and navigation usable without catalogue results", () => {
+    render(<LandingPage featuredItems={[]} categories={[]} totalContentCount={0} />);
+    expect(screen.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(screen.getByRole("region", { name: /Go beyond the summary/ })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Scroll to demo" })).toHaveAttribute("href", "#how-it-works");
+    expect(screen.getByRole("link", { name: "Back to top" })).toHaveAttribute("href", "#landing-top");
+    expect(screen.queryByRole("region", { name: "Explore the library" })).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Footer navigation" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Explore the library" })).toHaveAttribute("href", "/browse");
+  });
 
-vi.mock("@/components/ui/landing/LandingHeroSections", () => ({
-  LandingHeader: () => <header data-testid="landing-header" />,
-  HeroSection: () => <section data-testid="landing-hero" />,
-}));
+  it("groups the podcast shelf under the library heading for a single reveal", () => {
+    const items = [{ id: "a", title: "First read" }] as ContentItem[];
+    render(<LandingPage featuredItems={items} shows={trackedShows.slice(0, 1)} categories={[]} totalContentCount={559} />);
+    const library = screen.getByRole("region", { name: "Explore the library" });
+    expect(library.parentElement).toBe(screen.getByRole("main"));
+    expect(within(library).getByRole("heading", { level: 2, name: /Discover 500/ })).toBeVisible();
+    expect(within(library).getByRole("heading", { level: 3, name: "Channels we follow" })).toBeVisible();
+    expect(within(library).getByText("They release new episodes. We deliver the key takeaways.")).toBeVisible();
+  });
 
-vi.mock("@/components/ui/landing/landingCategories", () => ({
-  getCuratedCategories: () => [],
-}));
+  it.each([
+    [60, "1 min"],
+    [359, "6 min"],
+    [480, "8 min"],
+  ] as const)("keeps the headline fixed and shows the duration in the library (%i seconds)", (seconds, time) => {
+    const items = [
+      { id: "first", title: "No duration", duration_seconds: null },
+      { id: "lead", title: "Featured title", author: "Writer", duration_seconds: seconds, audio_url: "/audio.mp3" },
+      { id: "other", title: "Next book", duration_seconds: 180 },
+    ] as ContentItem[];
+    const { container } = render(<LandingPage featuredItems={items} categories={[]} totalContentCount={3} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Two hours of content. Under ten minutes.");
+    expect(screen.getByRole("link", { name: "Scroll to summaries" })).toHaveAttribute("href", "#featured-reads");
+    const pick = within(screen.getByTestId("featured-reads-carousel")).getByRole("link", { name: /Preview Featured title/ });
+    expect(pick).toHaveAttribute("href", "/preview/lead");
+    expect(screen.getByText(time)).toBeVisible();
+    expect(pick).toHaveAccessibleName(/Audio summary available/);
+    expect(container.querySelectorAll('a[href="/preview/lead"]')).toHaveLength(1);
+    expect(screen.getByTestId("featured-reads-carousel").querySelectorAll("a")).toHaveLength(3);
+  });
 
-describe("LandingPage shell", () => {
-  it("renders the ambient background deterministically with the landing route", () => {
-    const { container } = render(
-      <LandingPage featuredItems={[]} categories={[]} totalContentCount={0} />
-    );
+  it("handles a single read-only title and avoids promising audio", () => {
+    const items = [{ id: "a", title: "First read", duration_seconds: 240, audio_url: " " }] as ContentItem[];
+    render(<LandingPage featuredItems={items} categories={[]} totalContentCount={1} />);
+    expect(screen.getByRole("link", { name: /Preview First read/ })).not.toHaveAccessibleName(/Audio summary available/);
+    expect(screen.getByTestId("featured-reads-carousel")).toBeVisible();
+  });
 
-    const ambientBackground = container.querySelector("[data-netflux-ambient-background]");
+  it("keeps invalid durations and titles displaying ten minutes or more off the hero", () => {
+    const items = [0, -360, NaN, Infinity, 599, 600, 3600].map((duration_seconds, i) =>
+      ({ id: String(i), title: "Read " + i, duration_seconds } as ContentItem));
+    render(<LandingPage featuredItems={items} categories={[]} totalContentCount={5} />);
+    expect(screen.getByRole("heading", { level: 1 })).toHaveAccessibleName("Two hours of content. Under ten minutes.");
+    expect(screen.getByTestId("featured-reads-carousel").querySelectorAll("a")).toHaveLength(items.length);
+  });
 
-    expect(ambientBackground).toBeInTheDocument();
-    expect(ambientBackground?.children).toHaveLength(3);
-    expect(screen.getByTestId("landing-header")).toBeInTheDocument();
-    expect(screen.getByTestId("landing-hero")).toBeInTheDocument();
-    expect(screen.getByTestId("landing-deferred-sections")).toBeInTheDocument();
+  it("includes the real preview links in server HTML exactly once without JS or a player", () => {
+    const items = Array.from({ length: 16 }, (_, i) => ({ id: String(i), title: "Read " + i, type: "book" } as ContentItem));
+    const html = renderToStaticMarkup(<LandingPage featuredItems={items} categories={[]} totalContentCount={16} />);
+    expect(html.match(/href="\/preview\/\d+"/g)).toHaveLength(16);
+    expect(html).not.toContain("<video");
   });
 });

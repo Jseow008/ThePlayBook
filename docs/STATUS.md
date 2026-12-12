@@ -1,3 +1,46 @@
+## 2026-12-13 | Guest landing page
+
+Local review update on `codex/landing-editorial-demo` in `/tmp/netflux-home-20261212`,
+uncommitted over `719cabc4`. The approved two-line hero and supporting copy fit at 320, 390, 768, 1280 and 1440 px. Original source length is unverified. The outlined demo button and motion-aware native scrolling are in place. Both links reached the demo below the sticky header, and the buttons aligned at 13 widths from 320 to 1440 px. The approved desktop hero button gap is now 16px. Mobile spacing is unchanged. Await approval before further refinements. The page includes
+a responsive shelf using the shared guest ContentCard with NEW hidden on this page only. Five cards fit from 1200px, four from 951px and three from 741px, with a swipeable row below. Local checks at 320–1920px covered category filters and carousel navigation. The full-height hero trial moves The Singapore Story back into the library. The down arrow links to the library or falls back to the demo. Native scrolling gradually fades the illustration in browsers supporting scroll timelines. Later sections reveal once with reduced motion preferences respected. The Discover heading uses the catalogue total. Only the counts are gold. Verified “14 added in the last 7 days” on desktop and mobile. The hourly landing render runs an extra parallel head-only count over seven days. Recently Added fetches up to 16 verified, undeleted titles for the same rolling period on demand. An initial unbounded sort returned two older cards. Restricting the endpoint to the seven-day period gave 14 new summaries and 14 cards in both mobile and desktop tests. Production latency is unmeasured. The dark four-feature demonstration replaces the beige worksheet and speech controls. The hero remains unchanged.
+Landing covers now use a charcoal shimmer and a 250ms fade, with static reduced-motion and fallback states. Verified the pending and loaded shelf on localhost and checked mobile sizing.
+The Channels we follow section uses seven configured hosts from the supplied list. Channel buttons use muted right chevrons that turn gold on hover or keyboard focus. Channel counts are omitted. Five channels with verified credits use supplied 168px WebP covers displayed at 56px, including the standard Huberman Lab cover. Verified all five on desktop and expanded mobile. Channels without supplied artwork retain fallback patterns. All five episode dialogs, pagination and mobile navigation were checked on localhost. Direct tracker integration remains a separate decision. No database or hosted code changes.
+Section 3 uses the first two paragraphs of Atomic Habits Deep segment 01, the verified cover and a local example. Highlights and Notes share the same excerpt renderer and reader selection helpers. Highlights keeps yellow as the default with five colours available afterward. Notes replaces search with independent blue annotations, editing, deletion and overlap protection. Reflections uses the reader prompt, a 1,000 character counter and visit-only save, edit and delete. Ask AI opens Ask My Library by default. Ask the Author remains available with a separate conversation. Each mode has four prompts, simulated streaming and independent restart. View sample library shows one expanded title at a time. Back and Escape preserve the conversation. Demo edits stay local to the visit and do not affect replies.
+
+Ask My Library now replays the four results captured with the local production chat route matching main at `037b9f9f`. The capture used live AI providers against an isolated in-memory index of 56 summary segments and 15 sample highlights, notes and reflections for four books and a podcast. Authentication, database access and usage tracking were simulated. No hosted account or database changes. The browser uses only resolved text and local source references, with no visitor AI calls. Ask the Author is unchanged.
+
+Three replies returned extracts with 7, 11 and 4 citations respectively. The Clear and Housel question returned insufficient evidence with no citations. Verified the ordered text and citation contents against the captures. Checked desktop playback, 390px passage navigation, no horizontal overflow and the no-evidence state on localhost. Long extracts keep the start of the answer visible. Next decide whether to revise the comparison prompt and recapture before release. Recheck the captures if the sample data or retrieval logic changes.
+Summaries and podcasts share one discovery section and scroll reveal. Verified a 56px desktop gap and a single-line podcast heading from 320 to 1440px. Option A uses three columns from 1100px, two from 741px and one below. Show all channels appears above six entries on desktop or four on smaller screens. Checked the five-channel grid at 1280, 768, 390 and 320px including expansion, the fifth episode dialog and collapse.
+All 97 focused landing, image, shared card, route and API tests passed, along with
+type checking, lint and the whitespace check. The guest page at
+`http://localhost:3000/` was checked at widths from 320 to 1920 px, including
+filters, shelf controls and the interactive panel. Disk space
+was restored during editing. No current blocker. The production build and
+hosted checks below concern the earlier version. Next, review this local
+preview with the owner and collect refinements. Leave the PR and deployment
+untouched pending their instruction.
+
+### Earlier implementation
+
+Branch `codex/landing-editorial-demo`, isolated worktree `/tmp/netflux-home-20261212`
+from `037b9f9f`, local implementation `ad304c70`. The guest route now uses
+the literary concept plus a local, attributed demo. Intro playback is ready
+for a film with captions and poster. No film is configured. No schema, query,
+auth, shared card, or destination changes. The same 16-title sample produced
+48 to 16 preview links and 1,060 to 213 elements in the component render.
+These are static markup comparisons, not field performance.
+
+Baseline landing tests passed (23). The candidate passed 40 focused checks,
+34 capacity harness tests, lint, type checking, and the offline Webpack
+production build with cached fonts, Sharp traces and critical CSS. Default
+Turbopack could not open its local port or fetch fonts. The broader unit run
+had 2,874 passes, 326 skips, and three blocked socket tests in the deployment
+and Supabase scripts. Local browser processes could not start. GitHub's API
+integration denied branch and blob writes, so the branch was created in
+GitHub's web UI. Verify the complete remote file list and rely on hosted
+validation for the default build and live browser checks before release.
+Confirm the final media separately if an introduction is to be displayed.
+
 ## 2026-11-20 — Align Browse mobile navigation (issue 6)
 
 Branch `codex/browse-mobile-nav-alignment`, worktree `/tmp/netflux-browse-nav`, base `3afd49bf`. Browse now inherits the standard route policy. At 390 × 844, Chrome measured identical 56 px headers, 80 × 24 px logos, button positions and 72 px bottom bars across signed-in Browse, Search and Notes, and across guest Browse and Search. With a simulated 34 px bottom inset the last Browse control cleared the bar by 32 px. Measurements waited for the account control to finish loading. The disposable member was deleted. All 58 focused tests and the route shell documentation check passed. Next step is gated PR merge.
