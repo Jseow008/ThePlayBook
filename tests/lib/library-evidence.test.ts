@@ -204,3 +204,28 @@ it('checks an omitted condition only in other passages of the selected works', a
     });
     expect(result.evidenceIds).toEqual([main.evidenceId, detail.evidenceId]);
 });
+
+describe('Mixed Library evidence', () => {
+    const entry = selectedPersonalEvidence();
+    entry.spans.push({ field: 'highlightedText', text: 'The original passage.', start: 0, end: 21, score: .8 });
+    const editorial = source('published', 'Editorial directions.');
+    const options = {
+        personal: personal([entry]) as Parameters<typeof selectLibraryEvidence>[0]['personal'],
+        sources: [editorial], signal: new AbortController().signal,
+        selectionGenerator: async ({ prompt }: { prompt: string }) => {
+            const input = JSON.parse(prompt);
+            expect(input.candidates[0].fields.map((f: { name: string }) => f.name)).toEqual(['noteBody', 'highlightedText']);
+            return { output: structuralSelectionOutput([entry.evidence.evidenceId, editorial.evidenceId]) };
+        },
+    };
+    it('retains personal experience explicitly requested alongside a source lookup', async () => {
+        const result = await selectLibraryEvidence({ ...options, question: 'What source guidance can I use? Include my personal experience.' });
+        expect(result.evidenceIds).toEqual([entry.evidence.evidenceId, editorial.evidenceId]);
+    });
+    it('delivers only the requested field alongside the editorial passage', async () => {
+        const result = await selectLibraryEvidence({ ...options, question: 'Compare the editorial instructions with my note.' });
+        expect(result.personal.items[0].spans.map(s => s.field)).toEqual(['noteBody']);
+        expect(result.contextText).toContain('Editorial directions.');
+        expect(result.contextText).not.toContain('The original passage.');
+    });
+});

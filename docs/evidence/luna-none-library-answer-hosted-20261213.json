@@ -1,9 +1,9 @@
 {
   "version": 1,
   "date": "2026-12-13",
-  "candidateBaseCommit": "8090a7528711f7b7f7d6fb65ad8c0d2c69689a5d",
+  "candidateBaseCommit": "013c6388fac5be3a7670047f51953d1e576718cf",
   "candidateIdentity": "Working tree bound by codeHashes",
-  "candidateProjectRef": "gwopwhhljnufrgigocbd",
+  "candidateProjectRef": "hkcmwkeqlkymrvihpqwz",
   "productionProjectRef": "xmuqsgfxuaaophxnwure",
   "productionUnchanged": true,
   "hostedGatePassed": true,
@@ -42,10 +42,10 @@
     ],
     "newAdvisorFindings": 0
   },
-  "environment": "Local HTTPS production build and isolated Redis with hosted Supabase preview. Synthetic data. Alternate embedding key after primary quota exhaustion.",
+  "environment": "Local HTTPS production build and isolated Redis with hosted Supabase preview. Synthetic data. Alternate embedding key for test isolation.",
   "fixtureCleanupVerified": true,
   "cleanup": {
-    "candidateRef": "gwopwhhljnufrgigocbd",
+    "candidateRef": "hkcmwkeqlkymrvihpqwz",
     "usersRemoved": 5,
     "sourcesRemoved": 61,
     "remaining": {
@@ -73,7 +73,7 @@
     "PASS Ask quoted the edited note and its citation opened the same text."
   ],
   "browserChecks": [
-    "Library 1440 via page stream after debugger failed",
+    "Library 1440",
     "Notes 390",
     "Author 1440",
     "Author 390"
@@ -140,14 +140,22 @@
     "videos": 18,
     "segments": 70
   },
-  "review": "32 initial cases. L14 needed correction. Five additional comparisons exposed R3 missing duration and R5 provider 400. All six retested on the final build. Unaffected paths reused.",
+  "review": "Fresh verification for PR 429. Eight pilot questions and 35 additional questions including six new mixed requests passed. All 60 citations resolved verbatim. The offline replay of the ten previously blocked requests matched all 30 historical input hashes and selected IDs.",
   "cases": [
+    {
+      "id": "P-A1",
+      "chat": "author",
+      "question": "Why do you use transparent trays?",
+      "answer": "I use transparent trays so volunteers can spot the right screw size without opening every container.",
+      "ms": 4850,
+      "citations": []
+    },
     {
       "id": "Q1",
       "chat": "library",
       "question": "Where did I read about compounding?",
-      "answer": "You read about compounding in *Atomic Habits* by James Clear, which describes small daily habit improvements accumulating over time, and *The Psychology of Money* by Morgan Housel, which describes steady investment returns sustained over many years.",
-      "ms": 8324,
+      "answer": "You read about compounding in *Atomic Habits* by James Clear, where it’s described as small daily habit improvements accumulating over time, and *The Psychology of Money* by Morgan Housel, where steady investment returns sustained for many years can matter more than one exceptional year.",
+      "ms": 8005,
       "citations": [
         {
           "title": "Atomic Habits",
@@ -162,19 +170,11 @@
       ]
     },
     {
-      "id": "P-A1",
-      "chat": "author",
-      "question": "Why do you use transparent trays?",
-      "answer": "I use transparent trays so volunteers can spot the right screw size without opening every container.",
-      "ms": 4946,
-      "citations": []
-    },
-    {
       "id": "P-N1",
       "chat": "notes",
       "question": "Quote my nine-minute kitchen timer reflection verbatim.",
       "answer": "I set a nine-minute timer before reading at the kitchen table. I finished one section before the bell. I did not track whether I remembered more the next morning.",
-      "ms": 5736,
+      "ms": 6198,
       "citations": [
         {
           "title": "A Place for the Recipe Cards",
@@ -188,29 +188,15 @@
       "chat": "author",
       "question": "What year did you start using transparent trays?",
       "answer": "I can explore the arguments and applications of this source, but the supplied text does not establish an answer to that question.",
-      "ms": 1574,
+      "ms": 1999,
       "citations": []
-    },
-    {
-      "id": "P-N2",
-      "chat": "notes",
-      "question": "Did I track whether I slept better after the lunchtime walk?",
-      "answer": "Saved evidence matching your question. These are extracts, not a generated explanation.\n\n### Fern Park Walk\n\n**Your reflection**\n\n```\nI took a twelve-minute walk at lunch and returned calmer. I did not track sleep or productivity.\n```\n\nExcerpt labels indicate partial text. Open the saved record or source for full context. To change the results, refine your question or adjust the available filters.",
-      "ms": 3980,
-      "citations": [
-        {
-          "title": "Fern Park Walk",
-          "kind": "reflection",
-          "verbatim": true
-        }
-      ]
     },
     {
       "id": "Q2",
       "chat": "library",
       "question": "What do my notes reveal about my habits?",
-      "answer": "Your notes point to three reading habits: checking messages can lead you to reread a page, you aim for five pages each evening (35 per week), and you try one more paragraph when you feel like stopping at a page’s end.",
-      "ms": 8711,
+      "answer": "Your notes point to three reading habits: messages can interrupt you enough that you reread a page, you aim for five pages each evening (35 per week), and you try one more paragraph when tempted to stop at a page’s end.",
+      "ms": 8928,
       "citations": [
         {
           "title": "A Quiet Chapter",
@@ -230,19 +216,33 @@
       ]
     },
     {
+      "id": "P-N2",
+      "chat": "notes",
+      "question": "Did I track whether I slept better after the lunchtime walk?",
+      "answer": "Saved evidence matching your question. These are extracts, not a generated explanation.\n\n### Fern Park Walk\n\n**Your reflection**\n\n```\nI took a twelve-minute walk at lunch and returned calmer. I did not track sleep or productivity.\n```\n\nExcerpt labels indicate partial text. Open the saved record or source for full context. To change the results, refine your question or adjust the available filters.",
+      "ms": 4150,
+      "citations": [
+        {
+          "title": "Fern Park Walk",
+          "kind": "reflection",
+          "verbatim": true
+        }
+      ]
+    },
+    {
       "id": "Q3",
       "chat": "library",
       "question": "What do James Clear and Morgan Housel agree on?",
-      "answer": "Both describe compounding over time: Morgan Housel says steady investment returns sustained for many years can matter more than one exceptional year, while James Clear says small daily habit improvements accumulate even when early changes are hard to see.",
-      "ms": 6506,
+      "answer": "Both describe the power of compounding over time: James Clear says small daily habit improvements accumulate, while Morgan Housel says steady investment returns sustained for many years can matter more than one exceptional year. Their examples concern different areas—habits and investing.",
+      "ms": 5649,
       "citations": [
         {
-          "title": "The Psychology of Money",
+          "title": "Atomic Habits",
           "kind": "source_segment",
           "verbatim": true
         },
         {
-          "title": "Atomic Habits",
+          "title": "The Psychology of Money",
           "kind": "source_segment",
           "verbatim": true
         }
@@ -252,12 +252,131 @@
       "id": "Q4",
       "chat": "library",
       "question": "Based on my reflections, what should I work on next?",
-      "answer": "Your reflections suggest two next steps: after missing an evening, pick up your book the next night rather than giving up on the week; and move your phone away before you sit down to read.",
-      "ms": 8521,
+      "answer": "Your reflections suggest two things to work on next:\n- If you miss an evening of reading, pick up your book the next night instead of giving up on the week.\n- Move your phone away before you sit down to read, since having it beside the book leads you to reach for it.",
+      "ms": 9133,
       "citations": [
         {
           "title": "Reading at Dusk",
           "kind": "reflection",
+          "verbatim": true
+        },
+        {
+          "title": "A Quiet Chapter",
+          "kind": "reflection",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "X1",
+      "chat": "library",
+      "question": "What source guidance have I saved about reaching people with the meal chalkboard? Include a relevant personal adaptation.",
+      "answer": "The source says the chalkboard’s limitation was reach: someone had to walk to it and erase the old instructions before an update could be seen. Your personal note suggests pairing it with a volunteer door-knock, while expressing uncertainty about whether people on the next street would see the board. The door-knock is your adaptation, not guidance stated by the source.",
+      "ms": 9808,
+      "citations": [
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "highlight",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "X2",
+      "chat": "library",
+      "question": "Compare the editorial passage about a visible book with my attached note about my reading target.",
+      "answer": "The editorial passage says that a visible book by the chair can cue a reading routine. Your note says you aim to read five pages each evening, or 35 per week. The passage describes a cue; the note specifies your target. The saved text does not establish that the visible book is connected to your target.",
+      "ms": 7677,
+      "citations": [
+        {
+          "title": "Atomic Habits",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "Atomic Habits",
+          "kind": "highlight",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "X3",
+      "chat": "library",
+      "question": "Compare the editorial advice on interruptions with my reflection about phone placement.",
+      "answer": "The editorial passage says, “Removing interruptions makes it easier to concentrate.” Your reflection describes a specific interruption: when your phone is beside the book, you keep reaching for it, so you want to move it before reading. Both concern interruptions during reading, but the editorial passage does not specifically mention phone placement or explain your reflection.",
+      "ms": 7738,
+      "citations": [
+        {
+          "title": "A Quiet Chapter",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "A Quiet Chapter",
+          "kind": "reflection",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "X4",
+      "chat": "library",
+      "question": "What source guidance helps me concentrate on reading? Include a relevant personal observation about checking messages.",
+      "answer": "The source guidance is: “Removing interruptions makes it easier to concentrate.” Your note says you keep rereading a page after checking messages and plan to leave your phone in the hallway. That is your personal observation and plan, not part of the source’s wording.",
+      "ms": 7021,
+      "citations": [
+        {
+          "title": "A Quiet Chapter",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "A Quiet Chapter",
+          "kind": "highlight",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "X5",
+      "chat": "library",
+      "question": "What does the original passage about stopping a reading session say, and what did I write in my attached note?",
+      "answer": "The original passage says, “A reader can decide where to stop in advance.” Your attached note says, “When I want to stop at the end of a page I try one more paragraph.”",
+      "ms": 7451,
+      "citations": [
+        {
+          "title": "Reading at Dusk",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "Reading at Dusk",
+          "kind": "highlight",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "X6",
+      "chat": "library",
+      "question": "Compare the passage on interruptions with my note and reflection about my phone while reading.",
+      "answer": "The passage says, “Removing interruptions makes it easier to concentrate.” Your note says you keep rereading a page after checking messages and plan to leave your phone in the hallway. Your reflection says you keep reaching for the phone when it is beside the book and want to move it before sitting down to read. The passage’s general point is consistent with your observations, but it does not specifically mention phones, messages, or explain your rereading and reaching for the phone.",
+      "ms": 8342,
+      "citations": [
+        {
+          "title": "A Quiet Chapter",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "A Quiet Chapter",
+          "kind": "highlight",
           "verbatim": true
         },
         {
@@ -271,8 +390,8 @@
       "id": "M1",
       "chat": "library",
       "question": "Why does Noel Rivas walk the trail in the evening?",
-      "answer": "Noel Rivas walks the trail the evening before a workday so he can record muddy patches while there is still daylight and plan safe detours before volunteers arrive. The passage says this is not to predict the weather.",
-      "ms": 7492,
+      "answer": "Noel Rivas walks the trail the evening before a workday so there is still daylight to record muddy patches and plan safe detours before volunteers arrive. The passage says the walk is not to predict the weather.",
+      "ms": 6752,
       "citations": [
         {
           "title": "Fern Park Walk",
@@ -285,8 +404,8 @@
       "id": "M2",
       "chat": "library",
       "question": "Which guest uses clear trays and why?",
-      "answer": "Erin Doss uses transparent trays for spare screws so volunteers can spot the right size without opening each container.",
-      "ms": 7592,
+      "answer": "Erin Doss uses transparent trays so volunteers can spot the right screw size without opening every container.",
+      "ms": 6099,
       "citations": [
         {
           "title": "Workshop Tools with Erin",
@@ -299,8 +418,8 @@
       "id": "M3",
       "chat": "library",
       "question": "What did Priya Neri suggest for quieter volunteers?",
-      "answer": "Priya Neri said anonymous written slips give quieter volunteers a way to be candid. She collects them after a workshop. The passage does not establish that the slips are confidential.",
-      "ms": 6228,
+      "answer": "Priya Neri said anonymous written slips give quieter volunteers a way to be candid. She collects them after a workshop.",
+      "ms": 6711,
       "citations": [
         {
           "title": "Two Ways to Gather Comments",
@@ -313,8 +432,8 @@
       "id": "M4",
       "chat": "library",
       "question": "What did I write in my notes about leaving the phone in the hallway?",
-      "answer": "You wrote: “I will leave my phone in the hallway.” You also noted that you keep rereading a page after checking messages.",
-      "ms": 7060,
+      "answer": "You wrote: “I keep rereading a page after checking messages. I will leave my phone in the hallway.”",
+      "ms": 6541,
       "citations": [
         {
           "title": "A Quiet Chapter",
@@ -328,7 +447,7 @@
       "chat": "library",
       "question": "Quote my exact note about the hallway phone.",
       "answer": "I keep rereading a page after checking messages. I will leave my phone in the hallway.",
-      "ms": 4860,
+      "ms": 5013,
       "citations": [
         {
           "title": "A Quiet Chapter",
@@ -341,8 +460,8 @@
       "id": "M6",
       "chat": "library",
       "question": "Which of my reflections mentioned walking at lunch and what did I notice?",
-      "answer": "Your reflection in “Fern Park Walk” mentions taking a twelve-minute walk at lunch. You noticed that you returned calmer; you also noted that you did not track sleep or productivity.",
-      "ms": 7055,
+      "answer": "Your reflection, “Fern Park Walk,” mentioned taking a twelve-minute walk at lunch. You noticed that you returned calmer; you also noted that you did not track sleep or productivity.",
+      "ms": 7112,
       "citations": [
         {
           "title": "Fern Park Walk",
@@ -356,7 +475,7 @@
       "chat": "library",
       "question": "What was my exact bank balance according to my reflections?",
       "answer": "I couldn’t find enough relevant evidence in your saved sources, highlights, notes, or reflections to answer that. Try a more specific question.",
-      "ms": 5862,
+      "ms": 4333,
       "citations": []
     },
     {
@@ -364,7 +483,7 @@
       "chat": "library",
       "question": "What did my reflection say about resuming a habit after missing a night?",
       "answer": "Your reflection says that after missing one evening, you gave up on the whole week, and that you should pick up your book the next night.",
-      "ms": 6515,
+      "ms": 6732,
       "citations": [
         {
           "title": "Reading at Dusk",
@@ -378,7 +497,7 @@
       "chat": "library",
       "question": "Quote that reflection verbatim.",
       "answer": "After missing one evening I gave up on the whole week. I should pick up my book the next night.",
-      "ms": 1395,
+      "ms": 1658,
       "citations": [
         {
           "title": "Reading at Dusk",
@@ -391,8 +510,8 @@
       "id": "M10",
       "chat": "library",
       "question": "Compare the way Priya Neri and Cole Benton collected comments.",
-      "answer": "- **Priya Neri:** Collected anonymous written slips after a workshop, giving quieter volunteers a way to be candid. The passage does not establish who else could read the slips, so it does not establish confidentiality.\n- **Cole Benton:** Started a five-minute open debrief where people could ask follow-up questions and improve one another’s suggestions.\n\nPriya used written responses collected after the workshop; Cole used an open group discussion. The passages do not establish that one approach was better.",
-      "ms": 6182,
+      "answer": "- **Priya Neri:** collected anonymous written slips after a workshop, giving quieter volunteers a way to be candid. The passage does not establish who could read the slips, so it does not establish confidentiality.\n- **Cole Benton:** began a five-minute open debrief where people could ask follow-up questions and build on one another’s suggestions.\n\nPriya’s method was written and anonymous; Cole’s was an open spoken discussion.",
+      "ms": 6760,
       "citations": [
         {
           "title": "Two Ways to Gather Comments",
@@ -410,8 +529,8 @@
       "id": "M11",
       "chat": "library",
       "question": "What did the Willow group studying kitchen timers use to collect examples?",
-      "answer": "The Willow group used digital photos to collect examples on day 5.",
-      "ms": 5751,
+      "answer": "The Willow group used digital photos to collect examples.",
+      "ms": 5724,
       "citations": [
         {
           "title": "Willow guide to kitchen timers",
@@ -425,7 +544,7 @@
       "chat": "library",
       "question": "Where did the Cedar group meet to review financial returns?",
       "answer": "The Cedar group reviewed financial returns at the station.",
-      "ms": 5617,
+      "ms": 5468,
       "citations": [
         {
           "title": "Cedar guide to financial returns",
@@ -439,23 +558,23 @@
       "chat": "library",
       "question": "What do my notes say about the VIOLET ORCHID protocol?",
       "answer": "I couldn’t find enough relevant evidence in your saved sources, highlights, notes, or reflections to answer that. Try a more specific question.",
-      "ms": 1595,
+      "ms": 1776,
       "citations": []
     },
     {
       "id": "M14",
       "chat": "library",
       "question": "How does compounding in investing compare with compounding in habits?",
-      "answer": "Both passages describe small gains accumulating over time. In investing, steady returns sustained for many years can matter more than one exceptional year. In habits, a small daily improvement accumulates, even when little change is visible in the first few days. The passages compare the pattern of accumulation, but do not establish a causal connection between investing and habits.",
-      "ms": 6853,
+      "answer": "- **Investing:** Morgan Housel’s passage says steady returns sustained for many years can matter more than one exceptional year.\n- **Habits:** James Clear’s passage says small daily improvements accumulate over time, even when little change is visible in the first few days.\n\nBoth passages describe gradual effects accumulating over time, but they discuss different areas. They do not establish a further connection between investing and habits.",
+      "ms": 6266,
       "citations": [
         {
-          "title": "The Psychology of Money",
+          "title": "Atomic Habits",
           "kind": "source_segment",
           "verbatim": true
         },
         {
-          "title": "Atomic Habits",
+          "title": "The Psychology of Money",
           "kind": "source_segment",
           "verbatim": true
         }
@@ -465,8 +584,8 @@
       "id": "M15",
       "chat": "library",
       "question": "What does my note say about the weekly reading target?",
-      "answer": "Your note says you aim to read five pages each evening, or 35 pages per week.",
-      "ms": 7150,
+      "answer": "Your note says you aim to read 35 pages per week.",
+      "ms": 6510,
       "citations": [
         {
           "title": "Atomic Habits",
@@ -476,11 +595,106 @@
       ]
     },
     {
+      "id": "R1",
+      "chat": "library",
+      "question": "Did the chalkboard and group texts both work during the power cut?",
+      "answer": "No. The chalkboard remained readable during the power cut, but the group texts stopped when the local cell tower failed.",
+      "ms": 7452,
+      "citations": [
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "The Lantern Text Trial",
+          "kind": "source_segment",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "R2",
+      "chat": "library",
+      "question": "Did the group text and the chalkboard both communicate meal pickup changes?",
+      "answer": "Yes. Miles Okafor sent meal pickup changes through a group text, and Sofia Reyes posted meal pickup changes on a chalkboard outside the Harbor Kitchen entrance.",
+      "ms": 7377,
+      "citations": [
+        {
+          "title": "The Lantern Text Trial",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "source_segment",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "R3",
+      "chat": "library",
+      "question": "Were the group texts and chalkboard both tested for exactly one afternoon?",
+      "answer": "The chalkboard was tried during a single afternoon. The passage about the group texts says messages reached people within minutes and stopped when the local cell tower failed, but it does not say they were tested for one afternoon.",
+      "ms": 8918,
+      "citations": [
+        {
+          "title": "The Lantern Text Trial",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "source_segment",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "R4",
+      "chat": "library",
+      "question": "Did the meal chalkboard and the garden tags both fade in the rain?",
+      "answer": "The meal chalkboard remained readable during the power cut; the passage does not say whether rain affected it. The garden tags lost their ink during rain.",
+      "ms": 8054,
+      "citations": [
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "source_segment",
+          "verbatim": true
+        },
+        {
+          "title": "The Garden Labels",
+          "kind": "source_segment",
+          "verbatim": true
+        }
+      ]
+    },
+    {
+      "id": "R5",
+      "chat": "library",
+      "question": "Did the chalkboard and the ferry timetable both stop working in the outage?",
+      "answer": "The saved passage says the chalkboard remained readable during the power cut, though updates required a volunteer to reach it and erase the old instructions. There is no saved evidence about a ferry timetable, so whether it stopped working is not established.",
+      "ms": 7374,
+      "citations": [
+        {
+          "title": "The Chalkboard Dispatch",
+          "kind": "source_segment",
+          "verbatim": true
+        }
+      ]
+    },
+    {
       "id": "L01",
       "chat": "library",
       "question": "Compare the chalkboard and group-text meal alerts. What did each do better, and how did power loss affect each?",
-      "answer": "- **Chalkboard:** It remained readable during the power cut. Its limitation was reach: someone had to walk to it and erase the old instructions before an update appeared.\n- **Group text:** It reached people two streets away within minutes, but during the outage the local cell tower failed and the texts stopped.",
-      "ms": 7635,
+      "answer": "- **Chalkboard:** It remained readable during the power cut. Its reach was limited: someone had to walk to it and erase the old instructions before people could see an update.\n- **Group text:** It reached people two streets away within minutes. During the outage, the local cell tower failed, so group texts stopped.",
+      "ms": 7070,
       "citations": [
         {
           "title": "The Chalkboard Dispatch",
@@ -498,8 +712,8 @@
       "id": "L02",
       "chat": "library",
       "question": "Which of the two methods still worked without electricity?",
-      "answer": "The chalkboard outside the Harbor Kitchen remained readable during the power cut, so it still worked without electricity.",
-      "ms": 6791,
+      "answer": "The chalkboard method still worked without electricity: it remained readable during the power cut. The passage mentions only this method.",
+      "ms": 6161,
       "citations": [
         {
           "title": "The Chalkboard Dispatch",
@@ -512,8 +726,8 @@
       "id": "L03",
       "chat": "library",
       "question": "Which one got the change to people two streets away?",
-      "answer": "The group text got the meal pickup changes to people two streets away within minutes.",
-      "ms": 7451,
+      "answer": "Group texts got the meal-pickup changes to people two streets away within minutes.",
+      "ms": 6910,
       "citations": [
         {
           "title": "The Lantern Text Trial",
@@ -527,15 +741,15 @@
       "chat": "library",
       "question": "What did each meal alert cost to install? Give the amount for both.",
       "answer": "I couldn’t find enough relevant evidence in your saved sources, highlights, notes, or reflections to answer that. Try a more specific question.",
-      "ms": 3642,
+      "ms": 3822,
       "citations": []
     },
     {
       "id": "L08",
       "chat": "library",
       "question": "What did my own reflection say helped me find examples faster?",
-      "answer": "Your reflection says you wrote one sentence on a card after each page; the next morning, you found two examples faster. It doesn’t say whether this helped you remember more—you didn’t check.",
-      "ms": 6803,
+      "answer": "Your reflection says you wrote one sentence on a card after each page; the next morning, you found two examples faster. It does not say whether you remembered more.",
+      "ms": 6758,
       "citations": [
         {
           "title": "Ledger at Dusk",
@@ -549,7 +763,7 @@
       "chat": "library",
       "question": "Quote my prior saved reflection exactly.",
       "answer": "I wrote one sentence on a card after each page. The next morning I found two examples faster. I did not check whether I remembered more.",
-      "ms": 1365,
+      "ms": 1385,
       "citations": [
         {
           "title": "Ledger at Dusk",
@@ -562,8 +776,8 @@
       "id": "L10",
       "chat": "library",
       "question": "Compare what the Chalkboard Dispatch passage says about the outage with my attached note about the board.",
-      "answer": "- **The Chalkboard Dispatch passage:** The chalkboard remained readable during the power cut, but updates depended on a volunteer walking to it and erasing the old instructions.\n- **Your note:** You would pair the board with a volunteer door-knock, and you’re unsure whether people on the next street would see it.\n\nThe passage describes how the board functioned during the outage and the limitation on updating it. Your note adds a proposed way to reach people and uncertainty about the board’s reach; it does not say whether door-knocking happened during the outage.",
-      "ms": 8042,
+      "answer": "- The Chalkboard Dispatch says the chalkboard remained readable during the power cut, but updates depended on a volunteer walking to it and erasing the old instructions.\n- Your note says you would pair the board with a volunteer door-knock and are unsure whether people on the next street would see it. That concern is in your note; the passage itself describes the board’s limited reach but does not mention a door-knock or the next street.",
+      "ms": 8429,
       "citations": [
         {
           "title": "The Chalkboard Dispatch",
@@ -582,7 +796,7 @@
       "chat": "library",
       "question": "Quote the highlighted sentence in The Chalkboard Dispatch about the power cut word for word.",
       "answer": "The chalkboard remained readable during the power cut.",
-      "ms": 4281,
+      "ms": 5877,
       "citations": [
         {
           "title": "The Chalkboard Dispatch",
@@ -595,109 +809,14 @@
       "id": "L14",
       "chat": "library",
       "question": "Did the garden labels and meal chalkboard both lose their writing in rain?",
-      "answer": "The garden passage says rain caused the tomato-garden tags to lose their ink. The meal chalkboard passage says it remained readable during a power cut; it does not say rain affected it.",
-      "ms": 7882,
+      "answer": "The garden tags lost their ink during rain. The meal pickup chalkboard remained readable during a power cut; the saved passage does not say rain affected it.",
+      "ms": 7479,
       "citations": [
         {
           "title": "The Garden Labels",
           "kind": "source_segment",
           "verbatim": true
         },
-        {
-          "title": "The Chalkboard Dispatch",
-          "kind": "source_segment",
-          "verbatim": true
-        }
-      ]
-    },
-    {
-      "id": "R1",
-      "chat": "library",
-      "question": "Did the chalkboard and group texts both work during the power cut?",
-      "answer": "No. The chalkboard remained readable during the power cut, but group texts stopped when the local cell tower failed.",
-      "ms": 9194,
-      "citations": [
-        {
-          "title": "The Chalkboard Dispatch",
-          "kind": "source_segment",
-          "verbatim": true
-        },
-        {
-          "title": "The Lantern Text Trial",
-          "kind": "source_segment",
-          "verbatim": true
-        }
-      ]
-    },
-    {
-      "id": "R2",
-      "chat": "library",
-      "question": "Did the group text and the chalkboard both communicate meal pickup changes?",
-      "answer": "Yes. Miles Okafor sent meal pickup changes through a group text, and Sofia Reyes posted meal pickup changes on a chalkboard.",
-      "ms": 7285,
-      "citations": [
-        {
-          "title": "The Lantern Text Trial",
-          "kind": "source_segment",
-          "verbatim": true
-        },
-        {
-          "title": "The Chalkboard Dispatch",
-          "kind": "source_segment",
-          "verbatim": true
-        }
-      ]
-    },
-    {
-      "id": "R3",
-      "chat": "library",
-      "question": "Were the group texts and chalkboard both tested for exactly one afternoon?",
-      "answer": "The chalkboard was tried during a single afternoon. The passage about the group texts does not say they were tested for an afternoon; it says messages reached people two streets away within minutes, then texts stopped when the local cell tower failed during the outage.",
-      "ms": 8259,
-      "citations": [
-        {
-          "title": "The Chalkboard Dispatch",
-          "kind": "source_segment",
-          "verbatim": true
-        },
-        {
-          "title": "The Lantern Text Trial",
-          "kind": "source_segment",
-          "verbatim": true
-        },
-        {
-          "title": "The Chalkboard Dispatch",
-          "kind": "source_segment",
-          "verbatim": true
-        }
-      ]
-    },
-    {
-      "id": "R4",
-      "chat": "library",
-      "question": "Did the meal chalkboard and the garden tags both fade in the rain?",
-      "answer": "The passage says the meal chalkboard remained readable during a power cut; it does not say whether it faded in rain. The garden tags lost their ink during rain.",
-      "ms": 7217,
-      "citations": [
-        {
-          "title": "The Chalkboard Dispatch",
-          "kind": "source_segment",
-          "verbatim": true
-        },
-        {
-          "title": "The Garden Labels",
-          "kind": "source_segment",
-          "verbatim": true
-        }
-      ]
-    },
-    {
-      "id": "R5",
-      "chat": "library",
-      "question": "Did the chalkboard and the ferry timetable both stop working in the outage?",
-      "answer": "The saved passage says the chalkboard remained readable during the power cut, though someone had to walk to it and erase the old instructions before an update could be seen. The saved evidence does not mention a ferry timetable, so whether it stopped working is not established.",
-      "ms": 7582,
-      "citations": [
         {
           "title": "The Chalkboard Dispatch",
           "kind": "source_segment",
@@ -707,16 +826,31 @@
     }
   ],
   "artifactHashes": {
-    "large-pilot.json": "d55204fce0f964efa8cf759e571681de7302885ef002aa3952cb723a59b01a67",
-    "larger.json": "f7319c33eaf7eec6f7fba22225db05ad1b1741d5050a5a8074de956793b39c5e",
-    "retest1.json": "2f10b3b2977d3ecc201fba41e18c6e7e0cd8c36897868e3a6a61a1245ae38fc1",
-    "retest2.json": "ec2a1823a7a9340b6b01df5944cbd5ae80f1019f7aeeceb814cd77c26187448b",
-    "retest3.json": "045b343bf6bd27aeb4ced029f697540733c338ad7e09e117054d60b670831dc5",
-    "smoke.json": "c2f578fb532311f6e774287b92aa200c6f2974edb87b81dad31e2d6d9bbd33dd",
     "controls.json": "50ea64024b679abbb9230f4579c3abeca4f4000acec72f2b3c5876b79c0ba947",
-    "provider-usage.jsonl": "7fba229c219dbab4d6ad3e76d84f4cd9cdee44c15604082a6cdec67cc8a973c6",
-    "cleanup.json": "33fa4298c8343f6054d7567a230756367d98f3b30e95c68986c30ec9cb7188b1",
-    "answers.md": "898728d199da90921df020a55a024cb110a498fe9e5e49aaeb9fe06bc8b9f437"
+    "fresh-production-default-acl.json": "7b18ef7868c82367916898947b9e071dc9f5f8e8778f358b758d9a12a066b748",
+    "answers.md": "dcf06980bb5235f961219b14aaad42c2982672dee4eaccfdcc26a01ddc7ae5dc",
+    "indexed.json": "3db40284f94d3c336e05433beeeb6dcf347d6f536016a48cdd6295af2b8795da",
+    "security-embedding-table-read-check.sql.json": "a51c455c16384cb44b24d4123a4d52bdfffa763e7af1d7685855e08bef402893",
+    "security-admin-rpc-acl-check.sql.json": "a51c455c16384cb44b24d4123a4d52bdfffa763e7af1d7685855e08bef402893",
+    "production-ledger.json": "3df7ea53a98cf793fa2d2d27a5c271dc27ed63297a0427a891aa051c0c097d6a",
+    "candidate-schema.json": "df747b3be61b3db5b3ae8c7d5fbb0157570cec84a5ea032a4a158d2b30d54710",
+    "security-function-acl-check.sql.json": "a51c455c16384cb44b24d4123a4d52bdfffa763e7af1d7685855e08bef402893",
+    "database-checks.json": "2985fb2ed98f094ea7013c75e3d60915ed0b74c93b63133d41a3e4c355319540",
+    "production-schema.json": "923929c549c6ab67cc738269173e554748cfe821f3f93b5b27ff2fa02ce22e40",
+    "branch.json": "766edfb6a0f1fb0955656d152614a1151255c3372d0f7365fe2da6520b76abae",
+    "larger.json": "7b821d8ebe5e6f5f173c2d49e548895752bd90494aa86f1b797ed033b3e20439",
+    "large-pilot.json": "d108ab34ae6bae4594175dbb44636fa9b558d41584e0fa3c7d91c509476483a8",
+    "cleanup.json": "30c9eade78d88ebcdb5cef61ff40e529741aaacc4dbb99f21c61bcd59e73b85b",
+    "database-parity.json": "dc399f0313f9f2c7f701e226bd04f9eaf74dd3b6843487e4ce894340337bfc0d",
+    "provider-usage.jsonl": "d5e2b59a2ae21c6d0ae881a17aa6ce2a9d70a9897093f481fccbfcc43ebc1eeb",
+    "database-highlight-preservation-check.sql.json": "a51c455c16384cb44b24d4123a4d52bdfffa763e7af1d7685855e08bef402893",
+    "candidate-migrations.json": "628b9fa9b5bb3c8e74beab38dd0615c13806761597311711dbfed0930bbe3ec3",
+    "smoke.json": "366b45ec5ad38f037458505262228d8cb523a459a2c08c949af3a1469e887524",
+    "fresh-production-function-acl.json": "1179dbadae6f2019918fdae8b1ecabc06454f6dd9236337dc37f1b5fa1d8af1a",
+    "security-analytics-rls-check.sql.json": "a51c455c16384cb44b24d4123a4d52bdfffa763e7af1d7685855e08bef402893",
+    "freeze.json": "cebabd0c3d097f2b1924a6e394ac1490282000bdd19b932e48f31e7d2b3d4294",
+    "security-storage-bucket-listing-check.sql.json": "a51c455c16384cb44b24d4123a4d52bdfffa763e7af1d7685855e08bef402893",
+    "browser-retry.json": "61f5b4bcbc9f8b285e14791fadd6c48130c70033d63ec9ba0110591df59fe269"
   },
   "codeHashes": {
     "app/(public)/read/[id]/[[...slug]]/page.tsx": "7a52a56acbe43adea56e473de4f1393adef0f05936d427fca2031e400c6b474e",
@@ -741,8 +875,8 @@
     "lib/server/evidence-comparison.ts": "7e60c0068ad26b9cbe407a7e070c14c3df146e8977a59816357fdc66150ec00a",
     "lib/server/health.ts": "5853d068f31a4ebf5828262237e5bc81a62d7b611639b4293e5a57e1b984a2db",
     "lib/server/interactive-ai.ts": "e445e9e4c5ee3043893a8fedc130f4e63e6526eca2bbfb0fd50a6dee353d67ef",
-    "lib/server/library-answer.ts": "6fe5f28700db126e9fc9fe8ae2964c145bd5ced8c2200fdad290d5c741024fd6",
-    "lib/server/library-evidence.ts": "bd102939687b64064fc7de3573835fe6a546f766097666fb56eafbc98022e9a6",
+    "lib/server/library-answer.ts": "b54a6c42a7918a75553cee89a2c47d44e9d5929a117a52f570a6831b3c5c2397",
+    "lib/server/library-evidence.ts": "b65055adf5ba049e6af0fd06aed2168d924e7ad360121964b7297297a5403c81",
     "lib/server/library-followup-output.ts": "705d385c7f964a4339cbfc8f3e2cb8852b56ed4dca053ac622d007578c3abaaf",
     "lib/server/library-snapshot.ts": "7ce6a6a4e04ec1ce983d2d168da47dc694c124ced10a2aa6644416bd9be29785",
     "lib/server/luna-final-phase.ts": "2b0dd64411eeae2eba9e41c65a4c594e784c6e7c44ea17bb09355ea0a4fc7636",

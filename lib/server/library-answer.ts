@@ -26,7 +26,7 @@ function requestedFields(question: string) {
     return fields;
 }
 
-/** Filter at field level before selection. A highlight and its attached note share one ID. */
+/** A note and its highlight share one ID. Scope the spans delivered to the answer separately. */
 export function libraryCandidates(question: string, personal: RankedPersonalEvidence[], sources: LibrarySourceEvidence[], named: string[]) {
     const current = question.split("\n").at(-1) ?? question;
     const explicit = requestedFields(current);
@@ -35,14 +35,18 @@ export function libraryCandidates(question: string, personal: RankedPersonalEvid
         const spans = item.spans.filter(span => fields.has(span.field));
         return spans.length ? [{ ...item, spans }] : [];
     });
-    const mixed = /\b(?:editorial|passages?|authors?|original(?: text| source)?|source (?:text|says?|advice)|(?:with|to|and) (?:the )?(?:book|source|podcast|video)|books? (?:says?|argues?)|versus|vs\.?|compared? (?:to|with))\b/i.test(question);
+    const mixed = /\b(?:editorial|passages?|authors?|original(?: text| source)?|source (?:text|says?|advice|guidance)|(?:with|to|and) (?:the )?(?:book|source|podcast|video)|books? (?:says?|argues?)|versus|vs\.?|compared? (?:to|with))\b/i.test(question);
     const editorial = !fields.size || mixed || (named.length && /\b(?:compare|contrast|says?|argues?|disagree|agrees?)\b/i.test(question));
     // A single recognized title can also be a topic (e.g. deep work). It must
     // never erase other works, particularly when the second name is incomplete.
     const lookup = /\b(?:where (?:did|have|do) i (?:read|see|hear|learn)|which (?:books?|sources?|titles?|podcasts?|videos?|authors?)\b|what (?:book|podcast|source|author)\b)/i.test(question);
     const restrict = named.length >= 2 && !mixed && !/\b(?:other|else|across|elsewhere)\b/i.test(question);
+    const asksPersonal = /\b(?:personal (?:[\w-]+ ){0,2}(?:experiences?|observations?|adaptations?|records?|misreadings?|examples?|thoughts?|insights?|comments?|takeaways?|practice|context)|my own|i recorded)\b/i.test(question);
     return {
-        personal: !fields.size && (named.length || lookup) ? [] : scoped,
+        personal: !fields.size && !asksPersonal && (named.length || lookup) ? [] : scoped,
+        // Mixed questions need the full authorized record for attribution.
+        // Only requested fields can be materialized from the selected IDs.
+        ...(fields.size && editorial ? { selectionPersonal: personal } : {}),
         sources: !editorial ? [] : restrict ? sources.filter(source => named.includes(source.contentItemId)) : sources,
     };
 }

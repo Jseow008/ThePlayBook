@@ -146,7 +146,7 @@ export async function selectLibraryEvidence(options: {
     const eligible = exactQuoteRequest ? { personal: options.personal.items, sources: options.sources }
         : libraryCandidates(options.searchQuestion ?? options.question, options.personal.items, options.sources, options.namedItems ?? []);
     const candidates = [
-        ...(sourceQuote ? [] : personalSelectionCandidates(eligible.personal)),
+        ...(sourceQuote ? [] : personalSelectionCandidates(eligible.selectionPersonal ?? eligible.personal)),
         ...(options.personal.quoteField ? [] : eligible.sources.filter((source) => source.span).map((source) => ({
             id: source.evidenceId, type: "source_segment" as const, title: sourceCredit(source),
             fields: [{ name: "sourceText" as const, text: source.span!.text }],
