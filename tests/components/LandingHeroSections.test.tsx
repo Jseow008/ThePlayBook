@@ -23,7 +23,9 @@ describe("Landing hero", () => {
     dialog.close = () => { dialog.open = false; fireEvent(dialog, new Event("close")); };
     expect(container.querySelector("video")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Watch/ }));
-    expect(container.querySelector("track")).toHaveAttribute("src", "/films/intro-v4.vtt");
+    const captions = container.querySelector('track[kind="captions"][srclang="en"]');
+    expect(captions).toHaveAttribute("src", "/films/intro-v4.vtt");
+    expect(captions).not.toHaveAttribute("default");
     const video = container.querySelector("video")!;
     expect(video).toHaveAttribute("src", "/films/intro-v4.mp4");
     fireEvent.playing(video);

@@ -44,7 +44,7 @@ export function LandingIntroVideo({ film }: { film: IntroFilm }) {
               captureAnalyticsEvent("landing_interaction", { source: "landing", action: "intro_started" });
             }}
             onEnded={() => captureAnalyticsEvent("landing_interaction", { source: "landing", action: "intro_completed" })}>
-            <track kind="captions" srcLang="en" label="English" src={film.captions} default />
+            <track kind="captions" srcLang="en" label="English" src={film.captions} />
           </video>
         ))}
       </dialog>
