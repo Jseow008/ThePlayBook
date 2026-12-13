@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 test('landing page loads and renders correctly', async ({ page }) => {
     await page.goto('/');
@@ -80,13 +80,20 @@ test('landing shelf has unique links and only moves on request', async ({ page }
     await expect(page).toHaveURL(new RegExp(`${href}$`));
 });
 
-test('guest can annotate a passage and revisit the saved note', async ({ page }) => {
+async function openDemoNotes(page: Page) {
     await page.goto('/#how-it-works');
     const tap = (name: string) => page.getByRole('button', { name, exact: true }).click();
-    await tap('Notes');
-    const sentence = page.getByRole('button', { name: /^Habits function/ });
+    // The server-rendered tab can appear before the demo accepts clicks.
+    await expect(async () => {
+        await tap('Notes');
+        await expect(page.getByRole('group', { name: 'Notes', exact: true })).toBeVisible({ timeout: 1000 });
+    }).toPass({ timeout: 10000 });
+    return { tap, sentence: page.getByRole('button', { name: /^Habits function/ }) };
+}
+
+test('guest can annotate a passage and revisit the saved note', async ({ page }) => {
+    const { tap, sentence } = await openDemoNotes(page);
     await sentence.press('Enter');
-    await tap('Add note');
     await page.getByLabel('Your note').fill('A takeaway to revisit');
     await tap('Save note');
     await tap('Highlights');
@@ -98,18 +105,28 @@ test('guest can annotate a passage and revisit the saved note', async ({ page })
     await expect(page).toHaveURL(/\/#how-it-works$/);
 });
 
-test('guest reflection stays in the demo until deleted', async ({ page }) => {
-    await page.goto('/#how-it-works');
-    await page.getByRole('button', { name: 'Reflections' }).click();
-    await page.getByLabel('What idea do you want to remember from this?').fill('Read each day');
-    await page.getByRole('button', { name: 'Save reflection' }).click();
-    await expect(page.getByText('Read each day')).toBeVisible();
-    await page.getByRole('button', { name: 'Edit reflection' }).click();
-    await page.getByLabel('What idea do you want to remember from this?').fill('Read before bed');
-    await page.getByRole('button', { name: 'Save reflection' }).click();
+test('guest can edit a note and undo its deletion in the demo', async ({ page }) => {
+    const { tap, sentence } = await openDemoNotes(page);
+    const editor = page.getByLabel('Your note');
+    const saved = page.getByText('Note saved for this session.', { exact: true });
+    await sentence.click();
+    await editor.fill('Read each day');
+    await tap('Save note');
+    await expect(saved).toBeVisible();
+    await sentence.click();
+    await tap('Edit note');
+    await expect(editor).toHaveValue('Read each day');
+    await editor.fill('Read before bed');
+    await tap('Save note');
+    await expect(editor).toBeHidden();
+    await sentence.click();
     await expect(page.getByText('Read before bed')).toBeVisible();
-    await page.getByRole('button', { name: 'Delete reflection' }).click();
-    await expect(page.getByLabel('What idea do you want to remember from this?')).toHaveValue('');
+    await tap('Delete note');
+    await expect(saved).toBeHidden();
+    await tap('Undo');
+    await expect(saved).toBeVisible();
+    await sentence.click();
+    await expect(page.getByText('Read before bed')).toBeVisible();
 });
 
 test('public layout chrome is excluded on landing and present on browse', async ({ page }) => {
