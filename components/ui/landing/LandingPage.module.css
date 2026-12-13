@@ -75,7 +75,34 @@
   font-size: clamp(16px, 1.25vw, 18px);
   line-height: 1.55;
 }
-.engraving { width: 97%; justify-self: end; height: auto; mix-blend-mode: screen; }
+.filmPreview {
+  position: relative;
+  width: 97%;
+  justify-self: end;
+  aspect-ratio: 16 / 9;
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--hairline);
+}
+.filmPreview img { display: block; width: 100%; height: auto; }
+.filmPreview span {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  padding: 12px 16px;
+  border-radius: 100px;
+  background: var(--cream);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 550;
+}
+.filmPreview small { font-size: 12px; opacity: .75; }
+.filmPreview:is(:hover, :focus-visible) span { background: var(--gold); }
 .actions { gap: 16px; margin-top: 24px; flex-wrap: wrap; }
 .page .primary, .secondary, .reset {
   width: fit-content;
@@ -108,31 +135,22 @@
   from { opacity: 0; translate: 0 var(--entry-shift, 20px); }
   to { opacity: 1; translate: 0 0; }
 }
-@keyframes engravingExit {
-  from { opacity: 1; }
-  to { opacity: 0; }
-}
 @media (prefers-reduced-motion: no-preference) {
   .reveal > * { animation: sectionEntry 450ms ease-out; }
-  @supports (animation-timeline: scroll()) {
-    .engraving {
-      animation: engravingExit linear both;
-      animation-timeline: scroll(root);
-      animation-range: 14svh 71svh;
-    }
-  }
 }
 .film {
   margin: auto;
   background: var(--ink);
   color: var(--cream);
-  width: min(90vw, 940px);
-  padding: 0 14px 14px;
+  width: min(96vw, 1200px, calc((100dvh - 64px) * 16 / 9));
+  max-width: 96vw;
+  max-height: 98dvh;
+  padding: 0 0 8px;
   border: 1px solid var(--hairline);
 }
 .film::backdrop { background: #000c; }
 .film button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; }
-.film video { width: 100%; max-height: 78svh; }
+.film video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
 .film a { text-decoration: underline; }
 
 .discovery { scroll-margin-top: var(--nav-height); border-top: 1px solid var(--hairline); padding: 24px 0 clamp(42px,4.6vw,72px); }
@@ -715,7 +733,7 @@
   .hero p { margin-top: 14px; max-width: 42ch; line-height: 1.5; }
   .actions { margin-top: 17px; gap: 18px; }
   .page .primary, .secondary { font-size: 13px; min-height: 46px; gap: 7px; }
-  .engraving { width: min(73%, 300px); justify-self: center; }
+  .filmPreview { width: 100%; justify-self: center; }
   .discovery { padding-block: 14px 34px; }
   .libraryHeading { gap: 8px; justify-content: space-between; }
   .libraryHeading h2 { font-size: clamp(26px,7.1vw,38px); }

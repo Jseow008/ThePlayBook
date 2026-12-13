@@ -19,13 +19,15 @@ export function LandingIntroVideo({ film }: { film: IntroFilm }) {
 
   return (
     <>
-      <button className={styles.secondary} type="button" onClick={() => {
+      <button className={styles.filmPreview} type="button" aria-haspopup="dialog" onClick={() => {
         started.current = false;
         setError(false);
         setOpen(true);
         dialog.current?.showModal();
       }}>
-        <CirclePlay size={18} aria-hidden="true" /> Watch the introduction
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={film.poster} alt="" width={1280} height={720} fetchPriority="high" />
+        <span><CirclePlay size={20} aria-hidden="true" /> Watch the introduction <small>0:48</small></span>
       </button>
       <dialog className={styles.film} ref={dialog} aria-label="Introducing Netflux" onClose={() => setOpen(false)}>
         <button type="button" aria-label="Close introduction" onClick={() => dialog.current?.close()}>
@@ -34,7 +36,7 @@ export function LandingIntroVideo({ film }: { film: IntroFilm }) {
         {open && (error ? (
           <p>The introduction could not load. <a href="#how-it-works" onClick={() => dialog.current?.close()}>Try the demo</a></p>
         ) : (
-          <video src={film.src} poster={film.poster} controls playsInline autoPlay
+          <video aria-label="Netflux introduction" src={film.src} poster={film.poster} controls playsInline autoPlay
             onError={() => setError(true)}
             onPlaying={() => {
               if (started.current) return;
