@@ -1,34 +1,43 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { BookOpen, ChevronRight, Book, Highlighter, MessagesSquare, NotebookPen, Edit3, Trash2, Check } from "lucide-react";
+import type { FontFamily, FontSize, LineHeight, ReaderTheme } from "@/hooks/useReaderSettings";
+import { ReaderAppearanceMenu, type AppearanceSettings } from "@/components/reader/ReaderAppearanceMenu";
+import { DemoTypography } from "./DemoTypography";
+import { ChevronRight, Book, Highlighter, MessagesSquare, NotebookPen } from "lucide-react";
 import { ResilientImage } from "@/components/ui/ResilientImage";
-import { LandingHighlights, LandingNotes } from "./LandingHighlights";
+import { LandingExcerpt } from "./LandingHighlights";
 import { LandingSampleChat } from "./LandingSampleChat";
-import { demo, sampleReflection, type DemoSource } from "./landingDemoContent";
+import { demo, type DemoSource } from "./landingDemoContent";
 import styles from "./LandingPage.module.css";
 
 type Passage = (typeof demo.passages)[number];
 
 // A new selection from the same book starts a fresh, in-memory demo.
-export function LandingProductDemo({ source, highlight = demo.passages[1] }: {
+export function LandingProductDemo({ source, sampleCovers, highlight = demo.passages[1] }: {
+  sampleCovers?: string[];
   source?: DemoSource | null;
   highlight?: Passage;
 }) {
-  return <Showcase key={highlight.text} source={source} passage={highlight} />;
+  return <Showcase key={highlight.text} source={source} sampleCovers={sampleCovers} />;
 }
 
 const features = [
   { name: "Highlights", icon: Highlighter, copy: "Save the passages that resonate with you. Revisit them whenever you need them." },
   { name: "Notes", icon: NotebookPen, copy: "Capture your thoughts alongside the ideas that inspired them." },
-  { name: "Reflections", icon: BookOpen, copy: "Pause, reflect and connect what you’ve learned to your own experiences." },
   { name: "Ask AI", icon: MessagesSquare, copy: "Connect ideas across your library or explore a book with an AI author persona." },
 ] as const;
 
 type Feature = (typeof features)[number]["name"];
 
-function Showcase({ source, passage }: { source?: DemoSource | null; passage: Passage }) {
+function Showcase({ source, sampleCovers }: { sampleCovers?: string[]; source?: DemoSource | null }) {
   const [active, setActive] = useState<Feature>("Highlights");
+  const [fontSize, setFontSize] = useState<FontSize>("small");
+  const [fontFamily, setFontFamily] = useState<FontFamily>("serif");
+  const [readerTheme, setReaderTheme] = useState<ReaderTheme>("dark");
+  const [lineHeight, setLineHeight] = useState<LineHeight>("default");
+  const settings = { fontSize, fontFamily, readerTheme, lineHeight, setFontSize, setFontFamily, setReaderTheme, setLineHeight };
+  const typography = `reader-size-${fontSize} reader-font-${fontFamily} reader-spacing-${lineHeight}`;
   const [chatOpened, setChatOpened] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
 
@@ -59,16 +68,22 @@ function Showcase({ source, passage }: { source?: DemoSource | null; passage: Pa
             ))}
           </div>
         </div>
-        <div id="feature-sample" data-chat={active === "Ask AI"} className={`${styles.paper} ph-no-capture`} role="group"
+        <div id="feature-sample" data-chat={active === "Ask AI"} data-theme={readerTheme} className={`${styles.paper} reader-${readerTheme} ph-no-capture`} role="group"
           ref={panel} tabIndex={-1} aria-label={active}>
-          {active !== "Ask AI" && <BookSource source={source} />}
-          <LandingHighlights active={active === "Highlights"} initial={passage.text} />
-          <LandingNotes active={active === "Notes"} passage={passage} />
-          <div hidden={active !== "Reflections"} className={styles.featureBody}>
-            <ReflectionSample />
-          </div>
+          {active !== "Ask AI" && <BookSource source={source} settings={settings} />}
+          <DemoTypography.Provider value={typography}>
+            <LandingExcerpt active={active === "Highlights"} />
+            <LandingExcerpt notes active={active === "Notes"} />
+          </DemoTypography.Provider>
           <div hidden={active !== "Ask AI"} className={styles.featureBody}>
-            {chatOpened && <LandingSampleChat active={active === "Ask AI"} title={source?.title || demo.title} />}
+            {chatOpened && (
+              <LandingSampleChat
+                covers={sampleCovers ?? (source?.cover_image_url ? [source.cover_image_url] : [])}
+                authorCover={<DemoCover source={source} />}
+                active={active === "Ask AI"}
+                title={source?.title || demo.title}
+              />
+            )}
           </div>
         </div>
       </div>
@@ -76,76 +91,30 @@ function Showcase({ source, passage }: { source?: DemoSource | null; passage: Pa
   );
 }
 
-function BookSource({ source }: { source?: DemoSource | null }) {
-  const fallback = <Book size={18} aria-hidden="true" />;
+function BookSource({ source, settings }: { source?: DemoSource | null; settings: AppearanceSettings }) {
   return (
     <div className={styles.interview}>
-      <span className={styles.miniature}>
-        {source?.cover_image_url ? (
-          <ResilientImage src={source.cover_image_url} alt="" fill sizes="42px"
-            surface="content-card" fallback={fallback} />
-        ) : fallback}
-      </span>
+      <DemoCover source={source} />
       <div>
         <p className={styles.interviewTitle}>{source?.title || demo.title}</p>
         <p className={styles.interviewCredit}>{demo.credit}</p>
+        <div className={styles.readerActions}>
+          <span className="rounded-lg border border-border bg-secondary px-3 py-1.5 text-xs text-muted-foreground">Book</span>
+          <ReaderAppearanceMenu surface="demo" settings={settings} />
+        </div>
       </div>
     </div>
   );
 }
 
-const reflectionLimit = 1000;
-
-function ReflectionSample() {
-  const [saved, setSaved] = useState("");
-  const [draft, setDraft] = useState(sampleReflection);
-  const [editing, setEditing] = useState(true);
-  const field = useRef<HTMLTextAreaElement>(null);
-
-  function edit(value: string) {
-    setDraft(value);
-    setEditing(true);
-    requestAnimationFrame(() => field.current?.focus({ preventScroll: true }));
-  }
-
+function DemoCover({ source }: { source?: DemoSource | null }) {
+  const fallback = <Book size={18} aria-hidden="true" />;
   return (
-    <form className={styles.reflection} onSubmit={e => {
-      e.preventDefault();
-      if (!draft.trim()) return;
-      setSaved(draft.trim());
-      setEditing(false);
-    }}>
-      <p id="reflection-prompt" className="text-base font-medium leading-7">What idea do you want to remember from this?</p>
-      {editing ? <>
-        <textarea ref={field} aria-labelledby="reflection-prompt" aria-describedby="reflection-help"
-          className="ph-no-capture" autoComplete="off" maxLength={reflectionLimit}
-          placeholder="A few sentences is enough." value={draft} onChange={e => setDraft(e.target.value)} />
-        <div className={styles.counter}>
-          <span id="reflection-help">Private to this demo</span>
-          <span>{draft.length} / {reflectionLimit}</span>
-        </div>
-      </> : <p className={styles.savedText}>{saved}</p>}
-      <div key={editing ? "editor" : "saved"} className={styles.sampleFooter}>
-        {editing ? <>
-          <button type="submit" disabled={!draft.trim()} className={styles.primary}>
-            <Check size={16} aria-hidden="true" /> Save reflection
-          </button>
-          {saved ? <button type="button" className={styles.reset} onClick={() => setEditing(false)}>Cancel</button>
-            : <button type="button" className={styles.reset} onClick={() => edit(draft ? "" : sampleReflection)}>
-              {draft ? "Clear text" : "Use example"}
-            </button>}
-        </> : <>
-          <button type="button" className={styles.primary} onClick={() => edit(saved)}>
-            <Edit3 size={16} aria-hidden="true" /> Edit reflection
-          </button>
-          <button type="button" className={styles.reset} onClick={() => { setSaved(""); edit(""); }}>
-            <Trash2 size={16} aria-hidden="true" /> Delete reflection
-          </button>
-        </>}
-      </div>
-      <small className={styles.disclosure} role="status">
-        {editing ? "Your reflection clears when you leave." : "Saved for this visit only."}
-      </small>
-    </form>
+    <span className={styles.miniature}>
+      {source?.cover_image_url ? (
+        <ResilientImage src={source.cover_image_url} alt="" fill sizes="64px"
+          surface="content-card" fallback={fallback} />
+      ) : fallback}
+    </span>
   );
 }

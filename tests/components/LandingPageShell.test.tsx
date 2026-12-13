@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { LandingPage } from "@/components/ui/LandingPage";
@@ -23,12 +23,23 @@ describe("Landing page shell", () => {
 
   it("groups the podcast shelf under the library heading for a single reveal", () => {
     const items = [{ id: "a", title: "First read" }] as ContentItem[];
-    render(<LandingPage featuredItems={items} shows={trackedShows.slice(0, 1)} categories={[]} totalContentCount={559} />);
+    render(<LandingPage featuredItems={items} shows={trackedShows.slice(0, 1)} authors={[{ name: "James Clear", books: [{ id: "a", title: "Atomic Habits" }] }]} categories={[]} totalContentCount={559} />);
     const library = screen.getByRole("region", { name: "Explore the library" });
     expect(library.parentElement).toBe(screen.getByRole("main"));
-    expect(within(library).getByRole("heading", { level: 2, name: /Discover 500/ })).toBeVisible();
-    expect(within(library).getByRole("heading", { level: 3, name: "Channels we follow" })).toBeVisible();
-    expect(within(library).getByText("They release new episodes. We deliver the key takeaways.")).toBeVisible();
+    expect(within(library).getByRole("heading", { level: 2, name: "Hundreds of summaries. And counting." })).toBeVisible();
+    expect(within(library).getByRole("heading", { level: 3, name: "Channels we follow" })).toHaveClass("sr-only");
+    const authors = within(library).getByRole("region", { name: "Authors in our library" });
+    expect(within(authors).getByRole("heading", { level: 3, name: "Authors in our library" })).toHaveClass("sr-only");
+    const authorsEmphasis = within(authors).getByText("Different perspectives.", { selector: "em" });
+    expect(authorsEmphasis).toBeVisible();
+    expect(authorsEmphasis.parentElement?.textContent).toBe("Different authors. Different perspectives.");
+    const dialog = authors.querySelector("dialog")!;
+    dialog.showModal = () => dialog.setAttribute("open", "");
+    fireEvent.click(within(authors).getByRole("button", { name: "James Clear" }));
+    expect(within(authors).getByRole("link", { name: "Atomic Habits" })).toHaveAttribute("href", "/preview/a");
+    const podcastsEmphasis = within(library).getByText("we summarise.", { selector: "em" });
+    expect(podcastsEmphasis).toBeVisible();
+    expect(podcastsEmphasis.parentElement?.textContent).toBe("When they publish, we summarise.");
   });
 
   it.each([

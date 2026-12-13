@@ -20,7 +20,7 @@ export type FontFamily = "sans" | "serif";
 export type ReaderTheme = "dark" | "light" | "sepia";
 export type LineHeight = "compact" | "default" | "relaxed";
 
-interface ReaderSettingsState {
+export interface ReaderSettingsState {
     fontSize: FontSize;
     fontFamily: FontFamily;
     readerTheme: ReaderTheme;

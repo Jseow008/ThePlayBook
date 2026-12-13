@@ -71,7 +71,6 @@ export function LandingDiscovery({ items, categories, totalContentCount, recentC
   const cache = useRef(new Map<string, ContentItem[]>());
   const request = useRef(0);
   const topics = categories.filter(topic => topic.count >= 8).slice(0, 5);
-  const roundedCount = Math.floor(totalContentCount / 100) * 100;
   const topic = active !== "" && active !== RECENT;
   const destination = topic ? `/search?category=${encodeURIComponent(active)}` : "/browse";
 
@@ -116,7 +115,7 @@ export function LandingDiscovery({ items, categories, totalContentCount, recentC
     <div>
       <div className={styles.libraryHeading}>
         <div>
-          <h2>{roundedCount > 0 ? <>Discover <em>{roundedCount}+</em> summaries</> : "From the library"}</h2>
+          <h2>{totalContentCount >= 200 ? <>Hundreds of summaries. <em>And counting.</em></> : "From the library"}</h2>
           {recentCount != null && recentCount > 0 && (
             <p className={styles.freshness}>
               <strong>{recentCount}</strong> added in the last 7 days
