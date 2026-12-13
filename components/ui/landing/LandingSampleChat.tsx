@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Bot, BotMessageSquare, ChevronRight, Highlighter, Lightbulb, LoaderCircle, NotebookPen, Podcast, RotateCcw, User } from "lucide-react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, BookOpen, Bot, ChevronRight, Highlighter, Lightbulb, LoaderCircle, NotebookPen, Podcast, RotateCcw, User } from "lucide-react";
+import { ResilientImage } from "@/components/ui/ResilientImage";
+import { GuideTip, useGuideIntro, type Guide } from "./GuideTip";
 import { deepSegment, demo } from "./landingDemoContent";
 import { libraryQuestions, type SamplePrompt, type SampleSource } from "./libraryQuestions";
 import library from "./sampleLibrary.json";
@@ -21,10 +23,17 @@ const entries = {
   reflection: { label: "Reflection", icon: Lightbulb },
 };
 
-export function LandingSampleChat({ title, active }: { title: string; active: boolean }) {
+interface SampleChatProps {
+  covers: string[];
+  authorCover: ReactNode;
+  title: string;
+  active: boolean;
+}
+
+export function LandingSampleChat({ title, active, covers, authorCover }: SampleChatProps) {
   const [mode, setMode] = useState<Mode>("Ask My Library");
   return (
-    <div className={`${styles.chat} reader-dark`}>
+    <div className={styles.chat}>
       <div className={styles.chatModes} role="group" aria-label="Choose AI mode">
         {modes.map(name => (
           <button type="button" key={name} aria-pressed={mode === name} onClick={() => setMode(name)}>
@@ -34,25 +43,27 @@ export function LandingSampleChat({ title, active }: { title: string; active: bo
       </div>
       {modes.map(name => (
         <div key={name} hidden={name !== mode} className={styles.conversation}>
-          <Conversation title={title} active={active && name === mode} isLibrary={name === "Ask My Library"} />
+          <Conversation authorCover={authorCover} covers={covers} title={title} active={active && name === mode} isLibrary={name === "Ask My Library"} />
         </div>
       ))}
     </div>
   );
 }
 
-function Conversation({ title, active, isLibrary }: { title: string; active: boolean; isLibrary: boolean }) {
+function Conversation({ title, active, isLibrary, covers, authorCover }: SampleChatProps & { isLibrary: boolean }) {
   const prompts: SamplePrompt[] = isLibrary ? libraryQuestions : authorQuestions;
   const [history, setHistory] = useState<SamplePrompt[]>([]);
   const [progress, setProgress] = useState(1);
   const [preview, setPreview] = useState<Preview | null>(null);
   const returnFocus = useRef<HTMLButtonElement>(null);
-  const firstSource = useRef<HTMLButtonElement>(null);
+  const [guide, setGuide] = useState<Guide>("waiting");
   const thread = useRef<HTMLDivElement>(null);
-  const lastReply = useRef<HTMLDivElement>(null);
+  const latestTurn = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const latest = history.at(-1);
-  const remaining = prompts.filter(item => !history.includes(item));
+  // Introduce the fourth recording as a follow-up without changing any prompt/reply pairs.
+  const remaining = latest ? prompts.filter(item => !history.includes(item))
+    : prompts.slice(0, 3);
   const busy = progress < 1;
 
   useEffect(() => {
@@ -65,23 +76,20 @@ function Conversation({ title, active, isLibrary }: { title: string; active: boo
     return () => window.clearInterval(timer);
   }, [latest, busy]);
 
-  // Reveal the first citation if it fits without pushing the answer out of view.
-  useEffect(() => {
+  useGuideIntro(thread, guide, setGuide, active && isLibrary && !preview && !latest);
+  const tip = !active || !isLibrary || !guide || preview || busy ? null
+    : !latest ? (guide === "general" ? "chatChoose" : "chatStart")
+    : latest.sources?.length ? "chatSources" : null;
+
+  // Follow a new turn only until its beginning reaches the top of the thread.
+  useLayoutEffect(() => {
     const el = thread.current;
     if (!active || preview || !el || !follow.current) return;
-    if (!latest) el.scrollTop = 0;
-    else if (lastReply.current) {
-      const reply = lastReply.current.getBoundingClientRect();
-      const citation = firstSource.current?.getBoundingClientRect();
-      const space = Math.max(0, el.clientHeight - reply.height - 20);
-      const extra = citation ? Math.min(space, citation.bottom - reply.bottom) : 0;
-      const delta = reply.bottom + extra + 12 - el.getBoundingClientRect().bottom;
-      // Keep the question and the beginning of long extracts in view.
-      const turn = lastReply.current.parentElement;
-      const limit = isLibrary && turn ? turn.getBoundingClientRect().top - el.getBoundingClientRect().top : delta;
-      if (delta > 0) el.scrollTop += Math.max(0, Math.min(delta, limit));
-    }
-  }, [active, progress, latest, preview, isLibrary]);
+    const turn = latestTurn.current;
+    if (!turn) el.scrollTop = 0;
+    else el.scrollTop += turn.getBoundingClientRect().top - el.getBoundingClientRect().top - 8;
+    if (!busy) follow.current = false;
+  }, [active, progress, latest, preview, busy]);
 
   function ask(prompt: SamplePrompt) {
     if (busy) return;
@@ -93,6 +101,7 @@ function Conversation({ title, active, isLibrary }: { title: string; active: boo
 
   function openPreview(view: Preview, trigger: HTMLButtonElement) {
     returnFocus.current = trigger;
+    if (view !== "library") setGuide(null);
     if (!busy) follow.current = false;
     setPreview(view);
   }
@@ -107,7 +116,14 @@ function Conversation({ title, active, isLibrary }: { title: string; active: boo
       <div className={styles.chatHeader} hidden={!!preview}>
         {isLibrary ? (
           <button type="button" className={styles.openLibrary} onClick={e => openPreview("library", e.currentTarget)}>
-            <BookOpen size={21} aria-hidden="true" />
+            <span className={styles.coverStack} aria-hidden="true">
+              {covers.length ? covers.map(url => (
+                <i key={url}>
+                  <ResilientImage src={url} alt="" fill sizes="32px" surface="content-card"
+                    fallback={<BookOpen size={16} />} />
+                </i>
+              )) : <BookOpen size={20} />}
+            </span>
             <span>
               <strong>View sample library</strong>
               <small>4 books · 1 podcast</small>
@@ -116,11 +132,11 @@ function Conversation({ title, active, isLibrary }: { title: string; active: boo
           </button>
         ) : (
           <>
-            <BotMessageSquare size={22} aria-hidden="true" />
+            {authorCover}
             <div>
               <strong>{demo.credit}</strong>
               <p>{title} · {deepSegment.title}</p>
-              <small>Author Persona · AI</small>
+              <small>AI persona demo.</small>
             </div>
           </>
         )}
@@ -137,9 +153,12 @@ function Conversation({ title, active, isLibrary }: { title: string; active: boo
       </div>
       {preview && <ChatPreview preview={preview} onBack={backToChat} />}
       <div className={styles.thread} ref={thread} role="region" tabIndex={0} aria-label="Sample conversation" hidden={!!preview}
-        onScroll={e => {
-          const el = e.currentTarget;
-          if (busy && active && !preview) follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 32;
+        onWheel={() => { follow.current = false; }}
+        onTouchMove={() => { follow.current = false; }}
+        onPointerDown={() => { follow.current = false; }}
+        onKeyDown={e => {
+          if (e.key === "Escape") setGuide(null);
+          if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) follow.current = false;
         }}>
         {!latest && !isLibrary && (
           <div className={styles.chatIntro}>
@@ -150,12 +169,31 @@ function Conversation({ title, active, isLibrary }: { title: string; active: boo
         {history.map(item => {
           const streaming = item === latest && busy;
           return (
-            <div key={item.question}>
+            <div key={item.question} ref={item === latest ? latestTurn : undefined}>
               <div className={styles.userRow}>
                 <p className={styles.question}>{item.question}</p>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary text-secondary-foreground"><User size={16} aria-hidden="true" /></span>
               </div>
-              <div className={styles.botRow} ref={item === latest ? lastReply : undefined}>
+              {!streaming && item.sources && item.sources.length > 0 && (
+                <details className={styles.sources}>
+                  <summary><BookOpen size={15} aria-hidden="true" /> Sources ({item.sources.length}) <ChevronRight size={15} aria-hidden="true" /></summary>
+                  <div role="group" aria-label="Sources">
+                    {item.sources.map((ref) => {
+                      const { label, icon: Icon } = entries[ref.kind];
+                      return (
+                        <button type="button" key={ref.item + ref.kind + (ref.kind === "passage" ? ref.segment : "")}
+                          onClick={event => openPreview(ref, event.currentTarget)}>
+                          <Icon size={15} aria-hidden="true" />
+                          <span>{library[ref.item].title}{ref.kind === "passage" && " · " + ref.segment}</span>
+                          <small>{label}</small>
+                          <ChevronRight size={15} aria-hidden="true" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </details>
+              )}
+              <div className={styles.botRow}>
                 <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary"><Bot size={16} aria-hidden="true" /></span>
                 {streaming && progress < 0 ? (
                   <p className={styles.thinking}><LoaderCircle size={16} aria-hidden="true" /> Thinking...</p>
@@ -167,40 +205,24 @@ function Conversation({ title, active, isLibrary }: { title: string; active: boo
                   </p>
                 )}
               </div>
-              {!streaming && item.sources && item.sources.length > 0 && (
-                <div className={styles.sources} role="group" aria-label="Sources">
-                  <p className={styles.noteLabel}>Sources</p>
-                  {item.sources.map((ref, index) => {
-                    const { label, icon: Icon } = entries[ref.kind];
-                    return (
-                      <button type="button" key={ref.item + ref.kind + (ref.kind === "passage" ? ref.segment : "")}
-                        ref={item === latest && index === 0 ? firstSource : undefined}
-                        onClick={event => openPreview(ref, event.currentTarget)}>
-                        <Icon size={15} aria-hidden="true" />
-                        <span>{library[ref.item].title}{ref.kind === "passage" && " · " + ref.segment}</span>
-                        <small>{label}</small>
-                        <ChevronRight size={15} aria-hidden="true" />
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
             </div>
           );
         })}
         <span role="status" className="sr-only">{busy ? "Preparing sample reply" : latest?.reply}</span>
         {!busy && remaining.length > 0 && (
           <div className={styles.questions} data-library={isLibrary} role="group" aria-label="Sample questions">
-            <p className={styles.noteLabel}>{latest ? "Ask another question" : "Try asking"}</p>
+            {latest && <p className={styles.noteLabel}>Ask another question</p>}
             {remaining.map(item => (
-              <button type="button" key={item.question} onClick={() => ask(item)}>{item.question}</button>
+              <button type="button" key={item.question} onClick={() => ask(item)}>
+                {item.question}<ChevronRight size={16} aria-hidden="true" />
+              </button>
             ))}
           </div>
         )}
       </div>
-      {!isLibrary && (
-        <p className={styles.chatDisclaimer}>Prewritten AI persona demo. {demo.credit} did not write these replies.</p>
-      )}
+      {tip && <div className={styles.chatTip}>
+        <GuideTip feature="Ask AI" step={tip} dismiss={() => setGuide(null)} />
+      </div>}
     </>
   );
 }

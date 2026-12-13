@@ -99,8 +99,8 @@ export function LandingPodcasts({ shows, standalone = false }: { shows: PodcastS
   return (
     <section className={styles.podcasts} aria-labelledby="podcasts-heading">
       <div className={styles.showIntro}>
-        <Heading id="podcasts-heading">Channels we follow</Heading>
-        <p>They release new episodes. We deliver the key takeaways.</p>
+        <Heading className="sr-only" id="podcasts-heading">Channels we follow</Heading>
+        <p>When they publish, <em>we summarise.</em></p>
       </div>
       <div className={styles.shows} id="podcast-shows" data-expanded={expanded}>
         {shows.map(show => (

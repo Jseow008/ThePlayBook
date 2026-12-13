@@ -27,14 +27,14 @@ describe("Landing discovery", () => {
     expect(links[0]).toHaveAttribute("href", "/preview/0");
     expect(links[0]).toHaveAccessibleName(/Audio summary available/);
     expect(links[1]).toHaveAttribute("href", "/preview/5");
-    expect(screen.getByText("500+", { selector: "em" })).toBeVisible();
+    expect(screen.getByText("And counting.", { selector: "em" })).toBeVisible();
     expect(screen.queryByRole("button", { name: /Pause/ })).toBeNull();
   });
 
   it("shows the rolling count and fetches recent titles once on demand in publication order", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response([items[4], items[3]])));
     mount(12);
-    expect(screen.getByRole("heading", { name: "Discover 500+ summaries" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Hundreds of summaries. And counting." })).toBeVisible();
     expect(screen.getByText("12", { selector: "strong" }).parentElement).toHaveTextContent("12 added in the last 7 days");
     expect(fetch).not.toHaveBeenCalled();
     await act(async () => { pick("Recently Added"); });

@@ -2,6 +2,7 @@ import { Instrument_Serif } from "next/font/google";
 import type { ContentItem } from "@/types/database";
 import { LandingHeader, HeroSection } from "./landing/LandingHeroSections";
 import { LandingDiscovery } from "./landing/LandingDiscovery";
+import { LandingAuthors, type BookAuthor } from "./landing/LandingAuthors";
 import { LandingPodcasts } from "./landing/LandingPodcasts";
 import type { PodcastShow } from "@/lib/landing-podcasts";
 import type { DemoSource } from "./landing/landingDemoContent";
@@ -23,12 +24,14 @@ interface LandingPageProps {
   categories: { category: string; count: number }[];
   totalContentCount: number;
   recentCount?: number | null;
+  sampleCovers?: string[];
   demoSource?: DemoSource | null;
   shows?: PodcastShow[];
+  authors?: BookAuthor[];
 }
 
-export function LandingPage({ featuredItems, categories, totalContentCount, recentCount, demoSource, shows = [] }: LandingPageProps) {
-  const hasLibrary = featuredItems.length > 0 || shows.length > 0;
+export function LandingPage({ featuredItems, categories, totalContentCount, recentCount, demoSource, sampleCovers, shows = [], authors = [] }: LandingPageProps) {
+  const hasLibrary = featuredItems.length > 0 || shows.length > 0 || authors.length > 0;
   return (
     <div className={`${headline.variable} ${styles.page}`}>
       <LandingHeader />
@@ -45,9 +48,10 @@ export function LandingPage({ featuredItems, categories, totalContentCount, rece
               />
             )}
             {shows.length > 0 && <LandingPodcasts shows={shows} standalone={!featuredItems.length} />}
+            {authors.length > 0 && <LandingAuthors authors={authors} standalone={!featuredItems.length} />}
           </section>
         )}
-        <LandingProductDemo source={demoSource} />
+        <LandingProductDemo source={demoSource} sampleCovers={sampleCovers} />
         <LandingCTA />
       </LandingSections>
       <LandingFooter />

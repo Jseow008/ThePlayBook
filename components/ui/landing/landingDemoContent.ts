@@ -48,5 +48,3 @@ export const demo = {
     },
   ],
 };
-
-export const sampleReflection = "I used to judge my reading by the number of books I finished. This month I’ll pay attention to how often I pick one up, even if I only read five pages.";
