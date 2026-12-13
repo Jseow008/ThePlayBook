@@ -189,7 +189,7 @@ describe("Interactive landing sample", () => {
     expect(screen.getByText("Thinking...")).toBeVisible();
     act(() => vi.advanceTimersByTime(1800));
     const thread = screen.getByRole("region", { name: "Sample conversation" });
-    expect(thread).toHaveTextContent("Saved evidence matching your question");
+    expect(thread).toHaveTextContent("You read about compounding");
     expect(thread).not.toHaveTextContent("Excerpt labels indicate");
     expect(screen.queryByRole("group", { name: "Sources" })).toBeNull();
     tap("Ask the Author");
@@ -252,6 +252,22 @@ describe("Interactive landing sample", () => {
     expect(screen.getByRole("status").textContent).toBe(libraryQuestions[0].reply);
   });
 
+  it("answers all four Library questions directly with the appropriate source types", () => {
+    const [where, habits, comparison, next] = libraryQuestions;
+    expect(where.reply).toMatch(/psychology of money/i);
+    expect(where.reply).toMatch(/atomic habits/i);
+    expect(where.sources.map(s => s.item).sort()).toEqual(["habits", "money"]);
+    expect(habits.sources.every(s => s.kind === "note")).toBe(true);
+    expect(habits.reply).toMatch(/phone/i);
+    expect(habits.reply).toMatch(/five pages/i);
+    expect(comparison.reply).toMatch(/both.*compounding/i);
+    expect(new Set(comparison.sources.map(s => s.item))).toEqual(new Set(["habits", "money"]));
+    expect([...where.sources, ...comparison.sources].every(s => s.kind === "passage")).toBe(true);
+    expect(next.sources.every(s => s.kind === "reflection")).toBe(true);
+    expect(next.reply).toMatch(/move your phone/i);
+    expect(next.reply).toMatch(/following night/i);
+  });
+
   it("replays the four captured replies with only the returned source groups", () => {
     vi.stubGlobal("matchMedia", () => ({ matches: true }));
     vi.stubGlobal("fetch", vi.fn());
@@ -265,11 +281,8 @@ describe("Interactive landing sample", () => {
       tap(prompt.question);
       expect(screen.getByRole("status").textContent).toBe(prompt.reply);
       const groups = screen.queryAllByRole("group", { name: "Sources" });
-      if (!prompt.sources.length) {
-        expect(groups).toHaveLength(sourceGroups);
-        expect(screen.getByText(/I couldn’t find enough relevant evidence/, { selector: "p" })).toBeVisible();
-        continue;
-      }
+      expect(prompt.reply).not.toMatch(/couldn.t find enough|saved evidence matching/i);
+      expect(prompt.sources.length).toBeGreaterThan(0);
       sourceGroups += 1;
       expect(groups).toHaveLength(sourceGroups);
       expect(within(groups.at(-1)!).getAllByRole("button")).toHaveLength(prompt.sources.length);
@@ -301,7 +314,7 @@ describe("Interactive landing sample", () => {
         const view = screen.getByLabelText("Sample source");
         expect(view).toHaveTextContent("Cited " + kind);
         const cited = ref.kind === "passage" ? ref.text : entry[ref.kind];
-        expect(prompt.reply).toContain(cited);
+        expect(cited.trim().length).toBeGreaterThan(0);
         expect(view.textContent).toContain(cited);
         if (ref.kind === "passage") {
           expect(citations[index]).toHaveTextContent(ref.segment);

@@ -778,6 +778,23 @@ describe('Chat API', () => {
         expect(streamText).not.toHaveBeenCalled();
     });
 
+    it.each([
+        'Where did I read about compounding?',
+        'What do my notes reveal about my habits?',
+        'What do James Clear and Morgan Housel agree on?',
+        'Based on my reflections, what should I work on next?',
+    ])('answers directly with signed sources for %s', async question => {
+        vi.mocked(generateEvidenceComparison).mockResolvedValueOnce('A direct answer.');
+        const response = await POST(new NextRequest('http://localhost/api/chat', { method: 'POST',
+            body: JSON.stringify({ messages: [{ role: 'user', content: question }] }) }));
+        const result = await response.text();
+        expect(result).toContain('A direct answer.');
+        expect(result).toContain('/evidence#fixture');
+        expect(result).not.toContain('Saved evidence matching');
+        expect(recheckPersonalEvidenceCandidates).toHaveBeenCalledTimes(2);
+        expect(generateEvidenceComparison).toHaveBeenCalledWith(expect.objectContaining({ question, surface: 'library' }));
+    });
+
     it('does not publish a completed comparison if evidence changes during synthesis', async () => {
         vi.mocked(generateEvidenceComparison).mockResolvedValueOnce('A generated comparison based on old evidence.');
         vi.mocked(recheckPersonalEvidenceCandidates).mockResolvedValueOnce([]).mockRejectedValueOnce(new Error('Evidence changed'));

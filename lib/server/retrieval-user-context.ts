@@ -63,6 +63,7 @@ function isAuthorChatReference(question: string) {
 function refersToEarlierTurn(question: string, authorChat: boolean): boolean {
     return (authorChat && isAuthorChatReference(question))
         || bareRecordRequest(question) !== null
+        || (!authorChat && /\b(?:that|this|same) approach\b/i.test(question))
         || /\b(?:last|previous|earlier) (?:answer|response|question|point|theme)\b/i.test(question)
         || /\b(?:current|that|this|same|those|these) (?:themes?|ideas?|points?|topics?|approaches?|claims?|answers?|responses?)\b/i.test(
             authorChat ? question.replace(AUTHOR_CHAT_NAMED_TOPIC, "") : question)

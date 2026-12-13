@@ -65,9 +65,13 @@ export function prependEvidenceComparison(
     if (!comparison) return extracts;
     // Only real signed app links are attached to the reply. Escape model links,
     // HTML and backtick fences so they cannot replace or mimic the source links.
-    const prefix = comparison.replace(/[\\\[\]<>`]/g, "\\$&") + "\n\n---\n\n";
+    const prefix = escapeEvidenceAnswer(comparison) + "\n\n---\n\n";
     return {
         text: prefix + extracts.text,
         ranges: extracts.ranges.map(({ start, end }) => ({ start: start + prefix.length, end: end + prefix.length })),
     };
+}
+
+export function escapeEvidenceAnswer(comparison: string) {
+    return comparison.replace(/[\\\[\]<>`]/g, "\\$&");
 }
