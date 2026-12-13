@@ -4,7 +4,8 @@ import { withAiSpendingScope, markAiSpendingAuthenticated, aiSpendingFailureResp
 import { aiRateLimit } from "@/lib/server/ai-rate-limit";
 import { issueEvidenceCitations, resolvePersonalQuotationReference } from "@/lib/server/evidence-citation";
 import { renderEvidenceExtractsWithRanges } from "@/lib/server/evidence-extract-response";
-import { generateEvidenceComparison, isEvidenceComparison, prependEvidenceComparison } from "@/lib/server/evidence-comparison";
+import { continuationTopic, namedLibraryItems, qualifySharedAnswer, shortRecordReply } from "@/lib/server/library-answer";
+import { generateEvidenceComparison, escapeEvidenceAnswer } from "@/lib/server/evidence-comparison";
 import { MAX_LIBRARY_CONTEXT_CHARS, getOutputTokenCap, detectAskIntent, getLibraryElapsedTimeSubject, clarifyApproximateLibraryDuration, libraryRecommendationNeedsPassage, shouldBoostCompletedForIntent, buildRetrievalFallbackText, LIBRARY_NO_EVIDENCE } from "@/lib/server/retrieval-generation";
 import { assertActiveChatSession, assertActivePersonalRetrievalSession, ChatSessionValidationError } from "@/lib/server/personal-retrieval-session";
 import { afterResponse } from "@/lib/server/after-response";
@@ -308,13 +309,15 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
             .eq("user_id", user.id)
             .order("last_interacted_at", { ascending: false })
             .abortSignal(retrievalSignal);
+        const priorTopic = questionContext.isContextual ? continuationTopic(userQuery, questionContext.embeddingQuestion) : undefined;
+        const searchQuestion = priorTopic ?? questionContext.embeddingQuestion;
         const embeddingPromise = intent !== "library_metadata" && hasGemini
             ? (async () => {
                 await reserveAiProviderCall({ provider: "google", model: EMBEDDING_MODEL, maxOutputTokens: 0, signal: retrievalSignal });
                 retrievalSignal.throwIfAborted();
                 return new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY!, httpOptions: { retryOptions: { attempts: 1 } } }).models.embedContent({
                     model: EMBEDDING_MODEL,
-                    contents: questionContext.embeddingQuestion,
+                    contents: searchQuestion,
                     config: { outputDimensionality: EMBEDDING_DIMENSIONS, abortSignal: retrievalSignal },
                 });
             })().then(
@@ -356,7 +359,7 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                 const personal = await retrievePersonalEvidence({
                     supabase, userId: user.id, scope: ALL_PERSONAL_EVIDENCE,
                     question: userQuery, semanticQuestion: questionContext.semanticQuestion,
-                    embeddingQuestion: questionContext.embeddingQuestion,
+                    embeddingQuestion: searchQuestion,
                     queryEmbedding, signal, implicitHighlightQuote: false, deferSelection: true,
                 });
                 // Query current source membership after personal ranking, so a reset,
@@ -367,14 +370,15 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                 });
                 const rankedSources = await rankLibrarySourceSpans({ sources, userId: user.id, queryEmbedding, signal });
                 const selected = await selectLibraryEvidence({ personal, sources: rankedSources, question: userQuery,
-                    semanticQuestion: questionContext.semanticQuestion, signal, includeFollowups: true });
+                    searchQuestion, namedItems: namedLibraryItems(searchQuestion, libraryItems),
+                    semanticQuestion: priorTopic ?? questionContext.semanticQuestion, signal, includeFollowups: true });
                 // Recheck the selection before use and again if an optional comparison waits on Luna.
                 const revalidateSelection = async () => {
                     await recheckPersonalEvidenceCandidates({ supabase, userId: user.id, scope: ALL_PERSONAL_EVIDENCE,
                         candidates: selected.personal.items.map((item) => item.evidence), signal });
                     const freshSources = await loadLibrarySourceEvidence({ supabase, userId: user.id, queryEmbedding,
                         boostCompleted: shouldBoostCompletedForIntent(intent, userQuery), signal });
-                    if (selected.sources.some((source) => !freshSources.some((fresh) => fresh.id === source.id && fresh.fingerprint === source.fingerprint))) {
+                    if (selected.sources.some((source) => !freshSources.some((fresh) => fresh.id === source.id && fresh.fingerprint === source.fingerprint && fresh.author === source.author))) {
                         throw new Error("Source evidence changed during retrieval");
                     }
                     await assertActivePersonalRetrievalSession({ supabase, scope: ALL_PERSONAL_EVIDENCE, signal });
@@ -395,17 +399,20 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
                     const extracts = renderEvidenceExtractsWithRanges({
                         personal: selected.personal.items, sources: selected.sources, evidenceIds: selected.evidenceIds,
                     });
-                    let text = extracts.text;
-                    const requestsMultipleFacts = /\band (?:how many|why|when|where|what did|what was)\b/i.test(userQuery);
+                    const record = shortRecordReply(userQuery, selected.personal.items, selected.evidenceIds);
+                    let text = record ? escapeEvidenceAnswer(record) : extracts.text;
                     const asksForElapsedTime = Boolean(getLibraryElapsedTimeSubject(userQuery));
-                    if ((isEvidenceComparison(userQuery) || requestsMultipleFacts || asksForElapsedTime || intent === "reading_advisor") && selected.contextText) {
+                    // Exact quotes have already returned. Keep the verified extracts as a
+                    // fallback if generation fails. Full spans remain behind signed links.
+                    if (!record && selected.contextText) {
                         const answer = await generateEvidenceComparison({
                             surface: "library", system: buildLibraryEvidencePrompt(intent === "reading_advisor" ? metadataContext : "", selected.contextText, intent),
                             question: questionContext.semanticQuestion, maxOutputTokens: getOutputTokenCap(intent), signal,
                             deadlineAt: Math.min(requestDeadline, retrievalDeadline),
                         });
                         await revalidateSelection();
-                        text = prependEvidenceComparison(extracts, asksForElapsedTime ? clarifyApproximateLibraryDuration(answer) : answer).text;
+                        const direct = asksForElapsedTime ? clarifyApproximateLibraryDuration(answer) : qualifySharedAnswer(userQuery, answer);
+                        if (direct) text = escapeEvidenceAnswer(direct);
                     }
                     if (messages.filter((message) => message.role === "user").length === 1) {
                         afterResponse(() => captureServerAnalyticsEvent({ event: "ai_chat_started", distinctId: user.id,

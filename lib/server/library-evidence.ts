@@ -1,4 +1,5 @@
 import "server-only";
+import { interleaveWorks, libraryCandidates, sharedSubjects, sourceCredit } from "./library-answer";
 import { PERSONAL_RETRIEVAL_RULES, GROUNDED_ANSWER_FOCUS, exactPersonalQuoteField, personalSelectionCandidates, materializePersonalSelection, type retrievePersonalEvidence } from "@/lib/server/personal-retrieval";
 import { getLibraryElapsedTimeSubject } from "@/lib/server/retrieval-generation";
 
@@ -8,7 +9,7 @@ import type { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/types/database";
 import { rankSourceEvidenceSpans, formatRankedPersonalEvidence, type rankPersonalEvidence } from "@/lib/server/personal-evidence-ranking";
 
-import { selectPersonalEvidence, type PersonalEvidenceSelectionGenerator } from "@/lib/server/personal-evidence-selector";
+import { PERSONAL_EVIDENCE_SELECTOR_LIMITS, selectPersonalEvidence, type PersonalEvidenceSelectionGenerator } from "@/lib/server/personal-evidence-selector";
 
 export type LibrarySourceEvidence = {
     type: "source_segment";
@@ -16,6 +17,7 @@ export type LibrarySourceEvidence = {
     id: string;
     contentItemId: string;
     title: string;
+    author?: string | null;
     text: string;
     fingerprint: string;
     score: number;
@@ -45,7 +47,7 @@ export async function loadLibrarySourceEvidence(options: {
     if (error) throw new Error("Source retrieval failed", { cause: error });
     if (!matches?.length) return [];
     const { data: rows, error: rowError } = await supabase.from("segment")
-        .select("id, item_id, markdown_body, content_item (id, title, status, deleted_at)")
+        .select("id, item_id, markdown_body, content_item (id, title, author, status, deleted_at)")
         .in("id", matches.map((match) => match.segment_id)).is("deleted_at", null).abortSignal(signal);
     if (rowError) throw new Error("Source retrieval failed", { cause: rowError });
     signal.throwIfAborted();
@@ -59,6 +61,7 @@ export async function loadLibrarySourceEvidence(options: {
             id: row.id,
             contentItemId: row.item_id,
             title: source.title,
+            author: source.author,
             text: row.markdown_body,
             fingerprint: createHash("sha256").update(JSON.stringify([row.id, row.item_id, source.title, row.markdown_body])).digest("hex"),
             score: match.similarity,
@@ -86,6 +89,12 @@ export async function rankLibrarySourceSpans(options: {
     });
 }
 
+// The storage row for a note is a highlight. Label the supplied evidence
+// by its actual field so the answer does not credit words to the excerpt.
+function personalLabel(item: Awaited<ReturnType<typeof rankPersonalEvidence>>["items"][number]) {
+    return item.spans.length && item.spans.every(span => span.field === "noteBody") ? "note" : item.evidence.type;
+}
+
 export function composeLibraryEvidence(
     personal: Awaited<ReturnType<typeof rankPersonalEvidence>>,
     sources: LibrarySourceEvidence[],
@@ -95,15 +104,15 @@ export function composeLibraryEvidence(
         ...personal.items.map((item) => ({
             evidenceId: item.evidence.evidenceId,
             score: item.score,
-            text: `[Personal ${item.evidence.type}: ${item.evidence.evidenceId}; source: ${item.evidence.source?.title ?? "unavailable"}; source status: ${item.evidence.sourceStatus}]\n`
+            text: `[Personal ${personalLabel(item)}: ${item.evidence.evidenceId}; source: ${item.evidence.source?.title ?? "unavailable"}; source status: ${item.evidence.sourceStatus}]\n`
                 + item.spans.map((span) => `${span.field} (stored characters ${span.start}–${span.end}): ${span.text}`).join("\n"),
         })),
         ...sources.filter((item) => item.span).map((item) => ({
             evidenceId: item.evidenceId,
             score: item.score,
-            text: `[Editorial source: ${item.title}; ${item.evidenceId}; revision: ${item.fingerprint}; stored characters ${item.span!.start}–${item.span!.end}]\n${item.span!.text}`,
+            text: `[Editorial source: ${sourceCredit(item)}; ${item.evidenceId}; revision: ${item.fingerprint}; stored characters ${item.span!.start}–${item.span!.end}]\n${item.span!.text}`,
         })),
-    ].sort((left, right) => selectionOrder
+    ].filter(item => !selectionOrder || selectionOrder.includes(item.evidenceId)).sort((left, right) => selectionOrder
         ? selectionOrder.indexOf(left.evidenceId) - selectionOrder.indexOf(right.evidenceId)
         : right.score - left.score || left.evidenceId.localeCompare(right.evidenceId));
     // Conservative byte ceiling; benchmark records actual provider token counts.
@@ -125,22 +134,30 @@ export async function selectLibraryEvidence(options: {
     personal: Awaited<ReturnType<typeof retrievePersonalEvidence>>;
     sources: LibrarySourceEvidence[];
     question: string;
+    searchQuestion?: string;
+    namedItems?: string[];
     semanticQuestion?: string;
     signal: AbortSignal;
     selectionGenerator?: PersonalEvidenceSelectionGenerator;
     includeFollowups?: boolean;
 }) {
     const sourceQuote = Boolean(exactPersonalQuoteField(options.question)) && !options.personal.quoteField;
+    const exactQuoteRequest = sourceQuote || Boolean(options.personal.quoteField);
+    const eligible = exactQuoteRequest ? { personal: options.personal.items, sources: options.sources }
+        : libraryCandidates(options.searchQuestion ?? options.question, options.personal.items, options.sources, options.namedItems ?? []);
     const candidates = [
-        ...(sourceQuote ? [] : personalSelectionCandidates(options.personal.items)),
-        ...(options.personal.quoteField ? [] : options.sources.filter((source) => source.span).map((source) => ({
-            id: source.evidenceId, type: "source_segment" as const, title: source.title,
+        ...(sourceQuote ? [] : personalSelectionCandidates(eligible.personal)),
+        ...(options.personal.quoteField ? [] : eligible.sources.filter((source) => source.span).map((source) => ({
+            id: source.evidenceId, type: "source_segment" as const, title: sourceCredit(source),
             fields: [{ name: "sourceText" as const, text: source.span!.text }],
         }))),
     ];
-    const exactQuoteRequest = sourceQuote || Boolean(options.personal.quoteField);
+    const shared = exactQuoteRequest ? null : sharedSubjects(options.question);
     const subjects = !exactQuoteRequest
-        ? /^(?:did|do|were|are) ([^?\n]+?) and ([^?\n]+?) both \p{L}/iu.exec(options.question) : null;
+        ? shared
+            ?? /^what (?:did|do) ([^?\n]+?) and ([^?\n]+?) (?:agree on|have in common|share)[?.!]*$/iu.exec(options.question)
+            ?? /\b(?:benefit|advantage|disadvantage|downside|effect|impact|risk)s? of ([^?\n]+)[?.!]*$/iu.exec(options.question)
+            : null;
     const timeSubject = !exactQuoteRequest && getLibraryElapsedTimeSubject(options.question);
     const question = options.semanticQuestion ?? options.question;
     const independentFacets = subjects?.slice(1).map(subject => `What does the saved evidence say about ${subject}?`).join(" ")
@@ -151,14 +168,43 @@ export async function selectLibraryEvidence(options: {
         ? `${independentFacets} ${question}` : question;
     const selection = await selectPersonalEvidence({ question: selectionQuestion, candidates,
         exactQuote: exactQuoteRequest, signal: options.signal, generate: options.selectionGenerator, includeFollowups: options.includeFollowups });
-    const personalItems = materializePersonalSelection(options.personal.items, selection.ids, options.personal.quoteField);
+    // A direct match for only one side can hide evidence about the other.
+    // Word overlap may trigger a second assessment, never admission on its own.
+    const ids = [...selection.ids];
+    if (shared && independentFacets && ids.length && ids.length < PERSONAL_EVIDENCE_SELECTOR_LIMITS.selectedItems && selectionQuestion !== question) {
+        const tokens = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+        const fieldWords = (item: typeof candidates[number]) => item.fields.flatMap(field => tokens(field.text));
+        const selected = candidates.filter(item => ids.includes(item.id));
+        const covered = new Set(selected.flatMap(item => [...tokens(item.title), ...fieldWords(item)]));
+        const missing = shared.slice(1).filter(subject => !covered.has(tokens(subject).at(-1) ?? ""));
+        const remaining = candidates.filter(item => item.type === "source_segment" && !ids.includes(item.id));
+        // When both subjects are present, a condition such as a duration
+        // may still be in a different passage from the same work.
+        const works = new Set(eligible.sources.filter(item => ids.includes(item.evidenceId)).map(item => item.contentItemId));
+        const conditions = tokens(options.question.split(/\bboth\s+/i).at(-1) ?? "")
+            .filter(word => word.length >= 4 && !covered.has(word));
+        const extra = missing.length === 1 ? remaining.filter(item => {
+            const keywords = tokens(missing[0]).filter(word => word.length >= 3 && word !== "the");
+            return [...tokens(item.title), ...fieldWords(item)].some(word => keywords.includes(word));
+        }) : remaining.filter(item =>
+            eligible.sources.some(source => source.evidenceId === item.id && works.has(source.contentItemId))
+            && fieldWords(item).some(word => conditions.includes(word)));
+        if (extra.length) {
+            const supplemental = await selectPersonalEvidence({
+                question: missing.length === 1 ? `What does the saved evidence say about ${missing[0]}?` : independentFacets,
+                candidates: extra, signal: options.signal, generate: options.selectionGenerator,
+            });
+            ids.push(...supplemental.ids.slice(0, PERSONAL_EVIDENCE_SELECTOR_LIMITS.selectedItems - ids.length));
+        }
+    }
+    const personalItems = materializePersonalSelection(eligible.personal, selection.ids, options.personal.quoteField);
     const personal = { ...options.personal, ...formatRankedPersonalEvidence(personalItems), selection };
-    const sources = selection.ids.flatMap((id) => options.sources.filter((source) => source.evidenceId === id));
+    const sources = ids.flatMap((id) => eligible.sources.filter((source) => source.evidenceId === id));
     const exactQuote = sourceQuote ? sources[0]?.text ?? null : personal.items.find((item) => item.exactQuote !== null)?.exactQuote ?? null;
     const quoteTooLarge = exactQuote !== null && Buffer.byteLength(exactQuote, "utf8") > 4_000;
     const quotedEvidenceId = sourceQuote ? sources[0]?.evidenceId : personal.items.find((item) => item.exactQuote !== null)?.evidence.evidenceId;
     return { personal, sources, selection, quotedEvidenceId, exactQuote: quoteTooLarge ? null : exactQuote, quoteTooLarge,
-        ...composeLibraryEvidence(personal, sources, selection.ids) };
+        ...composeLibraryEvidence(personal, sources, interleaveWorks(ids, sources, options.question)) };
 }
 
 export function buildLibraryEvidencePrompt(metadataContext: string, retrievalContextForPrompt: string, intent: string) {

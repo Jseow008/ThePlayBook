@@ -58,6 +58,10 @@ export function detectAskIntent(query: string): AskIntent {
     if (/\b(highlights?|notes?|reflections?|annotations?)\b/.test(normalized)
         || /\bi(?:['’]ve| have| had)? (?:wrote|written|noted|recorded|reflected|highlighted)\b/.test(normalized)
         || /\b(?:did|have|had) i (?:write|written|note|noted|record|recorded|reflect|reflected|highlight|highlighted)\b/.test(normalized)) return "hybrid";
+    // Identifying who makes a claim requires a passage, even when the
+    // wording also resembles a catalogue or reading-advice question.
+    if (/\b(?:which|what) (?:author|book|source|podcast|video) (?:suggests?|recommends?|argues?|explains?|discusses?|says?|describes?|mentions?|advocates?|proposes?)\b/i.test(normalized)) return "content_synthesis";
+
     const advisorPatterns = [
         /\brecommend\b/,
         /\brecommendation\b/,
