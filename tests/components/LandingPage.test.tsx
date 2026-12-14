@@ -110,3 +110,134 @@ describe("Landing discovery", () => {
     expect(screen.getByLabelText("Explore library topics")).toHaveValue("");
   });
 });
+
+it("loads on demand and restores the reading section and shelf focus", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    takeaways: ["First point", "Second point", "Third point"],
+    sections: [{ id: "a", title: "Start", markdown_body: "Introduction" },
+      { id: "b", title: "Finish", markdown_body: "Conclusion" }],
+    audio: null,
+  }) }));
+  mount(16);
+  const shelf = screen.getByRole("group", { name: "Featured reads" });
+  expect(screen.queryByText(/Select a title to preview/)).toBeNull();
+  const link = screen.getByRole("link", { name: /Preview Title 5/ });
+  link.focus();
+  fireEvent.click(link);
+  await screen.findByText("First point");
+  expect(screen.queryByRole("group", { name: "Featured reads" })).toBeNull();
+  expect(screen.queryByText("Third point")).toBeNull();
+  pick("Show all 3");
+  expect(screen.getByText("Third point")).toBeVisible();
+  pick("Read Summary");
+  await screen.findByText("Introduction", {}, { timeout: 5000 });
+  fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
+  expect(screen.getByText("Conclusion")).toBeVisible();
+  pick("Back to preview");
+  pick("Read Summary");
+  expect(await screen.findByText("Conclusion")).toBeVisible();
+  pick("Back to preview");
+  pick("All titles");
+  expect(link).toHaveFocus();
+  expect(shelf.querySelector("[data-preview-cue]")).toBeNull();
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("offers a full preview and a way back if loading fails", async () => {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false }));
+  mount();
+  fireEvent.click(screen.getByRole("link", { name: /Preview Title 5/ }));
+  expect(await screen.findByRole("link", { name: "Open full preview" })).toHaveAttribute("href", "/preview/5");
+  pick("All titles");
+  expect(screen.getByRole("group", { name: "Featured reads" })).toBeVisible();
+});
+
+it("uses catalogue metadata throughout the shelf, preview and reader", async () => {
+  const video = { ...items[0], id: "8daee1e0-576f-4efa-8896-ae12c8554710",
+    type: "video", title: "We Will Not Bow", category: "Christianity", duration_seconds: 360 } as ContentItem;
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({
+    takeaways: [], sections: [{ id: "s", title: "A long section title", markdown_body: "Body" }], audio: null,
+  }) }));
+  render(<LandingDiscovery items={[video]} categories={[]} totalContentCount={1} />);
+  expect(screen.getByText("video")).toBeVisible();
+  fireEvent.click(screen.getByRole("link", { name: /Preview We Will Not Bow/ }));
+  const preview = await screen.findByRole("group", { name: "Summary preview" });
+  expect(preview.querySelector("small")).toHaveTextContent("video · Christianity");
+  expect(within(preview).getByText("6 min read")).toBeVisible();
+  pick("Read Summary");
+  const reader = await screen.findByRole("group", { name: "Summary reader" });
+  expect(reader.querySelector("small")?.textContent).toBe("video · Christianity");
+  expect(within(reader).getByText("6 min read")).toBeVisible();
+  expect(within(reader).getByText("1 section")).toBeVisible();
+  expect(within(reader).queryByText("Audio")).toBeNull();
+  expect(within(reader).getByRole("button", { name: /01 A long section title/ })).toHaveAttribute("aria-current", "step");
+});
+
+it("cues only the first card and clears the cue when its animation ends", () => {
+  mount();
+  const shelf = screen.getByRole("group", { name: "Featured reads" });
+  expect(shelf.querySelectorAll("[data-preview-cue]")).toHaveLength(1);
+  const first = shelf.firstElementChild!;
+  expect(first).toHaveAttribute("data-preview-cue");
+  fireEvent.animationEnd(first);
+  expect(first).not.toHaveAttribute("data-preview-cue");
+});
+
+it("cancels the cue immediately on catalogue interaction", () => {
+  mount();
+  const first = screen.getByRole("group", { name: "Featured reads" }).firstElementChild!;
+  expect(first).toHaveAttribute("data-preview-cue");
+  fireEvent.click(screen.getByRole("button", { name: "All" }));
+  expect(first).not.toHaveAttribute("data-preview-cue");
+});
+
+it("skips the cue for reduced motion", () => {
+  const media = window.matchMedia;
+  vi.stubGlobal("matchMedia", (query: string) => ({ ...media(query), matches: query.includes("reduced-motion") }));
+  mount();
+  expect(screen.getByRole("group", { name: "Featured reads" }).querySelector("[data-preview-cue]")).toBeNull();
+});
+
+it("ignores stationary hover during scrolling but yields to mouse movement", () => {
+  mount();
+  const shelf = screen.getByRole("group", { name: "Featured reads" });
+  const first = shelf.firstElementChild!;
+  const second = within(shelf).getAllByRole("link")[1];
+  fireEvent.pointerOver(second);
+  fireEvent.pointerMove(second, { pointerType: "mouse", movementX: 0, movementY: 0 });
+  expect(first).toHaveAttribute("data-preview-cue");
+  fireEvent(second, Object.assign(new Event("pointermove", { bubbles: true }), {
+    pointerType: "mouse", movementX: 5, movementY: 0,
+  }));
+  expect(first).toHaveAttribute("data-preview-cue", "paused");
+  fireEvent.pointerLeave(shelf);
+  expect(first).toHaveAttribute("data-preview-cue", "running");
+  fireEvent.scroll(shelf);
+  expect(first).not.toHaveAttribute("data-preview-cue");
+});
+
+it("pauses outside the viewport and never restarts after selecting a filter", () => {
+  let notify!: (ratio: number) => void;
+  vi.stubGlobal("IntersectionObserver", class {
+    constructor(callback: (entries: Partial<IntersectionObserverEntry>[]) => void, options?: IntersectionObserverInit) {
+      if (options?.threshold !== 0.5) return;
+      notify = ratio => callback([{ isIntersecting: ratio > 0, intersectionRatio: ratio }]);
+    }
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  });
+  mount();
+  const first = screen.getByRole("group", { name: "Featured reads" }).firstElementChild!;
+  notify(0.3);
+  expect(first).not.toHaveAttribute("data-preview-cue");
+  notify(0.8);
+  expect(first).toHaveAttribute("data-preview-cue", "running");
+  notify(0);
+  expect(first).toHaveAttribute("data-preview-cue", "paused");
+  notify(1);
+  expect(first).toHaveAttribute("data-preview-cue", "running");
+  pick("All");
+  notify(1);
+  expect(first).not.toHaveAttribute("data-preview-cue");
+});

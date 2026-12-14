@@ -45,7 +45,7 @@ describe("LandingPageRoute", () => {
                                 return builder;
                             }
                             expect(column).toBe("id");
-                            expect(ids).toHaveLength(3);
+                            expect(ids).toHaveLength(8);
                             return Promise.resolve({ data: [
                                 { id: ids[2], title: "Atomic Habits", cover_image_url: "habits.jpg" },
                                 { id: ids[0], title: "Deep Work", cover_image_url: "focus.jpg" },

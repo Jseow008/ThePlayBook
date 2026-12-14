@@ -652,6 +652,8 @@ describe("Interactive landing sample", () => {
     expect(stories.getAllByText("Sample testimonial")).toHaveLength(6);
     expect(screen.queryByText("Explore ideas from")).toBeNull();
     expect(screen.queryByRole("heading", { name: "Keep the ideas that matter." })).toBeNull();
-    expect(screen.getByRole("link", { name: "Create your free library" })).toHaveAttribute("href", "/login");
+    const closing = within(screen.getByRole("region", { name: "You’ve explored ours. Now build yours." }));
+    expect(closing.getByText("Now build yours.", { selector: "em" })).toBeVisible();
+    expect(closing.getByRole("link", { name: "Create your free library" })).toHaveAttribute("href", "/login");
   });
 });

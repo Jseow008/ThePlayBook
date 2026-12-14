@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, useLayoutEffect } from "react";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import type { ContentItem } from "@/types/database";
+import { openingTitles } from "@/lib/landing-selection";
+import { LandingTitle, ReadingPlace } from "./LandingTitle";
 import { useShelf } from "./useShelf";
 import { LandingContentCard } from "./LandingContentCard";
 import styles from "./LandingPage.module.css";
@@ -17,7 +19,11 @@ function variedPicks(items: ContentItem[]) {
   const host = (credit: string | null) => credit?.split(/\s+with\s+/i)[0]?.trim();
   const remaining = [...new Map(items.map(item => [item.id, item])).values()];
   const picks: ContentItem[] = [];
-  const topics = new Set<string>();
+  for (const id of openingTitles) {
+    const index = remaining.findIndex(item => item.id === id);
+    if (index >= 0) picks.push(...remaining.splice(index, 1));
+  }
+  const topics = new Set(picks.map(item => item.category));
   while (remaining.length) {
     const previous = picks.at(-1);
     const score = (item: ContentItem) => {
@@ -35,14 +41,14 @@ function variedPicks(items: ContentItem[]) {
   return picks;
 }
 
-function Shelf({ items }: { items: ContentItem[] }) {
+function Shelf({ items, preview }: { items: ContentItem[]; preview: (item: ContentItem, link: HTMLAnchorElement) => void }) {
   const { row, edges, move } = useShelf();
 
   return (
     <div className={styles.shelf}>
       <div className={styles.row} ref={row} data-testid="featured-reads-carousel"
         id="landing-titles" role="group" aria-label="Featured reads">
-        {items.map(item => <LandingContentCard item={item} key={item.id} />)}
+        {items.map(item => <LandingContentCard item={item} key={item.id} onPreview={link => preview(item, link)} />)}
       </div>
       {!(edges.start && edges.end) && (
         <div className={styles.controls}>
@@ -63,7 +69,95 @@ interface DiscoveryProps {
   recentCount?: number | null;
 }
 
+// Keep the cue on the original shelf only, even when filtering remounts Shelf.
+function usePreviewCue() {
+  const root = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const catalogue = root.current;
+    const row = catalogue?.querySelector<HTMLDivElement>("#landing-titles");
+    const card = row?.firstElementChild;
+    const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (!catalogue || !row || !card || motion.matches || typeof IntersectionObserver === "undefined") return;
+
+    const controller = new AbortController();
+    const { signal } = controller;
+    let visible = false;
+    let hovering = false;
+    let focused = false;
+    const update = () => {
+      if (signal.aborted) return;
+      const playing = visible && !document.hidden && !hovering && !focused;
+      if (playing || card.hasAttribute("data-preview-cue")) {
+        card.setAttribute("data-preview-cue", playing ? "running" : "paused");
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting && entry.intersectionRatio >= 0.5;
+      update();
+    }, { threshold: 0.5 });
+
+    const stop = () => {
+      controller.abort();
+      observer.disconnect();
+      card.removeAttribute("data-preview-cue");
+    };
+    catalogue.addEventListener("click", event => {
+      if (event.target instanceof Element && event.target.closest("button, a")) stop();
+    }, { signal });
+    catalogue.addEventListener("change", stop, { signal });
+    row.addEventListener("scroll", stop, { passive: true, signal });
+    document.addEventListener("visibilitychange", update, { signal });
+    catalogue.addEventListener("focusin", () => { focused = true; update(); }, { signal });
+    catalogue.addEventListener("focusout", () => { focused = false; update(); }, { signal });
+    // Scrolling can move a card under a stationary pointer and fire pointerover.
+    row.addEventListener("pointermove", event => {
+      if (!hovering && event.pointerType === "mouse" && (event.movementX || event.movementY)) {
+        hovering = true;
+        update();
+      }
+    }, { passive: true, signal });
+    row.addEventListener("pointerleave", () => { hovering = false; update(); }, { signal });
+    card.addEventListener("animationend", event => {
+      if (event.target === card) stop();
+    }, { signal });
+    motion.addEventListener("change", stop, { signal });
+    observer.observe(card);
+    return stop;
+  }, []);
+
+  return root;
+}
+
 export function LandingDiscovery({ items, categories, totalContentCount, recentCount }: DiscoveryProps) {
+  const catalogue = usePreviewCue();
+  const [selected, setSelected] = useState<ContentItem | null>(null);
+  const [reading, setReading] = useState(false);
+  const places = useRef(new Map<string, ReadingPlace>());
+  const [place, setPlace] = useState<ReadingPlace | null>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const heading = useRef<HTMLDivElement>(null);
+
+  function preview(item: ContentItem, link: HTMLAnchorElement) {
+    trigger.current = link;
+    const position = places.current.get(item.id) ?? new ReadingPlace();
+    places.current.set(item.id, position);
+    setPlace(position);
+    setSelected(item);
+  }
+
+  useLayoutEffect(() => {
+    if (!selected && !trigger.current) return;
+    const focus = selected ? back.current : trigger.current;
+    focus?.focus({ preventScroll: true });
+    if (!selected) trigger.current = null;
+    const top = heading.current?.getBoundingClientRect().top;
+    if (top != null && (top < 64 || top > window.innerHeight / 3)) {
+      heading.current?.scrollIntoView?.({ block: "start" });
+    }
+  }, [selected, reading]);
+
   const [active, setActive] = useState("");
   const [results, setResults] = useState<ContentItem[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -112,8 +206,8 @@ export function LandingDiscovery({ items, categories, totalContentCount, recentC
   }
 
   return (
-    <div>
-      <div className={styles.libraryHeading}>
+    <div ref={catalogue}>
+      <div ref={heading} className={styles.libraryHeading}>
         <div>
           <h2>{totalContentCount >= 200 ? <>Hundreds of summaries. <em>And counting.</em></> : "From the library"}</h2>
           {recentCount != null && recentCount > 0 && (
@@ -122,35 +216,50 @@ export function LandingDiscovery({ items, categories, totalContentCount, recentC
             </p>
           )}
         </div>
+        {selected ? (
+          <button type="button" ref={back} onClick={() => reading ? setReading(false) : setSelected(null)}>
+            <ArrowLeft size={16} />{reading ? "Back to preview" : "All titles"}
+          </button>
+        ) : (
         <Link prefetch={false} href={destination} aria-label={topic ? `Browse ${active}` : "Browse all"}>
           {topic ? "View topic" : "Browse all"} <ArrowUpRight size={16} aria-hidden="true" />
         </Link>
+        )}
       </div>
-      <div className={styles.filters}>
-        <select aria-label="Explore library topics" value={active} onChange={e => void select(e.target.value)}>
-          <option value="">All topics</option>
-          {recentCount !== 0 && <option>{RECENT}</option>}
-          {topics.map(t => <option key={t.category}>{t.category}</option>)}
-        </select>
-        <div role="group" aria-label="Filter by topic">
-          <button type="button" aria-pressed={!active} onClick={() => void select("")}>All</button>
-          {recentCount !== 0 && (
-            <button type="button" aria-pressed={active === RECENT} onClick={() => void select(RECENT)}>{RECENT}</button>
-          )}
-          {topics.map(({ category, count }) => (
-            <button key={category} type="button" aria-pressed={active === category}
-              aria-label={`${category}, ${count} reads`} onClick={() => void select(category)}>
-              {category}
-            </button>
-          ))}
+      <div className={styles.discoveryStage}>
+        <div className={styles.browseStage} inert={!!selected} aria-hidden={!!selected}>
+          <div className={styles.filters}>
+            <select aria-label="Explore library topics" value={active} onChange={e => void select(e.target.value)}>
+              <option value="">All topics</option>
+              {recentCount !== 0 && <option>{RECENT}</option>}
+              {topics.map(t => <option key={t.category}>{t.category}</option>)}
+            </select>
+            <div role="group" aria-label="Filter by topic">
+              <button type="button" aria-pressed={!active} onClick={() => void select("")}>All</button>
+              {recentCount !== 0 && (
+                <button type="button" aria-pressed={active === RECENT} onClick={() => void select(RECENT)}>{RECENT}</button>
+              )}
+              {topics.map(({ category, count }) => (
+                <button key={category} type="button" aria-pressed={active === category}
+                  aria-label={`${category}, ${count} reads`} onClick={() => void select(category)}>
+                  {category}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div aria-busy={busy} inert={busy}>
+            <Shelf preview={preview} key={results ? active : "all"} items={results ?? variedPicks(items)} />
+          </div>
+          <p role="status" className={error ? styles.status : "sr-only"}>
+            {busy ? `Loading ${active}…` : error || (active ? `${results?.length} titles in ${active}` : "Showing all topics")}
+          </p>
         </div>
+      {selected && place && (
+        <div className={styles.titleStage}>
+          <LandingTitle item={selected} reading={reading} onRead={() => setReading(true)} place={place} />
+        </div>
+      )}
       </div>
-      <div aria-busy={busy} inert={busy}>
-        <Shelf key={results ? active : "all"} items={results ?? variedPicks(items)} />
-      </div>
-      <p role="status" className={error ? styles.status : "sr-only"}>
-        {busy ? `Loading ${active}…` : error || (active ? `${results?.length} titles in ${active}` : "Showing all topics")}
-      </p>
     </div>
   );
 }

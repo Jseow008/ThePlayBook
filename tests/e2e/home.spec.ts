@@ -11,7 +11,7 @@ test('landing page loads and renders correctly', async ({ page }) => {
     await expect(heading).toHaveCSS('opacity', '1');
     await expect(heading).toHaveCSS('filter', 'none');
     await expect(heroSection.getByRole('link', { name: 'Explore the library' })).toHaveAttribute('href', '/browse');
-    await expect(heroSection.getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how-it-works');
+    await expect(heroSection.getByRole('link', { name: 'Try it yourself' })).toHaveAttribute('href', '#featured-reads');
     await expect(page.locator('video')).toHaveCount(0);
     const signIn = page.getByRole('link', { name: 'Sign In', exact: true });
     expect((await signIn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
@@ -52,7 +52,10 @@ test('landing featured card opens its preview on a simple click', async ({ page,
     if (isMobile) await card.tap();
     else await card.click();
 
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByRole('button', { name: 'All titles', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole('button', { name: 'All titles', exact: true }).click();
+    await expect(card).toBeFocused();
     await expect(page.locator('h1')).toBeVisible();
 });
 
@@ -74,10 +77,12 @@ test('landing shelf has unique links and only moves on request', async ({ page }
         await expect.poll(() => shelf.evaluate(el => el.scrollLeft)).toBeLessThanOrEqual(1);
     }
     const card = links.first();
-    const href = await card.getAttribute('href');
     await card.focus();
     await card.press('Enter');
-    await expect(page).toHaveURL(new RegExp(`${href}$`));
+    await expect(page.getByRole('button', { name: 'All titles', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/$/);
+    await page.getByRole('button', { name: 'All titles', exact: true }).click();
+    await expect(card).toBeFocused();
 });
 
 async function openDemoNotes(page: Page) {

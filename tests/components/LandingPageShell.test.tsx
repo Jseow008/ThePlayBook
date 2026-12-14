@@ -21,15 +21,22 @@ describe("Landing page shell", () => {
     expect(screen.getByRole("link", { name: "Explore the library" })).toHaveAttribute("href", "/browse");
   });
 
-  it("groups the podcast shelf under the library heading for a single reveal", () => {
+  it("keeps the demos together before channels, authors and registration", () => {
     const items = [{ id: "a", title: "First read" }] as ContentItem[];
     render(<LandingPage featuredItems={items} shows={trackedShows.slice(0, 1)} authors={[{ name: "James Clear", books: [{ id: "a", title: "Atomic Habits" }] }]} categories={[]} totalContentCount={559} />);
     const library = screen.getByRole("region", { name: "Explore the library" });
     expect(library.parentElement).toBe(screen.getByRole("main"));
     expect(within(library).getByRole("heading", { level: 2, name: "Hundreds of summaries. And counting." })).toBeVisible();
-    expect(within(library).getByRole("heading", { level: 3, name: "Channels we follow" })).toHaveClass("sr-only");
-    const authors = within(library).getByRole("region", { name: "Authors in our library" });
-    expect(within(authors).getByRole("heading", { level: 3, name: "Authors in our library" })).toHaveClass("sr-only");
+    const demo = screen.getByRole("region", { name: /Go beyond the summary/ });
+    const channels = screen.getByRole("region", { name: "Channels we follow" });
+    const authors = screen.getByRole("region", { name: "Authors in our library" });
+    expect(library.nextElementSibling).toBe(demo);
+    expect(demo.nextElementSibling).toBe(channels.parentElement);
+    expect(channels.nextElementSibling).toBe(authors);
+    expect(authors.compareDocumentPosition(screen.getByRole("link", { name: "Create your free library" })))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(channels).getByRole("heading", { level: 2, name: "Channels we follow" })).toHaveClass("sr-only");
+    expect(within(authors).getByRole("heading", { level: 2, name: "Authors in our library" })).toHaveClass("sr-only");
     const authorsEmphasis = within(authors).getByText("Different perspectives.", { selector: "em" });
     expect(authorsEmphasis).toBeVisible();
     expect(authorsEmphasis.parentElement?.textContent).toBe("Different authors. Different perspectives.");
@@ -37,9 +44,16 @@ describe("Landing page shell", () => {
     dialog.showModal = () => dialog.setAttribute("open", "");
     fireEvent.click(within(authors).getByRole("button", { name: "James Clear" }));
     expect(within(authors).getByRole("link", { name: "Atomic Habits" })).toHaveAttribute("href", "/preview/a");
-    const podcastsEmphasis = within(library).getByText("we summarise.", { selector: "em" });
+    const podcastsEmphasis = within(channels).getByText("we summarise.", { selector: "em" });
     expect(podcastsEmphasis).toBeVisible();
     expect(podcastsEmphasis.parentElement?.textContent).toBe("When they publish, we summarise.");
+  });
+
+  it("keeps hero links on the demo when only channels are available", () => {
+    render(<LandingPage featuredItems={[]} categories={[]} shows={trackedShows.slice(0, 1)} totalContentCount={0} />);
+    expect(screen.getByRole("region", { name: "Channels we follow" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Scroll to demo" })).toHaveAttribute("href", "#how-it-works");
+    expect(screen.getByRole("link", { name: "Try it yourself" })).toHaveAttribute("href", "#how-it-works");
   });
 
   it.each([

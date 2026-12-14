@@ -1,3 +1,147 @@
+## 2026-12-14 | Landing release candidate
+
+/tmp/netflux-home-20261212 on codex/interactive-landing-journey at b8ed2c8c. Removed the redundant header link. Browse and Sign In remain. Includes the hero, introduction, catalogue, inline reader, directories, closing invitation and preview cue. Reader preference persistence remains a proposal. Typecheck, changed-file ESLint and 115 focused tests passed. Next step is PR validation and production rollout. Use the GitHub connector for PR operations because local gh authentication failed.
+
+## 2026-12-14 | Catalogue preview cue timing
+
+The first card now cues up to three times at five-second intervals. Hover, focus and loss of visibility pause the cue. Catalogue interaction stops it. Verified timing on desktop and mobile locally. Typecheck, targeted lint and 65 landing tests passed. No deployment.
+
+## 2026-12-14 | One-time catalogue cue
+
+Replaced the instruction with a 3-second first-card preview cue. Catalogue interaction and reduced motion suppress it. Verified desktop, phone, return navigation and stationary cursor behaviour locally. No deployment.
+
+## 2026-12-14 | Catalogue preview guidance
+
+Added a browse-only instruction with a desktop card preview cue. Checked at 1440px and 390px and verified keyboard navigation through Preview, Read and back. 22 focused tests passed, plus typecheck and targeted ESLint. Local only.
+
+## 2026-12-14 | Closing invitation
+
+Added the approved two-line invitation above the existing registration link locally. Verified at 1440, 390 and 320px and checked the production-mode render without sample testimonials. No deployment.
+
+## 2026-12-14 | Channel and author placement
+
+Moved both directories after the product demo and before the closing CTA. No component redesign. Verified 1440px and 390px page order, demo anchors and mobile channel results. 60 landing tests passed, plus typecheck and targeted ESLint. Local only.
+
+## 2026-12-14 | Intro completion actions
+
+Local only. Ready to explore? offers Try it yourself, Explore the library and Replay video. Verified desktop and mobile layouts, navigation to Section 2 and disabled English captions on initial playback and replay. 15 focused tests, typecheck and targeted ESLint passed.
+
+## 2026-12-14 | Preview takeaway sizing
+
+Local only. Preview cards use 16px serif text, 1.45 line height, 12px desktop and 10px mobile padding, 24 × 26px badges and 8px spacing. The first two Bartlett and Yousef takeaways fit at 1440px and 1600px. Verified scrolling layout at 1280px and 390px and expansion to nine on mobile.
+
+## 2026-12-14 | Shared Preview and Reader metadata
+
+Section 2 now displays format and category above reading time, section count and available audio. Narrow layouts place the second row beneath the cover. Checked the podcast on desktop and mobile. 94 focused tests passed. Takeaway styling pending discussion. Local only.
+
+## 2026-12-14 | Local Section 2 reader refinements
+
+Removed format override, reused catalogue metadata, aligned section numbers and separated the section list with a divider. Checked We Will Not Bow on desktop and mobile. 94 focused tests passed. Local only.
+
+## 2026-12-14 | Section 2 implemented locally
+
+Approved Browse, Preview and Read flow in /tmp/netflux-home-20261212 on codex/hero-demo-handoff. Preserve the rolling count, filters, carousel, channels and authors. Hero demo actions lead to the shelf. Public summary data loads on selection. Reader position stays in memory. No push or deployment. Keep #431 closed until requested.
+
+Typecheck, targeted ESLint and 122 focused tests passed. Reviewed desktop and phone layouts, section selection, playback and return navigation locally. Automated browser suite remains unrun.
+
+## 2026-12-14 | Section 2 discussion first
+
+/tmp/netflux-home-20261212 codex/hero-demo-handoff 12950a88. Local only. Partial Section 2 exploration saved separately in git stash named Section 2 exploratory changes pending discussion. All five titles verified with audio. Discuss options and wait for explicit implementation approval before further edits. #431 remains closed.
+
+## 2026-12-14 | Local work only
+
+User requests local changes only until explicit release instructions. #431 closed unmerged, verified. Previously pushed branch retained. Continue locally in /tmp/netflux-home-20261212 on codex/hero-demo-handoff at 12950a88. Do not push, open or reopen PRs, enable auto-merge or deploy until requested.
+
+## 2026-12-14 | Hero demo navigation
+
+/tmp/netflux-home-20261212 codex/hero-demo-handoff 12950a88 over main 470a3d1b (#430 merged). PR #431 updated copy, Try it yourself and replay/demo end screen. 56 tests, targeted lint, typecheck, diff check and desktop/mobile browser verification passed. Scope, Security Validation and Catalog Search Evidence passed. Auto-merge enabled. CI 49218459171 still running. Verify merge and deployment when requested.
+
+## 2026-12-14 | PR #430 demo E2E repair
+
+/tmp/netflux-home-20261212 codex/landing-appearance head dbc86fba. Previous CI failed on retired Reflections and obsolete Add note step on six layouts. Fixed both tests and added Notes readiness assertion. Local Playwright launch blocked by macOS sandbox. Replayed both journeys at six sizes using in-app browser after hydration. ESLint, typecheck, test discovery, PR scope, Security Validation and Catalog Search Evidence passed. Auto-merge enabled. CI 49154016328 pending. Check merge and production when requested.
+
+## 2026-12-14 | Optional intro captions
+
+/tmp/netflux-home-20261212 codex/landing-appearance, #430 head 2cedf914. Removed default from English track, leaving media untouched. Two hero tests and targeted lint passed. Browser confirmed clean opening and attached English track. Native menu selection could not be independently confirmed. Scope, Security Validation and Catalog Search Evidence passed. Auto-merge enabled, CI still running. Check merge if requested.
+
+## 2026-12-14 | PR #430 landing page and intro v4
+
+/tmp/netflux-home-20261212 on codex/landing-appearance, pushed 628ebcbc and b800bcfa. Updated channel copy and replaced engraving with on-demand 1080p60 v4 video, poster and captions. 171 targeted tests before film, 56 landing tests after, lint and typecheck passed. Local headless launch blocked, in-app browser verified 320–1440px across seven viewports, playback, captions and close. Scope, Security Validation and Catalog Search Evidence passed. Squash auto-merge enabled. Check PR merge after validate completes if requested. Recorded AI citation and separate local search issue unchanged. Sample testimonials dev only.
+
+## 2026-12-14 | Discovery typography
+
+Updated both introductions to two lines at every width with 1.2 line height and 4px less space below. Verified 1280/390/320px and all 56 landing tests passed.
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance over 32e0b4dd, uncommitted. Option 2, original wording preserved. Verified muted italics and layout at 1280/390/320px, 56 landing tests, typecheck and targeted lint passed. Retest comparison citations before rollout.
+
+## 2026-12-14 | Discovery subsection copy
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance over 32e0b4dd, uncommitted. Visually hid both headings and aligned the podcast and author descriptions. Both headings remain in the accessibility tree. Verified 1280/390/320px, all 56 landing tests, typecheck and targeted lint passed. Retest comparison citations before rollout.
+
+## 2026-12-13 | Authors in our library
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance over 32e0b4dd, uncommitted. Shared verified book/podcast query includes title and ID during hourly regeneration. 320 book credits, joint credits preserved. Existing local search returned unavailable on retry, so author buttons open a book dialog directly. Verified Adam Grant to Give and Take, 1280/390/320px layouts, motion, hover, keyboard navigation and pause. 56 landing tests passed, typecheck, targeted lint and diff checks clean. Search failure remains separate. Retest comparison citations before rollout.
+
+## 2026-12-13 | Discovery heading
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance over 32e0b4dd, uncommitted. New heading for 200+ summaries. Verified at 1280/390/320px after initial navigation timeout. Lint and typecheck passed. One Undo test timed out initially, all 56 passed with two workers. Author subsection remains a proposal. Retest comparison citations before rollout.
+
+## 2026-12-13 | Demo delete controls
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance over 32e0b4dd, uncommitted. Shared neutral delete button, divider, red interaction states, native titles and single-step Undo until next mutation or tab switch. 56 landing tests passed, typecheck, targeted lint and diff checks clean. Browser verified highlight sizing at 1280/390/320px, note sizing at 320px, deletion and restoration in both tabs. Keep rollout on hold for citation retest and use only approved testimonials publicly.
+
+## 2026-12-13 | Option 1 testimonial slider
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance over 32e0b4dd, uncommitted. Removed source strip and closing headline/copy. Six labelled sample cards in development, shared shelf controls and centred login CTA. Verified 1280/390/320px, next button and keyboard return. 54 landing tests, targeted lint, typecheck and diff checks passed. Isolated production-mode render with mocked imports returned only registration link. Add approved quotes to published in LandingFooter.tsx before showing testimonials publicly. Rollout still held for AI citation retest.
+
+## 2026-12-13 | Closing section
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance over 32e0b4dd, uncommitted. Centred registration CTA, five muted sample library credits, responsive footer. 54 landing tests passed, typecheck, targeted lint and diff checks clean. Checked at 1280, 390 and 320px. Adjusted the narrow layout and verified 320px again. Recorded answers unchanged. Hold rollout until comparison citations are fixed and retested.
+
+## 2026-12-13 | Author card and question headings
+
+Local codex/landing-appearance over 32e0b4dd. Shared the reader cover with the author header and removed the introductory question label in both modes. Kept the follow-up label. All 54 landing tests, typecheck and targeted lint passed. Verified loaded image and no horizontal overflow at 1280, 390 and 320px. Hold rollout pending citation fix.
+
+## 2026-12-13 | Author demo copy
+
+Local codex/landing-appearance over 32e0b4dd. Consolidated the two author labels into “AI persona demo.” in the header. All 29 positioning tests passed. Heading and robot icon unchanged pending design decision. Hold further rollout for citation fix.
+
+## 2026-12-13 | Ask My Library retry after #429
+
+Local /tmp/netflux-home-20261212 on codex/landing-appearance fast-forwarded to 32e0b4dd after user confirmed backend readiness. GitHub SSH DNS failed, fetched the merged revision from the local Lifebook repository. Preserved uncommitted UI work and integrated its tests with the four updated captures. No edits to backend or captured answers. 382 tests passed, typecheck and targeted lint clean. Opened all 11 citation entries in component tests. Five passage references matched the original segment snapshot and six personal references matched sample notes and reflections. The comparison includes a secondary habit-stacking citation of limited relevance. Hosted synthetic evidence in #429 reports 43 cases and 60 citations. Fresh model calls blocked by DNS for both provider hosts. Next perform a live rerun in a network-enabled environment. No deployment.
+
+## 2026-12-13 | Ask AI sample covers
+
+Local only on codex/landing-appearance over 8090a752 in /tmp/netflux-home-20261212. Replaced decorative cards with Deep Work and The Psychology of Money behind Atomic Habits using one existing public query. Verified all three images at 1280, 390 and 320px including the narrow restart state. 51 landing tests, typecheck and targeted lint passed. No deployment. Keep recordings unchanged pending explicit user confirmation of backend completion.
+
+## 2026-12-13 | Ask AI landing interface
+
+Local worktree /tmp/netflux-home-20261212 on codex/landing-appearance over 8090a752, uncommitted. Keep recordings unchanged until the user explicitly confirms AI backend improvements are complete. Three starting questions per mode, fourth offered after one answer. Library guide, cover stack, expandable sources and scroll positioning updated. All eight prompt/reply pairs, citations and backend unchanged against HEAD. 51 landing tests, targeted lint and typecheck passed. Verified desktop, 390px and 320px simulated layouts and citation return. Short screens initially clipped the third prompt. Tightened spacing and verified full library choices at 320px and wrapped author chapter at 390px. Next review local UI, no deployment.
+
+## 2026-12-13 | Three landing tabs and Ask My Library review
+
+Local only in /tmp/netflux-home-20261212 on codex/landing-appearance over 8090a752. Removed the standalone Reflections demo and retained sample reflections in Ask AI and full reader support. Verified tabs at 1280, 390 and 320px. 377 suite tests and one temporary capture/intent probe passed. Typecheck and targeted lint clean after removing unused imports. The 22 citations matched the saved route captures. Notes mixed fields, reflection advice was extracts only and Clear/Housel returned no sources. Current comparison detection misses “agree on”. No hosted user or fresh model call, local provider keys absent. Next test separate author matching, note-specific scope and evidence-based analysis on the same prompts before recapturing. No backend edits or deployment.
+
+## 2026-12-13 | Landing Reflections
+
+Local only in /tmp/netflux-home-20261212 on codex/landing-appearance over 8090a752. Grouped editor actions and replaced temporary save feedback with one persistent message tied to the saved reflection. All 52 landing tests passed, typecheck and targeted lint clean. Standalone Chromium launch blocked by macOS. Verified action spacing at 1280 and 320px and save confirmation in the in-app browser. Next review whether to keep a dedicated homepage tab. No deployment.
+
+## 2026-12-13 | Landing Notes popover
+
+Local only. Replaced the shrinking note editor with an anchored desktop popover and mobile sheet. Blue text identifies the selection. Removed the repeated quote and moved session feedback below the passage until the last note is removed. Mobile testing found overlap when reopening the final sentence. Adjusted passage scrolling and visually hid the chapter heading in Notes on short phones. Verified desktop pointer use and 390px and 320px simulated layouts. All 78 focused tests, type checking and lint passed. Next check native keyboards and long selections on physical phones.
+
+## 2026-12-13 | Landing Notes and Reflections tutorials
+
+Local only on codex/landing-appearance. Both demos start blank and share the Highlights visibility timer and dismissible hints. Notes opens directly on a sentence and retains Add note for selected words. Reflections offers an optional example. Fixed a missing effect dependency and an editor scrollbar that obscured Save. All 77 focused tests, typecheck and lint passed. Checked 1280px desktop and simulated 390px and 320px widths, including save, revisit, independent dismissal and confirmation expiry. Next review native touch selection and the on-screen keyboard on a phone.
+
+## 2026-12-13 | Landing demo appearance and Highlights tutorial
+
+Local worktree `/tmp/netflux-home-20261212`, branch `codex/landing-appearance`, uncommitted over `8090a752`. Extracted the reader appearance UI from its persistent settings wrapper. The landing page uses in-memory settings across Highlights, Notes and Reflections, with theme only in chat. The reader and preview still use their existing store. Defaults are dark, serif, small (16px) and default spacing.
+
+The initial highlight test included the new Aa button in the sentence count. Scoped it to the passage. All 69 focused tests passed, along with type checking and lint. Adjusted panel padding and mobile note editing after browser review. Confirmed the full default passage fits at 1280px, the following section stays in place across tabs, and large text note editing fits at 390px and 320px. The Highlights tab now guides sentence and phrase selection, editing and colour choice. The prompt has a dedicated area below the passage on desktop and above it on mobile. The opening prompt and two gold sweeps start at 50% panel visibility. Dropping below half before completion resets the five-second countdown. Interaction cancels the introduction. A swipe into view still allows it to start. Reduced motion uses a static underline. Closing or completing the guide keeps it dismissed across tab switches for this page visit. Other tabs retain their own guidance.
+
+Keyboard opening focuses the selected swatch and explicit closing restores the sentence. Opening actions reveals only the missing portion of the controls after layout. Corrected a duplicate hook in Notes and a desktop scroll timing issue found during retesting. Verified keyboard return, no text overlap and fixed panel size on localhost at 1280, 390 and 320px. Verified single-word selection and the Notes view on desktop. Rechecked 1280×720 and 390×844 browser viewports for two sweeps, fade, five-second transition and cancellation. Verified at 320×568 that 36% visibility waits until further scrolling. Touch swipe and tap events were simulated in component tests. On short screens the hint can scroll behind the fixed header when the top of the demo scrolls away. Removed the preset phrase from Highlights only. Verified at 1280px and simulated 390px that all seven sentences start unmarked, only the first sentence animates, and activating it creates the first highlight. Verified automatic clearing on desktop and keyboard palette opening at mobile width. All 75 focused tests, typecheck and lint passed. No blockers. Next review the local Highlights demo with the owner before extending it to other tabs or publishing.
+
 ## 2026-12-13 | Guest landing page
 
 Local review update on `codex/landing-editorial-demo` in `/tmp/netflux-home-20261212`,
