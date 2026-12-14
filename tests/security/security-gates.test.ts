@@ -72,21 +72,51 @@ describe("security gate CI configuration", () => {
     });
 
     it("runs dependency, secret, env, and route authorization gates", () => {
-        expect(workflow).toContain("gitleaks/gitleaks-action@v2");
+        expect(workflow).toMatch(/uses: gitleaks\/gitleaks-action@[0-9a-f]{40}/);
         expect(workflow).toContain("npm run security:audit");
         expect(workflow).toContain("npm run validate:launch-env");
         expect(workflow).toContain("npm run test:security");
         expect(workflow).toContain("fetch-depth: 0");
     });
 
-    it("adds a manual production verification job with browser smoke coverage", () => {
-        expect(workflow).toContain("production-verification");
-        expect(workflow).toContain("inputs.base_url");
-        expect(workflow).toContain("npm run verify:production -- --base-url");
-        expect(workflow).toContain("SMOKE_ADMIN_EMAIL");
-        expect(workflow).toContain("SMOKE_ADMIN_PASSWORD");
-        expect(workflow).toContain("SMOKE_READ_PATH");
-        expect(workflow).toContain("npx playwright install --with-deps chromium");
+    it("validates public smoke before separate database and authenticated jobs", () => {
+        const [publicJob, database, browser] = workflow.split(/\n  (?:production-public|production-database|production-verification|supabase-advisor-audit):\n/).slice(1);
+        for (const job of [publicJob, database, browser]) {
+            expect(job).toContain("github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected");
+            expect(job).toContain("persist-credentials: false");
+            expect(job).not.toMatch(/run:[^\n]*inputs\./);
+        }
+        expect(publicJob).not.toMatch(/secrets\.|environment:/);
+        expect(publicJob).toContain("REQUESTED_PRODUCTION_ORIGIN: ${{ inputs.base_url }}");
+        expect(publicJob).toContain("SMOKE_READ_PATH: ${{ vars.SMOKE_READ_PATH }}");
+        const validation = publicJob.indexOf("run: node scripts/production-smoke-policy.cjs");
+        expect(validation).toBeGreaterThan(0);
+        expect(publicJob.indexOf("run: npm ci")).toBeGreaterThan(validation);
+        expect(publicJob).toContain("PLAYWRIGHT_BASE_URL: ${{ steps.production-target.outputs.origin }}");
+        expect(publicJob).toContain("SMOKE_READ_PATH: ${{ steps.production-target.outputs.read_path }}");
+        expect(publicJob).toContain("--grep-invert @authenticated");
+
+        expect(database).toContain("needs: production-public");
+        expect(database).toContain("environment: production-database");
+        expect(database).toContain("check:migration-versions -- --remote");
+        expect(database).toContain("security:admin-rpc-acls");
+        expect(database).toContain("security:supabase-advisors");
+        expect(database.match(/secrets\.\w+/g)).toEqual([
+            "secrets.PRODUCTION_VERIFY_SUPABASE_DB_URL",
+            "secrets.PRODUCTION_VERIFY_SUPABASE_ACCESS_TOKEN",
+            "secrets.PRODUCTION_VERIFY_SUPABASE_PROJECT_REF",
+        ]);
+        expect(browser).toContain("needs: [production-public, production-database]");
+        expect(browser).toContain("environment: production-verification");
+        expect(browser).toContain("PLAYWRIGHT_BASE_URL: ${{ needs.production-public.outputs.origin }}");
+        expect(browser).toContain("PRODUCTION_SMOKE_BASE_URL: ${{ needs.production-public.outputs.origin }}");
+        expect(browser).toContain("SMOKE_READ_PATH: ${{ needs.production-public.outputs.read_path }}");
+        expect(browser).toContain("--grep @authenticated");
+        expect(browser.match(/secrets\.\w+/g)).toEqual([
+            "secrets.PRODUCTION_SMOKE_HEALTH_CHECK_SECRET",
+            "secrets.PRODUCTION_SMOKE_ADMIN_EMAIL",
+            "secrets.PRODUCTION_SMOKE_ADMIN_PASSWORD",
+        ]);
     });
 
     it("keeps generated cache exclusions narrow for secret scanning", () => {
@@ -100,9 +130,10 @@ describe("security gate CI configuration", () => {
     });
 
     it("treats Supabase advisors as scheduled/manual audit with exact allowlists", () => {
-        expect(workflow).toContain("supabase-advisor-audit");
-        expect(workflow).toContain("github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'");
-        expect(workflow).toContain("npm run security:supabase-advisors");
+        const advisorJob = workflow.split("  supabase-advisor-audit:\n")[1]
+            .split("  dependency-posture-audit:\n")[0];
+        expect(advisorJob).toContain("github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected)");
+        expect(advisorJob).toContain("npm run security:supabase-advisors");
         expect(advisorScript).toContain("https://api.supabase.com/v1/projects/");
         expect(advisorScript).toContain("SUPABASE_ACCESS_TOKEN");
         expect(advisorScript).toContain("SUPABASE_PROJECT_REF");

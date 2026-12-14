@@ -11,6 +11,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+permissions: {}
+
 jobs:
   validate:
     # The locked Playwright version supports Ubuntu 24.04.
@@ -29,12 +31,13 @@ jobs:
       NEXT_PUBLIC_APP_URL: http://localhost:3000
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -75,13 +78,28 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >> "$GITHUB_ENV"
           mkdir -m 700 "$DOCKER_CONFIG"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
 
       - name: Setup local Supabase
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
         run: node scripts/start-supabase-ci.mjs
+
+      - name: Record image identities and remove registry credentials
+        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false')
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
+        run: |
+          set -euo pipefail
+          test "$DOCKER_CONFIG" = "$RUNNER_TEMP/netflux-supabase-docker"
+          if [ -d "$DOCKER_CONFIG" ]; then
+            docker image ls --digests --filter 'reference=ghcr.io/supabase/*' --format '{{.Repository}}:{{.Tag}} {{.Digest}}' || true
+            docker logout ghcr.io || true
+            rm -rf -- "$DOCKER_CONFIG"
+            test ! -e "$DOCKER_CONFIG"
+          fi
 
       - name: Export local Supabase environment
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
@@ -117,7 +135,15 @@ jobs:
 
       - name: Install Playwright Browsers
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Test compiled public journeys
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        run: npx playwright test --config=playwright.compiled.config.ts
+        env:
+          NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
+          NEXT_PUBLIC_POSTHOG_HOST: /flux
+          NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
       - name: Test (E2E)
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
@@ -135,23 +161,11 @@ jobs:
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
       - name: Upload Playwright Report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false')
         with:
           name: playwright-report
-          path: playwright-report/
+          path: |
+            playwright-report/
+            playwright-report-compiled/
           retention-days: 14
-
-      - name: Record image identities and remove registry credentials
-        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false')
-        env:
-          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
-        run: |
-          set -euo pipefail
-          test "$DOCKER_CONFIG" = "$RUNNER_TEMP/netflux-supabase-docker"
-          if [ -d "$DOCKER_CONFIG" ]; then
-            docker image ls --digests --filter 'reference=ghcr.io/supabase/*' --format '{{.Repository}}:{{.Tag}} {{.Digest}}' || true
-            docker logout ghcr.io || true
-            rm -rf -- "$DOCKER_CONFIG"
-            test ! -e "$DOCKER_CONFIG"
-          fi

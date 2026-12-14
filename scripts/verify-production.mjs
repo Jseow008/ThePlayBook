@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { config as loadDotenv } from "dotenv";
+import { parseSmokeOrigin, parseSmokeReadPath, PRODUCTION_SMOKE_ORIGIN, SMOKE_CREDENTIALS } from "./production-smoke-policy.cjs";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -14,7 +15,7 @@ Runs the production readiness checklist:
   - launch environment validation
   - Supabase advisor and SQL security checks
   - lint, typecheck, unit/security tests, build
-  - browser smoke tests against the supplied deployment URL
+  - browser smoke tests against an explicitly approved deployment HTTPS origin
 
 Browser smoke tests require HEALTH_CHECK_SECRET, SMOKE_ADMIN_EMAIL,
 SMOKE_ADMIN_PASSWORD, and SMOKE_READ_PATH unless --skip-browser is set.`);
@@ -89,15 +90,16 @@ function npxBin() {
   return process.platform === "win32" ? "npx.cmd" : "npx";
 }
 
-function runStep(name, command, args, extraEnv = {}) {
+function pickEnv(names) {
+  return Object.fromEntries(names.map((name) => [name, process.env[name]]));
+}
+
+function runStep(name, command, args, env = nonBrowserEnv) {
   console.log(`\n==> ${name}`);
 
   const result = spawnSync(command, args, {
     cwd: root,
-    env: {
-      ...process.env,
-      ...extraEnv,
-    },
+    env,
     stdio: "inherit",
   });
 
@@ -112,6 +114,18 @@ function runStep(name, command, args, extraEnv = {}) {
 }
 
 const args = parseArgs(process.argv.slice(2));
+let smokeOrigin;
+if (!args.skipBrowser) {
+  try {
+    smokeOrigin = parseSmokeOrigin(args.baseUrl);
+    if (process.env.GITHUB_ACTIONS === "true" && smokeOrigin !== PRODUCTION_SMOKE_ORIGIN) {
+      throw new Error("GitHub production smoke requires the approved origin.");
+    }
+  } catch (error) {
+    console.error(error.message);
+    process.exit(1);
+  }
+}
 
 if (args.envFile) {
   const envPath = resolve(root, args.envFile);
@@ -129,32 +143,15 @@ if (args.envFile) {
   }
 }
 
+let smokeReadPath;
 if (!args.skipBrowser) {
-  if (!args.baseUrl) {
-    console.error("--base-url is required unless --skip-browser is set.");
-    printUsage();
-    process.exit(1);
-  }
-
+  requireEnv([...SMOKE_CREDENTIALS, "SMOKE_READ_PATH"], "Production browser smoke verification");
   try {
-    const parsed = new URL(args.baseUrl);
-    if (!["http:", "https:"].includes(parsed.protocol)) {
-      throw new Error("unsupported protocol");
-    }
-  } catch {
-    console.error(`Invalid --base-url: ${args.baseUrl}`);
+    smokeReadPath = parseSmokeReadPath(process.env.SMOKE_READ_PATH);
+  } catch (error) {
+    console.error(error.message);
     process.exit(1);
   }
-
-  requireEnv(
-    [
-      "HEALTH_CHECK_SECRET",
-      "SMOKE_ADMIN_EMAIL",
-      "SMOKE_ADMIN_PASSWORD",
-      "SMOKE_READ_PATH",
-    ],
-    "Production browser smoke verification",
-  );
 }
 
 requireEnv(
@@ -163,6 +160,11 @@ requireEnv(
 );
 requireEnv(["SUPABASE_DB_URL"], "Production Supabase SQL verification");
 
+const nonBrowserEnv = { ...process.env };
+for (const name of [...SMOKE_CREDENTIALS, "SMOKE_READ_PATH", "PRODUCTION_SMOKE_BASE_URL", "PRODUCTION_SMOKE_LOCAL", "PLAYWRIGHT_BASE_URL"]) {
+  delete nonBrowserEnv[name];
+}
+
 const npm = npmBin();
 const npx = npxBin();
 const launchEnvArgs = args.envFile
@@ -170,7 +172,10 @@ const launchEnvArgs = args.envFile
   : ["run", "validate:launch-env"];
 
 runStep("Production dependency audit", npm, ["run", "security:audit"]);
-runStep("Launch environment validation", npm, launchEnvArgs);
+runStep("Launch environment validation", npm, launchEnvArgs, {
+  ...nonBrowserEnv,
+  HEALTH_CHECK_SECRET: process.env.HEALTH_CHECK_SECRET,
+});
 runStep("Supabase security advisors", npm, [
   "run",
   "security:supabase-advisors",
@@ -203,10 +208,17 @@ if (!args.skipBrowser) {
       "test",
       "tests/e2e/production-smoke.spec.ts",
       "--project=desktop-chromium",
+      "--reporter=line",
     ],
     {
-      PLAYWRIGHT_BASE_URL: args.baseUrl,
-      PRODUCTION_SMOKE_BASE_URL: args.baseUrl,
+      // Preserve only the runner essentials, not production DB/API keys loaded
+      // for the other checks from the shell or --env-file.
+      ...pickEnv(["PATH", "PATHEXT", "HOME", "USERPROFILE", "SystemRoot", "COMSPEC", "WINDIR",
+        "TMPDIR", "TEMP", "TMP", "CI", "GITHUB_ACTIONS", "LANG", "LC_ALL", "PLAYWRIGHT_BROWSERS_PATH"]),
+      ...pickEnv(SMOKE_CREDENTIALS),
+      SMOKE_READ_PATH: smokeReadPath,
+      PLAYWRIGHT_BASE_URL: smokeOrigin,
+      PRODUCTION_SMOKE_BASE_URL: smokeOrigin,
     },
   );
 }
