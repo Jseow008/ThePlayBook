@@ -1,3 +1,7 @@
+## 2026-12-15 | Landing introduction v6
+
+/tmp/netflux-home-20261212 on codex/landing-film-v6 from #439. Original 59-second v6 MP4 with retimed optional captions and existing lightweight poster. Verified byte identity, full audio and video decode, typecheck and two hero tests. Next step is required PR checks and squash auto-merge.
+
 ## 2026-12-14 | Responsive landing reader
 
 Local /tmp/netflux-home-20261212 on codex/landing-device-fit from 6af5ff73. Stacked tablet hero, section dropdown, increased reader height, conditional scroll fade, per-visit Aa settings, compact landscape preview and small phone spacing. 65 landing tests, typecheck and targeted lint passed. Checked reader widths at 11 viewport sizes, keyboard scroll end at 320px and preview at 844 × 390. No physical-device testing. Updated to main 56782bc5 after #433 and repeated all 65 landing tests, typecheck and targeted lint successfully. Ready for PR validation and production rollout.
