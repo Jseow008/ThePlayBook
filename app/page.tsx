@@ -1,3 +1,4 @@
+import { openingTitles } from "@/lib/landing-selection";
 import type { Metadata } from "next";
 import { demo } from "@/components/ui/landing/landingDemoContent";
 import type { BookAuthor } from "@/components/ui/landing/LandingAuthors";
@@ -87,12 +88,13 @@ async function LandingPageData() {
         .is("deleted_at", null),
       libraryCredits(publicSupabase),
       publicSupabase.from("content_item")
-        .select("id, title, cover_image_url")
+        .select(LANDING_SELECT)
         .eq("status", "verified")
         .is("deleted_at", null)
-        .in("id", sampleCoverIds),
+        .in("id", [...sampleCoverIds, ...openingTitles]),
     ]);
 
+  const opening = openingTitles.flatMap(id => demoBooks?.filter(item => item.id === id) ?? []);
   const demoSource = demoBooks?.find(book => book.id === demo.contentId);
   const sampleCovers = sampleCoverIds.flatMap(id => {
     const url = demoBooks?.find(book => book.id === id)?.cover_image_url;
@@ -101,13 +103,13 @@ async function LandingPageData() {
 
   return (
     <LandingPage
-      featuredItems={(popularItems || []) as ContentItem[]}
+      featuredItems={[...opening, ...(popularItems ?? []).filter(item => !opening.some(pick => pick.id === item.id))] as ContentItem[]}
       categories={(categoryStats as { category: string; count: number }[] | null) || []}
       totalContentCount={totalContent || 0}
       recentCount={recentCount}
       shows={shows}
       authors={authors}
-      demoSource={demoSource}
+      demoSource={demoSource && { title: demoSource.title, cover_image_url: demoSource.cover_image_url }}
       sampleCovers={sampleCovers}
     />
   );

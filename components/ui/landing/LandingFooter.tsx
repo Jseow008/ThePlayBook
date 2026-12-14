@@ -20,9 +20,12 @@ export function LandingCTA() {
   return (
     <div className={`${styles.wrap} ${styles.cta}`}>
       {items.length > 0 && <LandingTestimonials items={items} />}
-      <Link prefetch={false} href="/login" className={styles.primary}>
-        Create your free library <ArrowRight size={18} aria-hidden="true" />
-      </Link>
+      <section className={styles.closing} aria-labelledby="closing-title">
+        <h2 id="closing-title">You’ve explored ours. <em>Now build yours.</em></h2>
+        <Link prefetch={false} href="/login" className={styles.primary}>
+          Create your free library <ArrowRight size={18} aria-hidden="true" />
+        </Link>
+      </section>
     </div>
   );
 }

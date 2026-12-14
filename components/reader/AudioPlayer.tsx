@@ -7,7 +7,7 @@
  * Displays in the Reader header when audio is available.
  */
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useImperativeHandle, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Headphones, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
@@ -20,7 +20,12 @@ export interface AudioTimeChangeMetadata {
     source?: "hero-seek" | "mini-seek" | "skip";
 }
 
+export interface AudioControls {
+    seek: (seconds: number) => void;
+}
+
 interface AudioPlayerProps {
+    inlineControls?: Ref<AudioControls>;
     src: string;
     title?: string;
     mediaTitle?: string;
@@ -39,6 +44,7 @@ interface AudioPlayerProps {
 }
 
 export function AudioPlayer({
+    inlineControls,
     src,
     title,
     mediaTitle,
@@ -57,6 +63,15 @@ export function AudioPlayer({
 }: AudioPlayerProps) {
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const audioRef = useRef<HTMLAudioElement>(null);
+    useImperativeHandle(inlineControls, () => ({
+        seek(seconds) {
+            if (audioRef.current) audioRef.current.currentTime = seconds;
+        },
+    }), []);
+    useEffect(() => {
+        const audio = audioRef.current;
+        return () => { if (inlineControls) audio?.pause(); };
+    }, [inlineControls]);
     const hasAppliedInitialTimeRef = useRef(false);
     const [mounted, setMounted] = useState(false);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -347,7 +362,7 @@ export function AudioPlayer({
         ? `${miniPlayerTitle} by ${mediaAuthor.trim()}`
         : miniPlayerTitle;
     const hasResumableProgress = currentTime > 0 && duration > 0 && currentTime < duration;
-    const canShowMiniPlayer = mounted
+    const canShowMiniPlayer = !inlineControls && mounted
         && !isHeroPlayerVisible
         && !isNotesDrawerOpen
         && !isMiniPlayerDismissed
@@ -364,18 +379,18 @@ export function AudioPlayer({
 
     return (
         <div ref={playerContainerRef} className="relative overflow-hidden rounded-2xl bg-card/95 backdrop-blur-sm border border-border shadow-xl">
-            <audio ref={audioRef} src={src} preload={initialTimeSec > 0 ? "metadata" : "none"} />
+            <audio ref={audioRef} src={src} preload={inlineControls || initialTimeSec > 0 ? "metadata" : "none"} />
 
             {/* Header with label */}
-            <div className="flex items-center justify-center gap-2 px-4 py-2 border-b border-border bg-muted/30">
+            {!inlineControls && <div className="flex items-center justify-center gap-2 px-4 py-2 border-b border-border bg-muted/30">
                 <Headphones className="w-3.5 h-3.5 text-muted-foreground" />
                 <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                     {title || "Listen to this summary"}
                 </span>
-            </div>
+            </div>}
 
             {/* Player controls */}
-            <div className="flex items-center gap-4 px-5 py-4">
+            <div className={cn("flex items-center", inlineControls ? "gap-2 p-2 sm:gap-4 sm:p-3" : "gap-4 px-5 py-4")}>
                 {/* Play/Pause Button */}
                 <button
                     onClick={togglePlay}

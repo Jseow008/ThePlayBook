@@ -28,6 +28,7 @@ import {
 
 interface ContentCardProps {
     item: ContentItem;
+    onPreview?: (link: HTMLAnchorElement) => void;
     showCompletedBadge?: boolean;
     showUserCompletionBadge?: boolean;
     onRemove?: (id: string) => void;
@@ -188,6 +189,7 @@ function InteractiveContentCard(props: ContentCardProps) {
 
 function BaseContentCard({
     item,
+    onPreview,
     showCompletedBadge = false,
     onRemove,
     removeLabel = "Remove from list",
@@ -333,7 +335,13 @@ function BaseContentCard({
             "content-card-title-container content-card-motion-surface group relative block w-full overflow-hidden rounded-md bg-card ring-1 ring-transparent transition-[transform,box-shadow] duration-300 max-md:active:scale-[0.98] max-md:active:ring-white/30 max-md:active:shadow-[0_8px_20px_rgba(0,0,0,0.38)] max-md:duration-150 md:hover:z-10 md:hover:-translate-y-1 md:hover:ring-white/15 md:hover:shadow-[0_14px_32px_rgba(0,0,0,0.42)] md:group-focus-within:z-10 md:group-focus-within:-translate-y-1 md:group-focus-within:ring-white/15 md:group-focus-within:shadow-[0_14px_32px_rgba(0,0,0,0.42)] motion-reduce:active:scale-100 motion-reduce:transition-none",
             CONTENT_CARD_ASPECT_CLASS
         )}>
-            <Link prefetch={prefetchOnIntent ? null : false} href={href} className="absolute inset-0 z-10 rounded-md focus-ring">
+            <Link prefetch={!onPreview && prefetchOnIntent ? null : false} href={href}
+                onClick={onPreview ? event => {
+                    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                    event.preventDefault();
+                    onPreview(event.currentTarget);
+                } : undefined}
+                className="absolute inset-0 z-10 rounded-md focus-ring">
                 <span className="sr-only">{linkLabel}</span>
             </Link>
 

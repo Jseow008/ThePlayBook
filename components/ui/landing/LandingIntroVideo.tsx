@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRef, useState } from "react";
 import { ArrowRight, CirclePlay, RotateCcw, X } from "lucide-react";
 import { captureAnalyticsEvent } from "@/lib/analytics";
@@ -11,7 +12,7 @@ export interface IntroFilm {
   captions: string;
 }
 
-export function LandingIntroVideo({ film }: { film: IntroFilm }) {
+export function LandingIntroVideo({ film, demoHref }: { film: IntroFilm; demoHref: string }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [state, setState] = useState<"closed" | "playing" | "ended" | "error">("closed");
   const started = useRef(false);
@@ -36,7 +37,7 @@ export function LandingIntroVideo({ film }: { film: IntroFilm }) {
           <X aria-hidden="true" />
         </button>
         {state === "error" && (
-          <p>The introduction could not load. <a href="#how-it-works" onClick={() => dialog.current?.close()}>Try the demo</a></p>
+          <p>The introduction could not load. <a href={demoHref} onClick={() => dialog.current?.close()}>Try the demo</a></p>
         )}
         {state === "playing" && (
           <video aria-label="Netflux introduction" src={film.src} poster={film.poster} controls playsInline autoPlay
@@ -55,11 +56,16 @@ export function LandingIntroVideo({ film }: { film: IntroFilm }) {
         )}
         {state === "ended" && (
           <div className={styles.filmEnd}>
-            <h2>Now, <em>try it yourself.</em></h2>
-            <a className={styles.primary} href="#how-it-works" ref={link => link?.focus({ preventScroll: true })}
-              onClick={() => dialog.current?.close()}>
-              Try the interactive demo <ArrowRight size={16} aria-hidden="true" />
-            </a>
+            <h2>Ready to <em>explore?</em></h2>
+            <div className={styles.filmActions}>
+              <a className={styles.primary} href={demoHref} ref={link => link?.focus({ preventScroll: true })}
+                onClick={() => dialog.current?.close()}>
+                Try it yourself <ArrowRight size={16} aria-hidden="true" />
+              </a>
+              <Link className={styles.secondary} href="/browse" prefetch={false} onClick={() => dialog.current?.close()}>
+                Explore the library <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
             <button type="button" onClick={start}>
               <RotateCcw size={15} aria-hidden="true" /> Replay video
             </button>

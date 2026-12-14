@@ -31,27 +31,29 @@ interface LandingPageProps {
 }
 
 export function LandingPage({ featuredItems, categories, totalContentCount, recentCount, demoSource, sampleCovers, shows = [], authors = [] }: LandingPageProps) {
-  const hasLibrary = featuredItems.length > 0 || shows.length > 0 || authors.length > 0;
+  const hasDiscovery = featuredItems.length > 0;
   return (
     <div className={`${headline.variable} ${styles.page}`}>
       <LandingHeader />
       <LandingSections>
-        <HeroSection hasLibrary={hasLibrary} />
-        {hasLibrary && (
+        <HeroSection hasDiscovery={hasDiscovery} />
+        {hasDiscovery && (
           <section id="featured-reads" className={`${styles.wrap} ${styles.discovery}`} aria-label="Explore the library">
-            {featuredItems.length > 0 && (
-              <LandingDiscovery
-                items={featuredItems}
-                categories={getCuratedCategories(categories)}
-                totalContentCount={totalContentCount}
-                recentCount={recentCount}
-              />
-            )}
-            {shows.length > 0 && <LandingPodcasts shows={shows} standalone={!featuredItems.length} />}
-            {authors.length > 0 && <LandingAuthors authors={authors} standalone={!featuredItems.length} />}
+            <LandingDiscovery
+              items={featuredItems}
+              categories={getCuratedCategories(categories)}
+              totalContentCount={totalContentCount}
+              recentCount={recentCount}
+            />
           </section>
         )}
         <LandingProductDemo source={demoSource} sampleCovers={sampleCovers} />
+        {(shows.length > 0 || authors.length > 0) && (
+          <div className={`${styles.wrap} ${styles.directory}`}>
+            {shows.length > 0 && <LandingPodcasts shows={shows} standalone />}
+            {authors.length > 0 && <LandingAuthors authors={authors} standalone />}
+          </div>
+        )}
         <LandingCTA />
       </LandingSections>
       <LandingFooter />
