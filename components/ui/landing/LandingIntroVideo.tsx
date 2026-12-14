@@ -8,6 +8,7 @@ import styles from "./LandingPage.module.css";
 
 export interface IntroFilm {
   src: string;
+  duration: string;
   poster: string;
   captions: string;
 }
@@ -30,7 +31,7 @@ export function LandingIntroVideo({ film, demoHref }: { film: IntroFilm; demoHre
       }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={film.poster} alt="" width={1280} height={720} fetchPriority="high" />
-        <span><CirclePlay size={20} aria-hidden="true" /> Watch the introduction <small>0:48</small></span>
+        <span><CirclePlay size={20} aria-hidden="true" /> Watch the introduction <small>{film.duration}</small></span>
       </button>
       <dialog className={styles.film} ref={dialog} aria-label="Introducing Netflux" onClose={() => setState("closed")}>
         <button type="button" aria-label="Close introduction" onClick={() => dialog.current?.close()}>

@@ -19,9 +19,10 @@ export function LandingHeader() {
 }
 
 const introduction: IntroFilm = {
-  src: "/films/intro-v4.mp4",
+  src: "/films/intro-v6.mp4",
+  duration: "0:59",
   poster: "/films/intro-v4.webp",
-  captions: "/films/intro-v4.vtt",
+  captions: "/films/intro-v6.vtt",
 };
 
 export function HeroSection({ hasDiscovery }: { hasDiscovery?: boolean }) {

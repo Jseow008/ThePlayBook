@@ -15,7 +15,7 @@ describe("Landing hero", () => {
     expect(screen.getByText("Read or listen to summaries of books, podcasts and sermons. Build a personal library of highlights, notes and ideas you can ask questions about.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Explore the library" })).toHaveAttribute("href", "/browse");
     expect(screen.getByRole("link", { name: "Try it yourself" })).toHaveAttribute("href", "#how-it-works");
-    expect(screen.getByRole("button", { name: /Watch the introduction/ }).querySelector("img")).toHaveAttribute("src", "/films/intro-v4.webp");
+    expect(screen.getByRole("button", { name: "Watch the introduction 0:59" }).querySelector("img")).toHaveAttribute("src", "/films/intro-v4.webp");
   });
 
   it("only mounts the captioned film on request and releases it on close", () => {
@@ -26,10 +26,10 @@ describe("Landing hero", () => {
     expect(container.querySelector("video")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Watch/ }));
     const captions = container.querySelector('track[kind="captions"][srclang="en"]');
-    expect(captions).toHaveAttribute("src", "/films/intro-v4.vtt");
+    expect(captions).toHaveAttribute("src", "/films/intro-v6.vtt");
     expect(captions).not.toHaveAttribute("default");
     const video = container.querySelector("video")!;
-    expect(video).toHaveAttribute("src", "/films/intro-v4.mp4");
+    expect(video).toHaveAttribute("src", "/films/intro-v6.mp4");
     fireEvent.click(screen.getByRole("button", { name: "Close introduction" }));
     expect(container.querySelector("video")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: /Watch/ }));
