@@ -9,15 +9,22 @@ concurrency:
   group: process-notification-queue
   cancel-in-progress: false
 
+permissions: {}
+
 jobs:
   process-notification-queue:
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected)
+    permissions: {}
     runs-on: ubuntu-latest
     timeout-minutes: 3
 
     steps:
       - name: Trigger request notification outbox
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
+          test -n "$CRON_SECRET"
           curl --fail --show-error --silent \
             --max-time 60 \
             -X GET "https://www.netflux.blog/api/admin/request-notifications/process" \
-            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}"
+            -H "Authorization: Bearer $CRON_SECRET"

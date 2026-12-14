@@ -261,7 +261,14 @@ Application gate:
 
 1. Create a synthetic confirmed admin profile, one synthetic verified content item, and its synthetic segment in the candidate only.
 2. Build the application with candidate Supabase public and service credentials.
-3. Start the production build on an isolated port and run `tests/e2e/production-smoke.spec.ts` with all optional smoke variables present.
+3. Start the production build on an isolated port bound to loopback. Supply the disposable candidate `SMOKE_ADMIN_EMAIL`, `SMOKE_ADMIN_PASSWORD`, `HEALTH_CHECK_SECRET` and `SMOKE_READ_PATH` through the approved local environment. Do not load production secrets or set `PRODUCTION_SMOKE_BASE_URL` for this rehearsal. Explicitly select the loopback form-submission rehearsal:
+
+   ```bash
+   PRODUCTION_SMOKE_LOCAL=1 PLAYWRIGHT_BASE_URL=http://127.0.0.1:4310 \
+     npx playwright test tests/e2e/production-smoke.spec.ts --project=desktop-chromium --reporter=line
+   ```
+
+   Keep the candidate's existing loopback forwarded-host/client-IP setup if needed for its callback and admin gates (see the [previous built-app rehearsal](./CONTENT_CONTINUITY.md)); do not bypass the gates or change production IP rules.
 4. Require all seven checks: login, missing-code callback, browse, public read, anonymous admin denial, authenticated admin RBAC, and shallow/detailed health.
 5. Run repository typecheck and targeted lint for any changed verification code.
 
@@ -705,7 +712,7 @@ Supabase advisor results are an audit signal, not the real-time PR blocker, beca
 
 #### Production Verification Checklist
 
-Before production promotion, run the full checklist against the exact deployment URL:
+Before production promotion, an approved operator must run the full checklist from an allowed network against the exact, independently verified HTTPS deployment origin. Use production smoke credentials only on `https://www.netflux.blog` or a deployment explicitly approved to receive them; use separate credentials for unrelated previews.
 
 ```bash
 npm run verify:production -- --env-file <production-env> --base-url https://<deployment-domain>
@@ -721,11 +728,20 @@ Required production verification environment:
 - `HEALTH_CHECK_SECRET`
 - `SMOKE_ADMIN_EMAIL`
 - `SMOKE_ADMIN_PASSWORD`
-- `SMOKE_READ_PATH`, set to a known public `/read/...` or `/preview/...` path
+- `SMOKE_READ_PATH`, set to a known public `/read/...` or `/preview/...` pathname, without a query or fragment
+- The real production launch configuration required by `npm run validate:launch-env`, supplied through the approved operator environment or env file
 
-The same checklist can be run from GitHub Actions through the manual `Security Gates` workflow by providing `base_url`. The manual production job also runs Gitleaks and uses repository secrets plus the `SMOKE_READ_PATH` repository variable.
+For **live** verification in GitHub Actions, dispatch `Security Gates` from protected `main` and set `base_url` to `https://www.netflux.blog`. Leave the input empty to skip all three production jobs. First verify the production alias points to the intended release commit. A successful run checks the site currently serving that alias and cannot by itself establish which revision is live.
 
-Admin path protection must be validated two ways: unauthenticated `/admin` access must redirect or be denied by the platform, and an admin smoke account from an allowed network must reach the admin dashboard. If the platform intentionally blocks the GitHub runner IP, run `npm run verify:production` from an allowed network before promotion.
+1. Set the non-sensitive repository variable `SMOKE_READ_PATH` to a known public read or preview pathname. The `production-public` job validates the origin and path, scans for secrets and exercises public pages without production credentials.
+2. The `production-database` job checks migration parity, SQL permissions and Supabase advisors after the public checks pass. Store `PRODUCTION_VERIFY_SUPABASE_DB_URL`, `PRODUCTION_VERIFY_SUPABASE_ACCESS_TOKEN` and `PRODUCTION_VERIFY_SUPABASE_PROJECT_REF` only in the `production-database` environment.
+3. After both jobs pass, `production-verification` checks admin login and detailed health. Store `PRODUCTION_SMOKE_HEALTH_CHECK_SECRET`, `PRODUCTION_SMOKE_ADMIN_EMAIL` and `PRODUCTION_SMOKE_ADMIN_PASSWORD` only in the `production-verification` environment.
+
+Before enabling live dispatch, provision both environments in GitHub, restrict deployments to `main`, require an independent reviewer, disable self-review and verify the protections and secret scopes. Workflow names alone do not configure these rules. Check existing secret consumers before retiring duplicate credentials. If the environments are unavailable, use the approved operator procedure. Live dispatch supplements the required CI jobs and the exact-deployment checklist above.
+
+Full CI and nightly runs also execute `npx playwright test --config=playwright.compiled.config.ts` after `npm run build` with disposable local Supabase data. Install Chromium and WebKit first. This suite runs the landing and Browse, Preview and Read journeys against `next start` on `127.0.0.1:3100`. It ignores `PLAYWRIGHT_BASE_URL` and refuses to reuse a running server. The existing development-server matrix runs separately. Both HTML reports are retained as workflow artifacts.
+
+Admin path protection must be validated two ways: unauthenticated `/admin` access must redirect or be denied by the platform, and an admin smoke account from an allowed network must reach the dashboard. The browser smoke checks that the admin form renders, uses a no-redirect POST to the form's actual login API, and visits `/admin` with the returned session. It deliberately does not type credentials into or submit the browser form. The authorized detailed-health request also refuses redirects and must show database readiness. If the platform intentionally blocks the GitHub runner IP, use the approved operator procedure from an allowed network before promotion.
 
 #### Security Observability
 
@@ -818,7 +834,7 @@ Current consumer inventory and rollout state, verified without recording values 
 - `lib/supabase/admin.ts` is the single application constructor for elevated access. It reads `SUPABASE_SERVICE_KEY` only in server code and disables session persistence and refresh behavior.
 - Vercel project `netflux` defines `SUPABASE_SERVICE_KEY` only for Production. Production uses the dedicated Supabase secret key `vercel_production_20260727`; Preview and Development omit elevated access and fail closed. The production deployment for reviewed main commit `0947254` was rebuilt as `dpl_DXv2HThaTF4rmftnKGeGd4zTja2q`, reached `READY`, received the public aliases, and passed shallow health, detailed readiness, database-connectivity, and no-match privileged-RPC probes.
 - The trusted local `.env.local` contains the required Supabase variable names. Local copies must be updated manually on each approved operator machine and must never be committed.
-- `.github/workflows/security.yml` references `SUPABASE_SERVICE_KEY`, `SUPABASE_ACCESS_TOKEN`, `SUPABASE_PROJECT_REF`, and `SUPABASE_DB_URL` for manual production verification. No matching repository, Preview-environment, or Production-environment GitHub secrets were listed on 2026-07-26, so that job must not be considered credential-ready until custody and environment binding are deliberately configured.
+- `.github/workflows/security.yml` does not need `SUPABASE_SERVICE_KEY` for the manual live production job. See the [production verification checklist](#production-verification-checklist) for its separate environment-only SQL, advisor, and smoke credentials. The 2026-07-26 inventory does not establish the job's current GitHub configuration.
 - The repository contains no Supabase Edge Function implementation. Before every rotation, still inspect the Supabase Dashboard for externally configured Edge Functions, Database Webhooks, Vault entries, and integrations that are not represented in Git.
 - The legacy JWT-based `service_role` key remains enabled as a rollback and approved-local-consumer safeguard. Do not disable it until local/operator copies, immutable older deployments, and any Dashboard-only consumers have been audited or migrated. Its continued availability does not restore the Vercel Preview/Development environment-variable scopes removed on 2026-07-27.
 
@@ -849,11 +865,7 @@ Use this sequence for planned migration from the legacy `service_role` key or ro
    npx vercel env rm SUPABASE_SERVICE_KEY development
    ```
 
-6. If manual GitHub production verification is enabled, update the approved GitHub secret through an interactive secret prompt. The current workflow does not bind its production job to a GitHub Environment; fix that ownership boundary before relying on environment-scoped secrets. Do not add production credentials to pull-request jobs.
-
-   ```bash
-   gh secret set SUPABASE_SERVICE_KEY --repo Jseow008/ThePlayBook
-   ```
+6. Do not add this application service key to GitHub for manual live production verification or for pull-request jobs. The manual job uses only the environment-scoped credentials in the [production verification checklist](#production-verification-checklist).
 
 7. Update approved local/operator copies. Never use `vercel env pull` without first preserving unrelated local-only values because it replaces the destination file.
 8. Rebuild/redeploy the current known-good production commit so the new environment value reaches a new deployment. Confirm that the commit already passed `validate` and `Security Validation`; do not promote an unchecked commit merely to rotate a key.

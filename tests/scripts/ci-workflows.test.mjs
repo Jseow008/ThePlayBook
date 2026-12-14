@@ -98,3 +98,22 @@ it('configures the disposable restricted snapshot worker before build and browse
   expect(applies(steps[setup], 'success', { run_full: 'false' })).toBe(false);
   expect(applies(steps[setup], 'failure', {})).toBe(true);
 });
+
+it.each([
+  ['CI', ci.jobs.validate.steps, 'Test (E2E)'],
+  ['nightly', nightly.jobs['responsive-e2e'].steps, 'Full responsive E2E'],
+])('tests the compiled app before the existing %s browser suite', (_, steps, original) => {
+  const index = (name) => steps.findIndex(step => step.name === name);
+  const build = index('Build');
+  const install = index('Install Playwright Browsers');
+  const compiled = index('Test compiled public journeys');
+  expect(build).toBeGreaterThan(0);
+  expect(install).toBeGreaterThan(build);
+  expect(steps[install].run).toContain('install --with-deps chromium webkit');
+  expect(compiled).toBeGreaterThan(install);
+  expect(compiled).toBeLessThan(index(original));
+  expect(steps[compiled].if).toBe(steps[build].if);
+  expect(steps[compiled].env).toEqual(steps[build].env);
+  expect(steps[compiled].run).toBe('npx playwright test --config=playwright.compiled.config.ts');
+  expect(steps[index('Upload Playwright Report')].with.path).toContain('playwright-report-compiled/');
+});

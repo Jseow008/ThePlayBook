@@ -1,11 +1,35 @@
 import { expect, test } from "@playwright/test";
 
-const adminEmail = process.env.SMOKE_ADMIN_EMAIL?.trim();
-const adminPassword = process.env.SMOKE_ADMIN_PASSWORD?.trim();
-const healthSecret = process.env.HEALTH_CHECK_SECRET?.trim();
-const readPath = process.env.SMOKE_READ_PATH?.trim();
+import {
+  guardSmokeBrowserRoute,
+  resolveSmokeMode,
+  parseSmokeReadPath,
+  SMOKE_CREDENTIALS,
+} from "../../scripts/production-smoke-policy.cjs";
+
+const readPath = process.env.SMOKE_READ_PATH;
+
+function smokeMode(baseURL: string | undefined) {
+  return resolveSmokeMode({
+    liveOrigin: process.env.PRODUCTION_SMOKE_BASE_URL,
+    localRehearsal: process.env.PRODUCTION_SMOKE_LOCAL,
+    githubActions: process.env.GITHUB_ACTIONS,
+    baseUrl: baseURL,
+  });
+}
+
+// Traces and screenshots can include credentials or session cookies. Blocking
+// service workers makes network interception effective in the admin context.
+test.use({ trace: "off", screenshot: "off", video: "off", serviceWorkers: "block" });
 
 test.describe("Production smoke checks", () => {
+  test.beforeAll(({ baseURL }) => {
+    if (smokeMode(baseURL).mode === "public") return;
+    parseSmokeReadPath(readPath);
+    const missing = SMOKE_CREDENTIALS.filter((name) => !process.env[name]?.trim());
+    if (missing.length) throw new Error(`Missing production smoke credentials: ${missing.join(", ")}.`);
+  });
+
   test("login page renders", async ({ page }) => {
     await page.goto("/login");
 
@@ -31,15 +55,15 @@ test.describe("Production smoke checks", () => {
     ).toBeVisible();
   });
 
-  test("public read page renders", async ({ page }) => {
+  test("public read page renders", async ({ page, baseURL }) => {
     test.skip(
       !readPath,
       "Set SMOKE_READ_PATH to a known public read or preview path.",
     );
 
-    const normalizedPath = readPath!.startsWith("/")
-      ? readPath!
-      : `/${readPath}`;
+    const normalizedPath = smokeMode(baseURL).mode === "public"
+      ? `/${readPath!.trim().replace(/^\/+/, "")}`
+      : parseSmokeReadPath(readPath);
     const response = await page.goto(normalizedPath);
 
     expect(response?.ok()).toBe(true);
@@ -48,60 +72,79 @@ test.describe("Production smoke checks", () => {
     ).toBeVisible();
   });
 
-  test("admin access is denied without a session", async ({ page }) => {
+  test("admin access is denied without a session", async ({ page, baseURL }) => {
     const response = await page.goto("/admin");
     const status = response?.status() ?? 0;
-    const currentUrl = page.url();
+    const currentUrl = new URL(page.url());
 
+    expect(currentUrl.origin).toBe(new URL(baseURL!).origin);
     const deniedAtPlatform = [401, 403, 404].includes(status);
-    const redirectedToLogin = /\/admin-login|\/login/.test(currentUrl);
+    const redirectedToLogin = ["/admin-login", "/login"].includes(currentUrl.pathname);
 
     expect(deniedAtPlatform || redirectedToLogin).toBe(true);
-    await expect(
-      page.getByRole("heading", { name: /content dashboard/i }),
-    ).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Admin Dashboard", exact: true })).toHaveCount(0);
   });
 
-  test("admin access is allowed for an admin session", async ({ page }) => {
-    test.skip(
-      !adminEmail || !adminPassword,
-      "Set SMOKE_ADMIN_EMAIL and SMOKE_ADMIN_PASSWORD to verify admin access.",
-    );
+  test("admin access is allowed for an admin session", { tag: "@authenticated" }, async ({ page, baseURL }) => {
+    const { origin, mode } = smokeMode(baseURL);
+    test.skip(!origin, "Use the explicit live or synthetic loopback smoke entry point for admin sign-in.");
+    await page.context().route("**/*", (route) => guardSmokeBrowserRoute(route, origin!));
 
-    await page.goto("/admin-login");
-    await page.waitForLoadState("networkidle");
-    await page.getByPlaceholder("Email address").fill(adminEmail!);
-    await page.getByPlaceholder("Password").fill(adminPassword!);
-    await page.getByRole("button", { name: /sign in/i }).click();
+    await page.goto(`${origin}/admin-login`);
+    await expect(page).toHaveURL(`${origin}/admin-login`);
+    const emailInput = page.getByPlaceholder("Email address");
+    const passwordInput = page.getByPlaceholder("Password");
+    const submit = page.getByRole("button", { name: /sign in/i });
+    await expect(emailInput).toBeVisible();
+    await expect(passwordInput).toBeVisible();
+    await expect(submit).toBeVisible();
 
-    await page.waitForURL(/\/admin(\/)?$/, { timeout: 30_000 });
-    await expect(
-      page.getByRole("heading", { name: /content dashboard|admin/i }),
-    ).toBeVisible();
+    if (mode === "loopback") {
+      // Exercise actual form submission only with the disposable local fixture.
+      await emailInput.fill(process.env.SMOKE_ADMIN_EMAIL!.trim());
+      await passwordInput.fill(process.env.SMOKE_ADMIN_PASSWORD!);
+      await submit.click();
+    } else {
+      // Do not put live credentials in the DOM or follow a login POST redirect.
+      // page.request talks to the same API as the form and shares its cookie jar.
+      const loginStatus = await page.request.post(`${origin}/api/admin-login`, {
+        data: {
+          email: process.env.SMOKE_ADMIN_EMAIL?.trim(),
+          password: process.env.SMOKE_ADMIN_PASSWORD,
+        },
+        maxRedirects: 0,
+      }).then((response) => response.status(), () => null);
+      expect(loginStatus, "Admin login must return HTTP 200 without redirecting").toBe(200);
+      await page.goto(`${origin}/admin`);
+    }
+    await expect(page).toHaveURL(`${origin}/admin`);
+    await expect(page.getByRole("heading", { name: "Admin Dashboard", exact: true })).toBeVisible();
   });
 
-  test("health endpoint exposes shallow and authorized detailed status", async ({
-    request,
+  test("health endpoint exposes shallow and authorized detailed status", { tag: "@authenticated" }, async ({
+    request, baseURL,
   }) => {
-    test.skip(
-      !healthSecret,
-      "Set HEALTH_CHECK_SECRET to verify detailed health status.",
-    );
+    const { origin } = smokeMode(baseURL);
+    test.skip(!origin, "Use the explicit live or synthetic loopback smoke entry point for detailed health.");
+    const healthUrl = `${origin}/api/health`;
 
-    const shallow = await request.get("/api/health");
+    const shallow = await request.get(healthUrl, { maxRedirects: 0 });
     expect(shallow.ok()).toBe(true);
     await expect(await shallow.json()).toEqual(
       expect.objectContaining({ status: "ok" }),
     );
 
-    const detailed = await request.get("/api/health", {
+    const detailed = await request.get(healthUrl, {
       headers: {
-        "x-health-check-secret": healthSecret!,
+        "x-health-check-secret": process.env.HEALTH_CHECK_SECRET!.trim(),
       },
-    });
-    expect(detailed.ok()).toBe(true);
-    await expect(await detailed.json()).toEqual(
-      expect.objectContaining({ status: "ok" }),
-    );
+      maxRedirects: 0,
+    }).catch(() => null);
+    expect(detailed?.status(), "Detailed health must return HTTP 200 without redirecting").toBe(200);
+    const details = await detailed?.json().catch(() => null);
+    expect(
+      details?.status === "ok" && details?.database === "reachable" && Boolean(details?.readiness),
+      "The authenticated response must include database readiness, not only shallow status",
+    ).toBe(true);
   });
 });

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       base_url:
-        description: Production or preview URL for full pre-production browser smoke verification
+        description: Set to https://www.netflux.blog to opt into live production verification on main
         required: false
         type: string
   schedule:
@@ -18,6 +18,8 @@ on:
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions: {}
 
 jobs:
   security-gate:
@@ -53,17 +55,19 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -100,12 +104,13 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >> "$GITHUB_ENV"
           mkdir -m 700 "$DOCKER_CONFIG"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
 
       - name: Setup local Supabase
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false'
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
         run: |
           set -o pipefail
 
@@ -138,6 +143,20 @@ jobs:
             --override-name auth.service_role_key=DB107_SUPABASE_SERVICE_ROLE_KEY \
             | sed -nE 's/^(DB107_(ADMIN_DATABASE_URL|SUPABASE_URL|SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY))="(.*)"$/\1=\3/p' \
             >> "$GITHUB_ENV"
+
+      - name: Record image identities and remove registry credentials
+        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false')
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
+        run: |
+          set -euo pipefail
+          test "$DOCKER_CONFIG" = "$RUNNER_TEMP/netflux-supabase-docker"
+          if [ -d "$DOCKER_CONFIG" ]; then
+            docker image ls --digests --filter 'reference=ghcr.io/supabase/*' --format '{{.Repository}}:{{.Tag}} {{.Digest}}' || true
+            docker logout ghcr.io || true
+            rm -rf -- "$DOCKER_CONFIG"
+            test ! -e "$DOCKER_CONFIG"
+          fi
 
       - name: Supabase SQL drift checks
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false'
@@ -183,7 +202,7 @@ jobs:
 
       - name: Retain personal retrieval evidence
         if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false')
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: personal-retrieval-quality-${{ github.sha }}
           path: |
@@ -195,20 +214,6 @@ jobs:
       - name: Security route and static tests
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
         run: npm run test:security
-
-      - name: Record image identities and remove registry credentials
-        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false')
-        env:
-          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
-        run: |
-          set -euo pipefail
-          test "$DOCKER_CONFIG" = "$RUNNER_TEMP/netflux-supabase-docker"
-          if [ -d "$DOCKER_CONFIG" ]; then
-            docker image ls --digests --filter 'reference=ghcr.io/supabase/*' --format '{{.Repository}}:{{.Tag}} {{.Digest}}' || true
-            docker logout ghcr.io || true
-            rm -rf -- "$DOCKER_CONFIG"
-            test ! -e "$DOCKER_CONFIG"
-          fi
 
   catalog-search-evidence:
     if: github.event_name != 'schedule'
@@ -229,12 +234,13 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -256,12 +262,13 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >> "$GITHUB_ENV"
           mkdir -m 700 "$DOCKER_CONFIG"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
 
       - name: Prepare disposable Supabase
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false'
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
         run: |
           node scripts/start-supabase-ci.mjs
           npx supabase db reset
@@ -272,21 +279,6 @@ jobs:
             --override-name auth.service_role_key=DB107_SUPABASE_SERVICE_ROLE_KEY \
             | sed -nE 's/^(DB107_(ADMIN_DATABASE_URL|SUPABASE_URL|SUPABASE_ANON_KEY|SUPABASE_SERVICE_ROLE_KEY))="(.*)"$/\1=\3/p' \
             >> "$GITHUB_ENV"
-
-      - name: Run catalog search evidence
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false'
-        env:
-          CATALOG_SEARCH_PERFORMANCE: "1"
-          CATALOG_SEARCH_EVIDENCE_PATH: ${{ runner.temp }}/catalog-search-evidence.json
-        run: npm run database:catalog-search-runtime
-
-      - name: Retain catalog search evidence
-        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false')
-        uses: actions/upload-artifact@v4
-        with:
-          name: catalog-search-evidence-${{ github.sha }}
-          path: ${{ runner.temp }}/catalog-search-evidence.json
-          if-no-files-found: error
 
       - name: Record image identities and remove registry credentials
         if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false')
@@ -301,6 +293,21 @@ jobs:
             rm -rf -- "$DOCKER_CONFIG"
             test ! -e "$DOCKER_CONFIG"
           fi
+
+      - name: Run catalog search evidence
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false'
+        env:
+          CATALOG_SEARCH_PERFORMANCE: "1"
+          CATALOG_SEARCH_EVIDENCE_PATH: ${{ runner.temp }}/catalog-search-evidence.json
+        run: npm run database:catalog-search-runtime
+
+      - name: Retain catalog search evidence
+        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_database != 'false')
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: catalog-search-evidence-${{ github.sha }}
+          path: ${{ runner.temp }}/catalog-search-evidence.json
+          if-no-files-found: error
 
   search-baseline-evidence:
     if: github.event_name == 'workflow_dispatch'
@@ -317,12 +324,13 @@ jobs:
 
     steps:
       - name: Checkout evidence runner
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -337,11 +345,12 @@ jobs:
           GHCR_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          printf 'DOCKER_CONFIG=%s\n' "$DOCKER_CONFIG" >> "$GITHUB_ENV"
           mkdir -m 700 "$DOCKER_CONFIG"
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
 
       - name: Start disposable Supabase
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
         run: |
           node scripts/start-supabase-ci.mjs
           npx supabase status -o env \
@@ -350,6 +359,20 @@ jobs:
             --override-name auth.anon_key=DB107_SUPABASE_ANON_KEY \
             | sed -nE 's/^(DB107_(ADMIN_DATABASE_URL|SUPABASE_URL|SUPABASE_ANON_KEY))="(.*)"$/\1=\3/p' \
             >> "$GITHUB_ENV"
+
+      - name: Record image identities and remove registry credentials
+        if: always()
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
+        run: |
+          set -euo pipefail
+          test "$DOCKER_CONFIG" = "$RUNNER_TEMP/netflux-supabase-docker"
+          if [ -d "$DOCKER_CONFIG" ]; then
+            docker image ls --digests --filter 'reference=ghcr.io/supabase/*' --format '{{.Repository}}:{{.Tag}} {{.Digest}}' || true
+            docker logout ghcr.io || true
+            rm -rf -- "$DOCKER_CONFIG"
+            test ! -e "$DOCKER_CONFIG"
+          fi
 
       - name: Execute frozen baseline
         env:
@@ -368,67 +391,125 @@ jobs:
 
       - name: Retain baseline result record
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: search-baseline-v1-142a84e
           path: ${{ runner.temp }}/search-baseline-v1.json
           if-no-files-found: error
 
-      - name: Record image identities and remove registry credentials
-        if: always()
-        env:
-          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
-        run: |
-          set -euo pipefail
-          test "$DOCKER_CONFIG" = "$RUNNER_TEMP/netflux-supabase-docker"
-          if [ -d "$DOCKER_CONFIG" ]; then
-            docker image ls --digests --filter 'reference=ghcr.io/supabase/*' --format '{{.Repository}}:{{.Tag}} {{.Digest}}' || true
-            docker logout ghcr.io || true
-            rm -rf -- "$DOCKER_CONFIG"
-            test ! -e "$DOCKER_CONFIG"
-          fi
-
-  production-verification:
-    if: github.event_name == 'workflow_dispatch' && inputs.base_url != ''
-    name: Production Verification
+  production-public:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.base_url != ''
+    name: Public production smoke
     runs-on: ubuntu-latest
+    outputs:
+      origin: ${{ steps.production-target.outputs.origin }}
+      read_path: ${{ steps.production-target.outputs.read_path }}
+    permissions:
+      contents: read
     timeout-minutes: 35
-
-    env:
-      NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
-      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-      NEXT_PUBLIC_SITE_URL: ${{ inputs.base_url }}
-      NEXT_PUBLIC_APP_URL: ${{ inputs.base_url }}
-      OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-      UPSTASH_REDIS_REST_URL: ${{ secrets.UPSTASH_REDIS_REST_URL }}
-      UPSTASH_REDIS_REST_TOKEN: ${{ secrets.UPSTASH_REDIS_REST_TOKEN }}
-      NEXT_PUBLIC_SENTRY_DSN: ${{ secrets.NEXT_PUBLIC_SENTRY_DSN }}
-      HEALTH_CHECK_SECRET: ${{ secrets.HEALTH_CHECK_SECRET }}
-      ADMIN_ALLOWED_IPS: ${{ secrets.ADMIN_ALLOWED_IPS }}
-      ANONYMOUS_ACTIVITY_SECRET: ${{ secrets.ANONYMOUS_ACTIVITY_SECRET }}
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      SMOKE_ADMIN_EMAIL: ${{ secrets.SMOKE_ADMIN_EMAIL }}
-      SMOKE_ADMIN_PASSWORD: ${{ secrets.SMOKE_ADMIN_PASSWORD }}
-      SMOKE_READ_PATH: ${{ vars.SMOKE_READ_PATH }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
-
-      - name: Run Gitleaks
-        uses: gitleaks/gitleaks-action@v2
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Validate production smoke target
+        id: production-target
+        env:
+          REQUESTED_PRODUCTION_ORIGIN: ${{ inputs.base_url }}
+          SMOKE_READ_PATH: ${{ vars.SMOKE_READ_PATH }}
+        run: node scripts/production-smoke-policy.cjs
+
+      - name: Run Gitleaks
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_ENABLE_COMMENTS: "false"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Run unauthenticated production checks
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ steps.production-target.outputs.origin }}
+          SMOKE_READ_PATH: ${{ steps.production-target.outputs.read_path }}
+        run: npx playwright test tests/e2e/production-smoke.spec.ts --project=desktop-chromium --reporter=line --grep-invert @authenticated
+
+  production-database:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.base_url != ''
+    name: Production database verification
+    needs: production-public
+    runs-on: ubuntu-latest
+    environment: production-database
+    permissions:
+      contents: read
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Verify production migration parity and SQL security
+        env:
+          SUPABASE_DB_URL: ${{ secrets.PRODUCTION_VERIFY_SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          test -n "$SUPABASE_DB_URL" || { echo "Production verification database secret is not configured."; exit 1; }
+          npm run check:migration-versions -- --remote
+          npm run security:admin-rpc-acls
+          npm run security:function-acls
+          npm run security:embedding-table-reads
+          npm run security:storage-bucket-listing
+          npm run security:analytics-rls
+
+      - name: Check production Supabase advisors
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.PRODUCTION_VERIFY_SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.PRODUCTION_VERIFY_SUPABASE_PROJECT_REF }}
+        run: npm run security:supabase-advisors
+
+  production-verification:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.base_url != ''
+    name: Production Verification
+    needs: [production-public, production-database]
+    runs-on: ubuntu-latest
+    environment: production-verification
+    permissions:
+      contents: read
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -439,28 +520,32 @@ jobs:
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
 
-      - name: Verify production migration parity
-        run: npm run check:migration-versions -- --remote
-
-      - name: Run production verification checklist
-        run: npm run verify:production -- --base-url "${{ inputs.base_url }}"
+      - name: Run live production browser smoke
+        env:
+          PLAYWRIGHT_BASE_URL: ${{ needs.production-public.outputs.origin }}
+          PRODUCTION_SMOKE_BASE_URL: ${{ needs.production-public.outputs.origin }}
+          SMOKE_READ_PATH: ${{ needs.production-public.outputs.read_path }}
+          HEALTH_CHECK_SECRET: ${{ secrets.PRODUCTION_SMOKE_HEALTH_CHECK_SECRET }}
+          SMOKE_ADMIN_EMAIL: ${{ secrets.PRODUCTION_SMOKE_ADMIN_EMAIL }}
+          SMOKE_ADMIN_PASSWORD: ${{ secrets.PRODUCTION_SMOKE_ADMIN_PASSWORD }}
+        run: npx playwright test tests/e2e/production-smoke.spec.ts --project=desktop-chromium --reporter=line --grep @authenticated
 
   supabase-advisor-audit:
-    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected)
     name: Supabase Advisor Audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 5
-
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -469,26 +554,32 @@ jobs:
         run: npm ci
 
       - name: Run Supabase security advisors
-        if: env.SUPABASE_ACCESS_TOKEN != '' && env.SUPABASE_PROJECT_REF != ''
-        run: npm run security:supabase-advisors
-
-      - name: Skip advisor audit without credentials
-        if: env.SUPABASE_ACCESS_TOKEN == '' || env.SUPABASE_PROJECT_REF == ''
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
         run: |
-          echo "Skipping Supabase advisor audit because SUPABASE_ACCESS_TOKEN or SUPABASE_PROJECT_REF is not configured."
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ] || [ -z "$SUPABASE_PROJECT_REF" ]; then
+            echo "Skipping Supabase advisor audit because SUPABASE_ACCESS_TOKEN or SUPABASE_PROJECT_REF is not configured."
+            exit 0
+          fi
+          npm run security:supabase-advisors
 
   dependency-posture-audit:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     name: Dependency Posture Audit
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     timeout-minutes: 10
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
