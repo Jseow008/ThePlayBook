@@ -149,9 +149,29 @@
   border: 1px solid var(--hairline);
 }
 .film::backdrop { background: #000c; }
-.film button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; }
+.film > button { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; }
 .film video { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: contain; }
-.film a { text-decoration: underline; }
+.film p a { text-decoration: underline; }
+.filmEnd {
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(4px, 1.5vw, 20px);
+  padding-block: 10px;
+  text-align: center;
+}
+.page .filmEnd h2 { font-size: clamp(28px, 5vw, 64px); }
+.filmEnd button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  min-height: 44px;
+  font-size: 14px;
+}
+.filmEnd button:hover { color: var(--cream); }
 
 .discovery { scroll-margin-top: var(--nav-height); border-top: 1px solid var(--hairline); padding: 24px 0 clamp(42px,4.6vw,72px); }
 .libraryHeading { gap: 16px; }

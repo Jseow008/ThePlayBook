@@ -32,13 +32,13 @@ export function HeroSection({ hasLibrary }: { hasLibrary?: boolean }) {
         <h1 id="landing-title">
           Two hours of content. <em>Under ten minutes.</em>
         </h1>
-        <p>Read or listen to the key takeaways from books, podcasts and sermons. Highlight what matters and revisit it whenever you need.</p>
+        <p>Read or listen to summaries of books, podcasts and sermons. Build a personal library of highlights, notes and ideas you can ask questions about.</p>
         <div className={styles.actions}>
           <Link prefetch={false} href="/browse" className={styles.primary}>
             Explore the library <ArrowRight size={18} aria-hidden="true" />
           </Link>
           <a href="#how-it-works" className={styles.secondary}>
-            See how it works <ArrowDown size={16} aria-hidden="true" />
+            Try it yourself <ArrowDown size={16} aria-hidden="true" />
           </a>
         </div>
       </div>

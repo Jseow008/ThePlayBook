@@ -11,7 +11,7 @@ test('landing page loads and renders correctly', async ({ page }) => {
     await expect(heading).toHaveCSS('opacity', '1');
     await expect(heading).toHaveCSS('filter', 'none');
     await expect(heroSection.getByRole('link', { name: 'Explore the library' })).toHaveAttribute('href', '/browse');
-    await expect(heroSection.getByRole('link', { name: 'See how it works' })).toHaveAttribute('href', '#how-it-works');
+    await expect(heroSection.getByRole('link', { name: 'Try it yourself' })).toHaveAttribute('href', '#how-it-works');
     await expect(page.locator('video')).toHaveCount(0);
     const signIn = page.getByRole('link', { name: 'Sign In', exact: true });
     expect((await signIn.boundingBox())?.height).toBeGreaterThanOrEqual(44);
