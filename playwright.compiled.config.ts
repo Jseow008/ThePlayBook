@@ -2,7 +2,7 @@ import { defineConfig, devices } from '@playwright/test';
 
 // Always serve the output of the preceding build, even if a developer has
 // PLAYWRIGHT_BASE_URL set for the independent live smoke suite.
-const baseURL = 'http://127.0.0.1:3100';
+const baseURL = 'https://127.0.0.1:3443';
 
 export default defineConfig({
     testDir: './tests/e2e',
@@ -11,7 +11,7 @@ export default defineConfig({
     retries: process.env.CI ? 1 : 0,
     workers: 1,
     reporter: [['line'], ['html', { outputFolder: 'playwright-report-compiled', open: 'never' }]],
-    use: { baseURL, trace: 'retain-on-failure' },
+    use: { baseURL, ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
     projects: [
         {
             name: 'desktop-chromium',
@@ -22,10 +22,18 @@ export default defineConfig({
             use: { ...devices['iPhone 14'], browserName: 'webkit' },
         },
     ],
-    webServer: {
-        command: 'npm run start -- --hostname 127.0.0.1 --port 3100',
-        env: { NODE_ENV: 'production', PLAYWRIGHT_TEST: '0' },
-        url: `${baseURL}/window.svg`,
-        reuseExistingServer: false,
-    },
+    webServer: [
+        {
+            command: 'npm run start -- --hostname 127.0.0.1 --port 3100',
+            env: { NODE_ENV: 'production', PLAYWRIGHT_TEST: '0' },
+            url: 'http://127.0.0.1:3100/window.svg',
+            reuseExistingServer: false,
+        },
+        {
+            command: 'node scripts/compiled-test-https.mjs',
+            url: `${baseURL}/window.svg`,
+            ignoreHTTPSErrors: true,
+            reuseExistingServer: false,
+        },
+    ],
 });
