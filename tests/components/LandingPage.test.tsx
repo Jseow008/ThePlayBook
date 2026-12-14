@@ -131,6 +131,10 @@ it("loads on demand and restores the reading section and shelf focus", async () 
   expect(screen.getByText("Third point")).toBeVisible();
   pick("Read Summary");
   await screen.findByText("Introduction", {}, { timeout: 5000 });
+  pick("Appearance");
+  pick("Sepia");
+  pick("Sans");
+  pick("Close Appearance");
   fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
   expect(screen.getByText("Conclusion")).toBeVisible();
   pick("Back to preview");
@@ -141,6 +145,12 @@ it("loads on demand and restores the reading section and shelf focus", async () 
   expect(link).toHaveFocus();
   expect(shelf.querySelector("[data-preview-cue]")).toBeNull();
   expect(fetch).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("link", { name: /Preview Title 0/ }));
+  await screen.findByText("First point");
+  pick("Read Summary");
+  expect(await screen.findByText("Introduction")).toBeVisible();
+  expect(screen.getByRole("group", { name: "Summary reader" })).toHaveClass("reader-sepia");
+  expect(screen.getByText("Introduction").closest(".reader-font-sans")).toBeTruthy();
 });
 
 it("offers a full preview and a way back if loading fails", async () => {

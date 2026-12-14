@@ -1,3 +1,7 @@
+## 2026-12-14 | Responsive landing reader
+
+Local /tmp/netflux-home-20261212 on codex/landing-device-fit from 6af5ff73. Stacked tablet hero, section dropdown, increased reader height, conditional scroll fade, per-visit Aa settings, compact landscape preview and small phone spacing. 65 landing tests, typecheck and targeted lint passed. Checked reader widths at 11 viewport sizes, keyboard scroll end at 320px and preview at 844 × 390. No physical-device testing. Updated to main 56782bc5 after #433 and repeated all 65 landing tests, typecheck and targeted lint successfully. Ready for PR validation and production rollout.
+
 ## 2026-12-14 | Landing release candidate
 
 /tmp/netflux-home-20261212 on codex/interactive-landing-journey at b8ed2c8c. Removed the redundant header link. Browse and Sign In remain. Includes the hero, introduction, catalogue, inline reader, directories, closing invitation and preview cue. Reader preference persistence remains a proposal. Typecheck, changed-file ESLint and 115 focused tests passed. Next step is PR validation and production rollout. Use the GitHub connector for PR operations because local gh authentication failed.

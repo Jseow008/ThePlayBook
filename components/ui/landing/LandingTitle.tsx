@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { AppearanceSettings } from "@/components/reader/ReaderAppearanceMenu";
 import dynamic from "next/dynamic";
 import { BookOpen, ChevronDown } from "lucide-react";
 import type { ContentItem } from "@/types/database";
@@ -37,9 +38,10 @@ interface TitleProps {
   reading: boolean;
   onRead: () => void;
   place: ReadingPlace;
+  settings: AppearanceSettings;
 }
 
-export function LandingTitle({ item, reading, onRead, place }: TitleProps) {
+export function LandingTitle({ item, reading, onRead, place, settings }: TitleProps) {
   const [summary, setSummary] = useState<TitleSummary | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -82,7 +84,7 @@ export function LandingTitle({ item, reading, onRead, place }: TitleProps) {
     </div>
   );
   if (!summary) return <p className={styles.waiting} role="status">Loading {item.title}…</p>;
-  if (reading) return <LandingReader item={item} summary={summary} place={place} />;
+  if (reading) return <LandingReader item={item} summary={summary} place={place} settings={settings} />;
 
   const points = summary.takeaways;
   const count = summary.sections.length;

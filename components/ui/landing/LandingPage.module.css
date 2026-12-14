@@ -1155,8 +1155,8 @@
   .libraryHeading > :is(a,button) { font-size: 13px; grid-column: 2; }
   .discoveryStage:has(.titleStage) { min-height: clamp(510px, 72svh, 620px); }
   .titleStage { --panel-pad: 16px; inset: 12px 0 0; }
-  .preview, .sampleReader { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
-  .previewLead, .sampleSidebar { border-right: 0; padding-right: 0; }
+  .preview { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; }
+  .previewLead { border-right: 0; padding-right: 0; }
   .previewDetails { flex: auto; max-height: 180px; }
   .titleInfo { grid-template-columns: 74px minmax(0,1fr); column-gap: 12px; }
   .titleInfo h3 { font-size: 18px; }
@@ -1165,6 +1165,10 @@
   .facts { margin-top: 9px; }
   .points { gap: 5px; }
   .points li { padding: 10px; gap: 10px; }
+}
+@media (max-width: 740px), (max-width: 1100px) and (orientation: portrait) {
+  .sampleReader { grid-template-columns: minmax(0,1fr); grid-template-rows: auto minmax(0,1fr); gap: 12px; }
+  .sampleSidebar { border: 0; padding: 0; }
   .sampleSidebar .titleInfo { max-height: 178px; padding-bottom: 10px; border-bottom: 1px solid var(--hairline); }
   .sampleSidebar > h3, .sectionList, .readTools > span { display: none; }
   .readTools select { display: block; flex: 1; min-width: 0; background: hsl(var(--secondary)); color: inherit; text-overflow: ellipsis; font-size: 14px; min-height: 44px; padding-inline: 8px; border-radius: 6px; }
@@ -1174,4 +1178,43 @@
   .titleStage { --panel-pad: 11px; }
   .libraryHeading > button { font-size: 12px; }
   .libraryHeading > button svg { display: none; }
+}
+
+.sectionText[data-more] {
+  mask-image: linear-gradient(to bottom, black calc(100% - 24px), transparent);
+}
+.discoveryStage:has(.sampleReader) { min-height: clamp(470px, 56svh, 580px); }
+
+@media (min-width: 741px) and (max-width: 1100px) and (orientation: portrait) {
+  .hero {
+    grid-template-columns: minmax(0, 680px);
+    place-content: center;
+    gap: clamp(24px, 4svh, 48px);
+    padding-block: 32px 88px;
+  }
+  .hero p { max-width: 60ch; width: 100%; font-size: 18px; }
+  .filmPreview { width: 100%; }
+  .discoveryStage:has(.sampleReader) { min-height: clamp(640px, 68svh, 800px); }
+  .sampleSidebar .titleInfo { grid-template-columns: 64px minmax(0, 1fr); }
+  .sampleSidebar .titleInfo h3 { font-size: 19px; }
+}
+
+@media (max-width: 740px) {
+  .discoveryStage:has(.sampleReader) { min-height: clamp(570px, 75svh, 690px); }
+}
+@media (max-width: 365px) {
+  .sampleReader, .readPane { gap: 7px; }
+  .sampleSidebar .titleInfo { padding-bottom: 6px; column-gap: 9px; }
+  .sampleSidebar .titleInfo :is(p, small, .facts) { margin-top: 4px; }
+  .hero { padding-top: 18px; gap: 16px; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .titleStage:has(.preview) { --panel-pad: 12px; inset-block-start: 8px; }
+  .preview { grid-template-columns: 46% minmax(0,1fr); grid-template-rows: minmax(0,1fr); }
+  .previewDetails { flex: none; max-height: min(145px, 38svh); }
+  .previewLead .titleInfo { grid-template-columns: 54px minmax(0,1fr); column-gap: 10px; }
+  .previewLead h3 { font-size: 16px; }
+  .previewLead p, .previewLead small, .previewLead .facts { margin-top: 4px; font-size: 12px; }
+  .previewLead small { font-size: 10px; }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useLayoutEffect } from "react";
+import type { FontFamily, FontSize, LineHeight, ReaderTheme } from "@/hooks/useReaderSettings";
 import Link from "next/link";
 import { ArrowLeft, ArrowRight, ArrowUpRight } from "lucide-react";
 import type { ContentItem } from "@/types/database";
@@ -132,6 +133,11 @@ function usePreviewCue() {
 export function LandingDiscovery({ items, categories, totalContentCount, recentCount }: DiscoveryProps) {
   const catalogue = usePreviewCue();
   const [selected, setSelected] = useState<ContentItem | null>(null);
+  const [fontSize, setFontSize] = useState<FontSize>("medium");
+  const [fontFamily, setFontFamily] = useState<FontFamily>("serif");
+  const [readerTheme, setReaderTheme] = useState<ReaderTheme>("dark");
+  const [lineHeight, setLineHeight] = useState<LineHeight>("default");
+  const settings = { fontSize, setFontSize, fontFamily, setFontFamily, readerTheme, setReaderTheme, lineHeight, setLineHeight };
   const [reading, setReading] = useState(false);
   const places = useRef(new Map<string, ReadingPlace>());
   const [place, setPlace] = useState<ReadingPlace | null>(null);
@@ -256,7 +262,7 @@ export function LandingDiscovery({ items, categories, totalContentCount, recentC
         </div>
       {selected && place && (
         <div className={styles.titleStage}>
-          <LandingTitle item={selected} reading={reading} onRead={() => setReading(true)} place={place} />
+          <LandingTitle settings={settings} item={selected} reading={reading} onRead={() => setReading(true)} place={place} />
         </div>
       )}
       </div>
