@@ -2,18 +2,13 @@ import { ContentCard } from "@/components/ui/ContentCard";
 import { toContentCardData } from "@/lib/server/content-card-data";
 import { SearchAnalyticsTracker } from "@/app/(public)/search/SearchAnalyticsTracker";
 import { getPopularCatalogItems, getRecentCatalogPage, type RecentCatalogPage } from "@/lib/server/search-catalog";
-import { CatalogSearchError, searchCatalog, type CatalogSearchResponse, type CatalogSearchResult } from "@/lib/server/catalog-search";
+import { CatalogSearchError, type CatalogSearchResponse, type CatalogSearchResult } from "@/lib/server/catalog-search";
+import { normalizeCatalogSearchType, PublicCatalogSearchError } from "@/lib/server/public-catalog-search";
 import type { ContentItem, ContentType } from "@/types/database";
 import { ArrowLeft, ArrowRight, Clock3, Search, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
-export const SEARCHABLE_TYPES = ["book", "podcast", "article", "video"] as const satisfies readonly ContentType[];
 type CatalogSort = "recent" | "popular";
-
-export function normalizeType(type?: string): ContentType | undefined {
-    const normalized = type?.toLowerCase();
-    return SEARCHABLE_TYPES.find((choice) => choice === normalized);
-}
 
 export function formatTypeLabel(type: ContentType) {
     return type.charAt(0).toUpperCase() + type.slice(1);
@@ -344,40 +339,31 @@ export async function SearchResults({
     inside,
     query,
     categoryLabel,
-    categoryValues,
     type,
     cursor,
-    preloadedResponse,
+    response,
 }: {
     inside?: boolean;
     query?: string;
     categoryLabel?: string;
-    categoryValues?: string[];
     type?: string;
     cursor?: string;
-    preloadedResponse?: Promise<CatalogSearchResponse>;
+    response: Promise<CatalogSearchResponse>;
 }) {
-    const normalizedType = normalizeType(type);
+    const normalizedType = normalizeCatalogSearchType(type);
     const trimmedQuery = query?.trim() ?? "";
-    const normalizedCategoryValues = categoryValues?.filter(Boolean) ?? [];
     const hasQuery = trimmedQuery.length > 0;
-    const filtersCount = Number(normalizedCategoryValues.length > 0) + Number(Boolean(normalizedType));
+    const filtersCount = Number(Boolean(categoryLabel)) + Number(Boolean(normalizedType));
     const searchKey = buildSearchHref({ inside, query, category: categoryLabel, type: normalizedType, cursor });
 
     try {
-        const response = await (preloadedResponse ?? searchCatalog({
-            inside,
-            query: trimmedQuery,
-            categories: normalizedCategoryValues,
-            type: normalizedType ?? null,
-            cursor: cursor ?? null,
-        }));
+        const result = await response;
 
         return renderSearchResults({
             inside,
-            results: response.results,
-            pageInfo: response.pageInfo,
-            outcome: response.outcome,
+            results: result.results,
+            pageInfo: result.pageInfo,
+            outcome: result.outcome,
             query,
             categoryLabel,
             normalizedType,
@@ -388,9 +374,14 @@ export async function SearchResults({
             searchKey,
         });
     } catch (error) {
-        const message = error instanceof CatalogSearchError && error.code === "CURSOR_INVALID"
-            ? "This search page is no longer valid. Start the search again."
-            : "Search is temporarily unavailable. Your query and filters are still here—please try again.";
+        let message = "Search is temporarily unavailable. Your query and filters are still here—please try again.";
+        if (error instanceof CatalogSearchError && error.code === "CURSOR_INVALID") {
+            message = "This search page is no longer valid. Start the search again.";
+        } else if (error instanceof PublicCatalogSearchError && error.code === "RATE_LIMITED") {
+            message = error.message;
+        } else if (error instanceof PublicCatalogSearchError && error.code === "INPUT_INVALID") {
+            message = "Try a shorter query or clear your filters and try again.";
+        }
         const requestId = error instanceof CatalogSearchError ? error.requestId : undefined;
 
         return (

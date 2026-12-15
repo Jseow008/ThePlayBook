@@ -3,7 +3,7 @@ import type { ElementType, ReactElement, ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpcMock, fromMock, getLatestQueryBuilder, resetSupabaseMocks, routerPushMock, redirectMock, searchCatalogMock, captureAnalyticsEventMock } = vi.hoisted(() => {
+const { rpcMock, fromMock, getLatestQueryBuilder, resetSupabaseMocks, routerPushMock, redirectMock, searchCatalogMock, captureAnalyticsEventMock, strictPublicRateLimitMock } = vi.hoisted(() => {
     let latestQueryBuilder: Record<string, ReturnType<typeof vi.fn>> | null = null;
     let queryData: Array<Record<string, unknown>> = [{ id: "matched-result", title: "Matched Result" }];
 
@@ -46,6 +46,7 @@ const { rpcMock, fromMock, getLatestQueryBuilder, resetSupabaseMocks, routerPush
         },
         routerPushMock: vi.fn(),
         searchCatalogMock: vi.fn(),
+        strictPublicRateLimitMock: vi.fn(),
         captureAnalyticsEventMock: vi.fn(),
         redirectMock: vi.fn((url: string) => {
             throw new Error(`NEXT_REDIRECT:${url}`);
@@ -58,6 +59,14 @@ vi.mock("next/navigation", () => ({
     useRouter: () => ({
         push: routerPushMock,
     }),
+}));
+
+vi.mock("next/headers", () => ({
+    headers: vi.fn(async () => new Headers({ "x-forwarded-for": "192.0.2.10" })),
+}));
+
+vi.mock("@/lib/server/rate-limit", () => ({
+    strictPublicRateLimit: strictPublicRateLimitMock,
 }));
 
 vi.mock("next/cache", () => ({
@@ -113,6 +122,7 @@ vi.mock("@/lib/supabase/public-server", () => ({
 
 vi.mock("@/lib/server/catalog-search", () => ({
     CatalogSearchError: class CatalogSearchError extends Error {},
+    CATALOG_SEARCH_TIMEOUT_MS: 4_000,
     normalizeCatalogSearchQuery: (value: string | undefined) => (value ?? "").trim().replace(/\s+/g, " ").slice(0, 160),
     searchCatalog: searchCatalogMock,
 }));
@@ -129,7 +139,7 @@ vi.mock("@/lib/analytics", () => ({
     captureAnalyticsEvent: captureAnalyticsEventMock,
 }));
 
-type SearchParams = { q?: string; category?: string; type?: string; sort?: string; page?: string; cursor?: string };
+type SearchParams = Record<string, string | string[] | undefined>;
 const suspenseType = Symbol.for("react.suspense") as unknown as ElementType;
 
 function replaceAsyncResultsWithFallback(node: ReactNode): ReactNode {
@@ -249,6 +259,7 @@ describe("SearchPage", () => {
         resetSupabaseMocks();
         routerPushMock.mockReset();
         redirectMock.mockClear();
+        strictPublicRateLimitMock.mockReset().mockResolvedValue({ success: true });
         searchCatalogMock.mockResolvedValue({
             outcome: "results",
             results: [{
@@ -414,7 +425,7 @@ describe("SearchPage", () => {
         resolvePopular({ data: [] });
     });
 
-    it.each(["podcast", "video"])("uses indexed text search with the %s filter", async (type) => {
+    it.each(["podcast", "video", "VIDEO"])("uses indexed text search with the %s filter", async (type) => {
         await runSearchResultsFromPage({ q: "focus", type });
 
         expect(rpcMock).not.toHaveBeenCalledWith("get_category_stats");
@@ -423,8 +434,9 @@ describe("SearchPage", () => {
             inside: false,
             query: "focus",
             categories: [],
-            type,
+            type: type.toLowerCase(),
             cursor: null,
+            signal: expect.any(AbortSignal),
         });
     });
 
@@ -727,7 +739,31 @@ describe("SearchPage", () => {
             categories: ["Christian", "Christianity"],
             type: null,
             cursor: null,
+            signal: expect.any(AbortSignal),
         });
+    });
+
+    it("keeps category results and retry controls available as a styled failure after admission is denied", async () => {
+        strictPublicRateLimitMock.mockResolvedValueOnce({ success: false, retryAfterMs: 2000 });
+        render(await runSearchResultsFromPage({ q: "faith", category: "Christianity", type: "video" }));
+
+        expect(screen.getByRole("heading", { name: "Search needs another try" })).toBeInTheDocument();
+        expect(screen.getByText("Too many searches. Please wait a moment and try again.")).toBeInTheDocument();
+        expect(screen.getByRole("link", { name: "Retry search" })).toHaveAttribute("href", "/search?q=faith&category=Christianity&type=video");
+        expect(rpcMock).not.toHaveBeenCalled();
+        expect(searchCatalogMock).not.toHaveBeenCalled();
+    });
+
+    it.each([
+        { q: "x".repeat(513) },
+        { q: ["first", "second"] },
+        { q: "focus", cursor: "x".repeat(2049) },
+        { q: "focus", type: "invalid" },
+    ])("rejects malformed query filters before admission", async (params) => {
+        render(await runSearchResultsFromPage(params));
+        expect(screen.getByText("Try a shorter query or clear your filters and try again.")).toBeInTheDocument();
+        expect(strictPublicRateLimitMock).not.toHaveBeenCalled();
+        expect(searchCatalogMock).not.toHaveBeenCalled();
     });
 
     it("reflects a selected non-curated topic in the dropdown", async () => {

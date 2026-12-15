@@ -5,6 +5,8 @@ import { createRateLimitRedis } from "@/lib/server/rate-limit-redis";
 import { trustedNetworkIdentifier } from "@/lib/server/rate-limit-identity";
 import { recordSecuritySignal, type SecurityTelemetryCategory } from "@/lib/server/security-telemetry";
 
+type RateLimitRequest = { headers: Pick<Headers, "get">; nextUrl: { pathname: string } };
+
 interface RateLimitOptions {
     /** Max requests allowed in the window */
     limit: number;
@@ -48,7 +50,7 @@ interface StrictRateLimitResult extends RateLimitResult {
 
 const RATE_LIMIT_UNAVAILABLE_RETRY_AFTER_MS = 60_000;
 
-function getRateLimitKey(req: NextRequest, options: RateLimitOptions): string {
+function getRateLimitKey(req: RateLimitRequest, options: RateLimitOptions): string {
     // Keep a single bounded bucket if a trusted network address is unavailable.
     const identity = options.identifier ?? trustedNetworkIdentifier(req) ?? "anonymous";
     return `${options.scope ?? req.nextUrl.pathname}::${options.key ?? "global"}::${identity}`;
@@ -99,7 +101,7 @@ function isProductionEnvironment() {
  * Enterprise rate limiter using Upstash Redis.
  * Uses an in-memory sliding window only in non-production environments.
  */
-export async function rateLimit(req: NextRequest, options: RateLimitOptions): Promise<RateLimitResult> {
+export async function rateLimit(req: RateLimitRequest, options: RateLimitOptions): Promise<RateLimitResult> {
     const { limit, windowMs } = options;
     const rateKey = getRateLimitKey(req, options);
 
@@ -180,7 +182,7 @@ export async function bestEffortRateLimit(
 }
 
 export async function strictPublicRateLimit(
-    req: NextRequest,
+    req: RateLimitRequest,
     options: StrictPublicRateLimitOptions
 ): Promise<StrictRateLimitResult> {
     const { routeLabel, ...rateLimitOptions } = options;

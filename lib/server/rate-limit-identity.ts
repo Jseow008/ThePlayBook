@@ -1,7 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { isIP } from "node:net";
-import type { NextRequest } from "next/server";
 
 /** Canonicalize one address; reject lists, ports, zone IDs, and malformed values. */
 function normalizeIp(value: string | null): string | null {
@@ -18,7 +17,7 @@ function normalizeIp(value: string | null): string | null {
 }
 
 /** Vercel overwrites this header at ingress. Never trust arbitrary forwarding headers. */
-export function trustedNetworkIdentifier(request: NextRequest): string | null {
+export function trustedNetworkIdentifier(request: { headers: Pick<Headers, "get"> }): string | null {
     const hosted = process.env.VERCEL === "1";
     const production = process.env.NODE_ENV === "production";
     // A production server on another host needs a reviewed ingress contract first.

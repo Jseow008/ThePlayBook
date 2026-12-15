@@ -134,6 +134,61 @@ describeDatabase("catalog and notes search on a disposable Supabase database", (
         await db.end();
     });
 
+    it("installs the search budget on the exact RPC used by PostgREST", async () => {
+        const { rows } = await db.query(
+            `SELECT proconfig FROM pg_proc WHERE oid =
+                'public.search_catalog_scoped(text,boolean,text[],public.content_type,numeric,uuid,numeric,uuid,integer)'::regprocedure`,
+        );
+        expect(rows[0]?.proconfig).toContain("statement_timeout=3s");
+        expect(rows[0]?.proconfig).toContain("search_path=pg_catalog, public");
+    });
+
+    // Exercise the real PostgREST statement boundary only on CI's private,
+    // disposable loopback stack. Never block a shared or hosted relation.
+    const checkLocalDeadline = process.env.GITHUB_ACTIONS === "true" && process.env.CATALOG_SEARCH_PERFORMANCE === "1" ? it : it.skip;
+    checkLocalDeadline("cancels a blocked catalog RPC on the server before the application deadline", async () => {
+        const api = new URL(process.env.DB107_SUPABASE_URL ?? "");
+        const database = new URL(adminDatabaseUrl ?? "");
+        const key = process.env.DB107_SUPABASE_SERVICE_ROLE_KEY;
+        if (!key || api.protocol !== "http:" || api.hostname !== "127.0.0.1"
+            || database.hostname !== "127.0.0.1" || database.search) {
+            throw new Error("Requires the disposable loopback Supabase CI stack.");
+        }
+
+        const blocker = await db.connect();
+        try {
+            await blocker.query("BEGIN");
+            await blocker.query("SET LOCAL idle_in_transaction_session_timeout = '10s'");
+            await blocker.query("LOCK TABLE public.catalog_search_document IN ACCESS EXCLUSIVE MODE NOWAIT");
+            const started = Date.now();
+            const response = await fetch(new URL("/rest/v1/rpc/search_catalog_scoped", api), {
+                method: "POST",
+                redirect: "error",
+                headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    p_query: "zebra compass", p_inside: true, p_categories: [], p_type: null,
+                    p_after_rank: null, p_after_content_id: null, p_before_rank: null, p_before_content_id: null,
+                    p_limit: 21,
+                }),
+                // A client abort must not count as a successful database timeout.
+                signal: AbortSignal.timeout(6_000),
+            });
+            const elapsed = Date.now() - started;
+            expect(response.ok).toBe(false);
+            expect(await response.json()).toMatchObject({ code: "57014", message: expect.stringMatching(/statement timeout/i) });
+            expect(elapsed).toBeGreaterThanOrEqual(2_800);
+            expect(elapsed).toBeLessThan(4_000);
+            // Check from a separate connection while the lock is still held.
+            const remaining = await db.query(
+                "SELECT pid FROM pg_stat_activity WHERE $1::int = ANY(pg_blocking_pids(pid))",
+                [(await blocker.query("SELECT pg_backend_pid() AS pid")).rows[0].pid],
+            );
+            expect(remaining.rows).toEqual([]);
+        } finally {
+            await blocker.query("ROLLBACK").finally(() => blocker.release());
+        }
+    }, 12_000);
+
     it("returns only the fixed public projection and refreshes eligibility after withdrawal", async () => {
         const client = await db.connect();
         try {
@@ -575,7 +630,12 @@ describeDatabase("catalog and notes search on a disposable Supabase database", (
                 if (searchesInside(queryCase)) params.set("inside", "1");
                 if (queryCase.category) params.set("category", queryCase.category);
                 if (queryCase.type) params.set("type", queryCase.type);
-                return GET(new NextRequest(`http://localhost/api/catalog/search?${params.toString()}`));
+                // Each synthetic reader submits its full warmup and 30 samples
+                // through one normal quota. Separate cases model separate readers.
+                const address = `192.0.2.${querySet.indexOf(queryCase) + 1}`;
+                return GET(new NextRequest(`http://localhost/api/catalog/search?${params.toString()}`, {
+                    headers: { "x-forwarded-for": address, "x-vercel-forwarded-for": address },
+                }));
             };
 
             for (const queryCase of querySet) {
