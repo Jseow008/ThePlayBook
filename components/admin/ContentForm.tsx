@@ -45,6 +45,11 @@ import {
 import type { AdminSeriesOption } from "@/lib/server/admin-series";
 import type { NarrationCostEstimate } from "@/lib/narration-cost";
 import { normalizeAdminReturnTo, withNarrationWarning } from "@/lib/admin-return-to";
+import {
+    ADMIN_MANUAL_UPLOAD_LIMIT_LABEL,
+    ADMIN_MANUAL_UPLOAD_MAX_BYTES,
+    ADMIN_MANUAL_UPLOAD_TOO_LARGE,
+} from "@/lib/admin-manual-upload";
 import { CANONICAL_CONTENT_CATEGORIES } from "@/lib/content-categories";
 import { QuickModeSection } from "@/components/admin/content-form/QuickModeSection";
 import { SortableSegmentItem } from "@/components/admin/content-form/SortableSegmentItem";
@@ -160,6 +165,7 @@ export function ContentForm({
     const [isUploading, setIsUploading] = useState(false);
     const [isUploadingHero, setIsUploadingHero] = useState(false);
     const [isUploadingAudio, setIsUploadingAudio] = useState(false);
+    const [uploadErrors, setUploadErrors] = useState<Partial<Record<UploadZone, string>>>({});
     const [activeDropZone, setActiveDropZone] = useState<UploadZone | null>(null);
     const [persistedAudioUrl, setPersistedAudioUrl] = useState(() => initialData?.audio_url?.trim() ?? "");
 
@@ -335,8 +341,19 @@ export function ContentForm({
         }
     };
 
+    const setUploadError = (zone: UploadZone, message: string) => {
+        setUploadErrors((current) => current[zone] === message
+            ? current
+            : { ...current, [zone]: message });
+    };
+
+    const renderUploadError = (zone: UploadZone) => uploadErrors[zone] && (
+        <p role="alert" className="text-sm text-red-600">{uploadErrors[zone]}</p>
+    );
+
     const uploadFile = async ({
         file,
+        zone,
         endpoint,
         setUploading,
         onUploaded,
@@ -344,14 +361,19 @@ export function ContentForm({
         logLabel,
     }: {
         file: File;
+        zone: UploadZone;
         endpoint: string;
         setUploading: (value: boolean) => void;
         onUploaded: (url: string) => void;
         failureMessage: string;
         logLabel: string;
     }) => {
+        if (file.size > ADMIN_MANUAL_UPLOAD_MAX_BYTES) {
+            setUploadError(zone, ADMIN_MANUAL_UPLOAD_TOO_LARGE);
+            return;
+        }
+        setUploadError(zone, "");
         setUploading(true);
-        setError("");
 
         try {
             const formData = new FormData();
@@ -362,17 +384,22 @@ export function ContentForm({
                 body: formData,
             });
 
+            const data: unknown = await response.json().catch(() => null);
             if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.error || "Upload failed");
+                const error = data && typeof data === "object" && "error" in data ? data.error : null;
+                const message = error && typeof error === "object" && "message" in error ? error.message : error;
+                setUploadError(zone, typeof message === "string" && message.trim() ? message : failureMessage);
+                return;
             }
 
-            const data = await response.json();
+            if (!data || typeof data !== "object" || !("url" in data) || typeof data.url !== "string" || !data.url.trim()) {
+                setUploadError(zone, failureMessage);
+                return;
+            }
             onUploaded(data.url);
         } catch (err: unknown) {
             console.error(`${logLabel} upload failed:`, err);
-            const message = err instanceof Error ? err.message : failureMessage;
-            setError(message);
+            setUploadError(zone, failureMessage);
         } finally {
             setUploading(false);
         }
@@ -381,6 +408,7 @@ export function ContentForm({
     const uploadCoverImage = async (file: File) => {
         await uploadFile({
             file,
+            zone: "cover",
             endpoint: "/api/admin/upload",
             setUploading: setIsUploading,
             onUploaded: (url) => updateField("cover_image_url", url),
@@ -392,6 +420,7 @@ export function ContentForm({
     const uploadHeroImage = async (file: File) => {
         await uploadFile({
             file,
+            zone: "hero",
             endpoint: "/api/admin/upload",
             setUploading: setIsUploadingHero,
             onUploaded: (url) => updateField("hero_image_url", url),
@@ -403,6 +432,7 @@ export function ContentForm({
     const uploadAudioFile = async (file: File) => {
         await uploadFile({
             file,
+            zone: "audio",
             endpoint: "/api/admin/upload-audio",
             setUploading: setIsUploadingAudio,
             onUploaded: (url) => updateAudioUrl(url),
@@ -479,7 +509,7 @@ export function ContentForm({
         }
 
         if (!acceptsDroppedFile(file, zone)) {
-            setError(zone === "audio" ? "Please drop an audio file here." : "Please drop an image file here.");
+            setUploadError(zone, zone === "audio" ? "Please drop an audio file here." : "Please drop an image file here.");
             return;
         }
 
@@ -904,7 +934,7 @@ export function ContentForm({
                                                     <p className="text-sm text-zinc-500 font-medium">
                                                         {activeDropZone === "cover" ? "Drop cover image here" : "Click to upload cover image"}
                                                     </p>
-                                                    <p className="text-xs text-zinc-400 mt-1">SVG, PNG, JPG or GIF</p>
+                                                    <p className="text-xs text-zinc-500 mt-1">JPG, PNG, WebP, GIF or AVIF (max {ADMIN_MANUAL_UPLOAD_LIMIT_LABEL})</p>
                                                 </>
                                             )}
                                         </div>
@@ -916,6 +946,7 @@ export function ContentForm({
                                             disabled={isUploading}
                                         />
                                     </label>
+                                    {renderUploadError("cover")}
 
                                     {/* Manual URL Input (Optional / Fallback) */}
                                     <div className="relative">
@@ -925,7 +956,10 @@ export function ContentForm({
                                         <input
                                             type="url"
                                             value={formData.cover_image_url}
-                                            onChange={(e) => updateField("cover_image_url", e.target.value)}
+                                            onChange={(e) => {
+                                                setUploadError("cover", "");
+                                                updateField("cover_image_url", e.target.value);
+                                            }}
                                             placeholder="Or paste image URL directly..."
                                             className={`w-full pl-10 pr-4 py-2 bg-white text-zinc-900 border rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent ${fieldErrors.cover_image_url ? 'border-red-500 bg-red-50' : 'border-zinc-300'}`}
                                         />
@@ -1033,7 +1067,7 @@ export function ContentForm({
                                                     <p className="text-sm text-zinc-500 font-medium">
                                                         {activeDropZone === "audio" ? "Drop audio file here" : "Click to upload audio file"}
                                                     </p>
-                                                    <p className="text-xs text-zinc-400 mt-1">MP3, WAV, or M4A (max 50MB)</p>
+                                                    <p className="text-xs text-zinc-500 mt-1">MP3, WAV, or M4A (max {ADMIN_MANUAL_UPLOAD_LIMIT_LABEL})</p>
                                                 </>
                                             )}
                                         </div>
@@ -1045,6 +1079,7 @@ export function ContentForm({
                                             disabled={isUploadingAudio}
                                         />
                                     </label>
+                                    {renderUploadError("audio")}
 
                                     {/* Manual URL Input */}
                                     <div className="relative">
@@ -1054,7 +1089,10 @@ export function ContentForm({
                                         <input
                                             type="url"
                                             value={formData.audio_url}
-                                            onChange={(e) => updateAudioUrl(e.target.value)}
+                                            onChange={(e) => {
+                                                setUploadError("audio", "");
+                                                updateAudioUrl(e.target.value);
+                                            }}
                                             placeholder="Or paste audio URL directly..."
                                             className="w-full pl-10 pr-4 py-2 bg-white text-zinc-900 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent"
                                         />
@@ -1121,7 +1159,7 @@ export function ContentForm({
                                                     <p className="text-sm text-zinc-500 font-medium">
                                                         {activeDropZone === "hero" ? "Drop hero image here" : "Click to upload hero image"}
                                                     </p>
-                                                    <p className="text-xs text-zinc-400 mt-1">16:9 landscape • PNG, JPG or WebP</p>
+                                                    <p className="text-xs text-zinc-500 mt-1">JPG, PNG, WebP, GIF or AVIF (max {ADMIN_MANUAL_UPLOAD_LIMIT_LABEL})</p>
                                                 </>
                                             )}
                                         </div>
@@ -1133,6 +1171,7 @@ export function ContentForm({
                                             disabled={isUploadingHero}
                                         />
                                     </label>
+                                    {renderUploadError("hero")}
 
                                     {/* Manual URL Input */}
                                     <div className="relative">
@@ -1142,7 +1181,10 @@ export function ContentForm({
                                         <input
                                             type="url"
                                             value={formData.hero_image_url}
-                                            onChange={(e) => updateField("hero_image_url", e.target.value)}
+                                            onChange={(e) => {
+                                                setUploadError("hero", "");
+                                                updateField("hero_image_url", e.target.value);
+                                            }}
                                             placeholder="Or paste hero image URL directly..."
                                             className="w-full pl-10 pr-4 py-2 bg-white text-zinc-900 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent"
                                         />
