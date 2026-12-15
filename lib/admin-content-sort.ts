@@ -27,16 +27,16 @@ export function normalizeAdminContentSort(value: string | null | undefined): Adm
 }
 
 export function getAdminContentSortOrder(sort: AdminContentSort): {
-    column: "created_at" | "updated_at";
+    column: "created_at" | "content_updated_at";
     ascending: boolean;
 } {
     switch (sort) {
         case "created_asc":
             return { column: "created_at", ascending: true };
         case "updated_desc":
-            return { column: "updated_at", ascending: false };
+            return { column: "content_updated_at", ascending: false };
         case "updated_asc":
-            return { column: "updated_at", ascending: true };
+            return { column: "content_updated_at", ascending: true };
         case "created_desc":
         default:
             return { column: "created_at", ascending: false };

@@ -26,7 +26,7 @@ const siteUrl = SITE_URL;
 const PREVIEW_SELECT =
     "id, type, title, source_url, status, quick_mode_json, duration_seconds, author, cover_image_url, category, audio_url, created_at, series_id, series_order";
 const READ_SELECT = `
-    id, type, title, source_url, status, quick_mode_json, duration_seconds, author, cover_image_url, category, audio_url, series_id, series_order, reading_revision, created_at, updated_at,
+    id, type, title, source_url, status, quick_mode_json, duration_seconds, author, cover_image_url, category, audio_url, series_id, series_order, reading_revision, created_at, updated_at, content_updated_at,
     content_contributor(name, role, position, is_default_speaker),
     segments:segment(id, item_id, order_index, title, markdown_body, start_time_sec, end_time_sec, deleted_at),
     artifacts:artifact(id, type, payload_schema, version)
@@ -76,6 +76,7 @@ interface ReadContentRow {
     series_order: number | null;
     created_at: string;
     updated_at: string;
+    content_updated_at: string | null;
     content_contributor: SpeakerCredit[];
     segments: Array<{
         id: string;
@@ -248,7 +249,7 @@ export function buildPublicContentMetadata(
 ): Metadata {
     const title = content.title;
     const description = buildDescription(content);
-    const ogImage = buildContentOgImageUrl(content.id);
+    const images = [{ url: buildContentOgImageUrl(content.id), width: 1200, height: 630, alt: content.title }];
     const path = route === "read" ? buildReadPath(content) : `/${route}/${content.id}`;
     const url = `${siteUrl}${path}`;
 
@@ -259,14 +260,14 @@ export function buildPublicContentMetadata(
             title,
             description,
             url,
-            images: [{ url: ogImage, width: 1200, height: 630, alt: content.title }],
+            images,
             type: "article",
         },
         twitter: {
             card: "summary_large_image",
             title,
             description,
-            images: [ogImage],
+            images,
         },
         alternates: route === "read"
             ? {
@@ -345,6 +346,7 @@ async function readPublicReader(id: string): Promise<ContentItemWithSegments | n
         series_order: content.series_order,
         created_at: content.created_at,
         updated_at: content.updated_at,
+        content_updated_at: content.content_updated_at,
         reading_revision: content.reading_revision,
         seriesContext,
         segments: content.segments
@@ -373,7 +375,7 @@ export const getReadPageData = cache(async (id: string): Promise<ContentItemWith
     const cachedRead = unstable_cache(async (contentId: string) => {
         refresh = readPublicReader(contentId).then(item => ({ item, checkedAt: Date.now() }));
         return refresh;
-    }, ["public-reader-v4", process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""], {
+    }, ["public-reader-v5", process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""], {
         revalidate: PUBLIC_READER_MAX_AGE_MS / 1000,
         tags: [PUBLIC_READER_CACHE_TAG, publicReaderItemCacheTag(id)],
     });

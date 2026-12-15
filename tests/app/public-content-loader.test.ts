@@ -110,7 +110,7 @@ describe("public content sharing metadata", () => {
             card: "summary_large_image",
             title: content.title,
             description: content.quick_mode_json.hook,
-            images: [image],
+            images: [{ url: image, width: 1200, height: 630, alt: content.title }],
         });
         expect(metadata.alternates).toEqual(route === "read" ? { canonical: `${SITE_URL}${path}` } : undefined);
     });

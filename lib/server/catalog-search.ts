@@ -280,6 +280,7 @@ export async function searchCatalog(input: {
         source_url: null,
         status: "verified" as const,
         updated_at: row.created_at,
+        content_updated_at: null,
         deleted_at: null,
         isbn: null,
         update_source_id: null,

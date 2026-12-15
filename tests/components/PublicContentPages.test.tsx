@@ -89,6 +89,8 @@ describe("public content routes", () => {
                 },
                 duration_seconds: 900,
                 author: "Reader Author",
+                updated_at: "2026-12-16T01:00:00Z",
+                content_updated_at: "2026-11-03T02:00:00Z",
                 cover_image_url: "https://example.com/read.png",
                 category: "Mindset",
                 audio_url: null,
@@ -135,6 +137,10 @@ describe("public content routes", () => {
         expect(metadata.title).toBe("Read Title — Netflux");
         expect(screen.getByText("Read Title")).toBeInTheDocument();
         expect(screen.getByText("1 segments")).toBeInTheDocument();
+        const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]')!.textContent!);
+        expect(graph["@graph"]).toContainEqual(expect.objectContaining({
+            "@type": "Article", dateModified: "2026-11-03T02:00:00Z",
+        }));
         expect(getReadPageDataMock).toHaveBeenCalledTimes(2);
         expect(getReadPageDataMock).toHaveBeenNthCalledWith(1, "read-1");
         expect(getReadPageDataMock).toHaveBeenNthCalledWith(2, "read-1");

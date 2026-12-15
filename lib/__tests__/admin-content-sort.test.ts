@@ -34,13 +34,13 @@ describe("getAdminContentSortOrder", () => {
         });
     });
 
-    it("maps updated sorts to the updated_at column", () => {
+    it("maps updated sorts to the content_updated_at column", () => {
         expect(getAdminContentSortOrder("updated_desc")).toEqual({
-            column: "updated_at",
+            column: "content_updated_at",
             ascending: false,
         });
         expect(getAdminContentSortOrder("updated_asc")).toEqual({
-            column: "updated_at",
+            column: "content_updated_at",
             ascending: true,
         });
     });

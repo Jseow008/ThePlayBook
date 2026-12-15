@@ -384,7 +384,19 @@ The admin routes in the table below are protected by session + role checks.
 | `/api/admin/embeddings/sync-segments` | `GET` | Return segment coverage, AI readiness, and local sync commands. |
 | `/api/admin/embeddings/sync-segments` | `POST` | Disabled, responds `405` with local-command guidance |
 
+### Editorial dates
+
+`GET /api/admin/content` exposes both timestamps. The `updated_asc` and `updated_desc` sorts order by `content_updated_at` with unknown dates last. The same rule applies when filtering by AI readiness. Ties use creation date descending and ID ascending.
+
+PostgreSQL sets `content_updated_at` for Key Takeaways list edits and changes to active Deep Mode sections, including headings, order, additions, removals, moves and restores. A new summary receives a date when it receives its first takeaways or live section. Unknown historical dates remain null. Changes to Hook, Big Idea, media, timing, publication status and other metadata alone do not change it.
+
+Keep sending the technical `updated_at` as the source timestamp for edit, version and replacement checks. The editorial date is read-only. Deploy the database migration before any application select requests this column.
+
 ### 6.1 Content Create / Update
+
+The server derives `content_item.duration_seconds` from active section bodies. It counts whitespace-separated tokens in each `markdown_body`, sums them across sections, then rounds up at 200 words per minute and stores whole minutes in seconds. Empty drafts have no estimate. Titles, quick mode, artifacts, narration and reader activity are excluded. Older clients may send a positive duration or null. Neither overrides the calculation.
+
+Omitting `segments` on a partial edit preserves the saved sections. Sending an empty list clears a draft's estimate. The database also recalculates on section changes, version creation, publication (including bulk actions) and restoration. The schema migration leaves existing rows alone. Use the [read-only audit](../scripts/audit-summary-reading-times.sql) to review proposed changes. The December 2026 data correction ran separately and must not be replayed. The [database regression check](../scripts/database-summary-reading-time-check.sql) runs on a disposable database and rolls back.
 
 Key fields used by both create and update payloads:
 
@@ -398,7 +410,6 @@ Key fields used by both create and update payloads:
   "cover_image_url": "https://...",
   "hero_image_url": "https://...",
   "audio_url": "https://...",
-  "duration_seconds": 1800,
   "status": "verified",
   "is_featured": true,
   "quick_mode_json": {

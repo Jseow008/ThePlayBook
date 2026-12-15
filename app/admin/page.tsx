@@ -49,7 +49,7 @@ export default async function AdminDashboardPage({
         countContentItems(supabase, "draft"),
         (supabase
             .from("content_item") as any)
-            .select("id, title, author, status, created_at, updated_at, deleted_at")
+            .select("id, title, author, status, created_at, content_updated_at, deleted_at")
             .is("deleted_at", null)
             .order("created_at", { ascending: false })
             .limit(3),
@@ -166,8 +166,10 @@ export default async function AdminDashboardPage({
                                     <div className="min-w-0">
                                         <p className="truncate font-medium text-foreground">{item.title}</p>
                                         <p className="text-sm text-muted-foreground">
-                                            {item.author || "Unknown author"} • Updated{" "}
-                                            {new Date(item.updated_at || item.created_at).toLocaleDateString()}
+                                            {item.author || "Unknown author"} •{" "}
+                                            {item.content_updated_at
+                                                ? `Updated ${new Date(item.content_updated_at).toLocaleDateString()}`
+                                                : `Created ${new Date(item.created_at).toLocaleDateString()}`}
                                         </p>
                                     </div>
                                     <div className="flex items-center justify-between gap-3">

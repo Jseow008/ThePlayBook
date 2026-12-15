@@ -21,6 +21,7 @@ function buildSupabaseMock(params: {
     contentData?: Array<{
         id: string;
         title: string;
+        content_updated_at?: string | null;
         updated_at: string;
         created_at: string;
         series_id: string | null;
@@ -80,6 +81,7 @@ describe("sitemap", () => {
                 {
                     id: "read-1",
                     title: "Read Title",
+                    content_updated_at: "2026-06-03T00:00:00.000Z",
                     updated_at: "2026-06-01T00:00:00.000Z",
                     created_at: "2026-06-01T00:00:00.000Z",
                     series_id: "series-1",
@@ -102,6 +104,10 @@ describe("sitemap", () => {
         expect(urls).toContain(`${siteUrl}/search`);
         expect(urls).toContain(`${siteUrl}/series/matthew`);
         expect(urls).toContain(`${siteUrl}/read/read-1/read-title`);
+        expect(routes.find(route => route.url.includes("/read/"))?.lastModified)
+            .toEqual(new Date("2026-06-03T00:00:00.000Z"));
+        expect(routes.find(route => route.url.includes("/series/"))?.lastModified)
+            .toEqual(new Date("2026-06-02T00:00:00.000Z"));
         expect(seriesInMock).toHaveBeenCalledWith("id", ["series-1"]);
     });
 
@@ -122,6 +128,7 @@ describe("sitemap", () => {
         const urls = routes.map((route) => route.url);
 
         expect(urls).not.toContain(`${siteUrl}/series/matthew`);
+        expect(routes.find(route => route.url.includes("/read/"))).not.toHaveProperty("lastModified");
         expect(seriesInMock).not.toHaveBeenCalled();
         expect(fromMock).not.toHaveBeenCalledWith("content_series");
     });

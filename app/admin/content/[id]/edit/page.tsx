@@ -97,7 +97,6 @@ export default async function EditContentPage({ params, searchParams }: EditCont
         narration_completed_at: narrationJob.completed_at,
         series_id: contentItem.series_id || "",
         series_order: contentItem.series_order ?? null,
-        duration_seconds: contentItem.duration_seconds,
         status: contentItem.status as "draft" | "verified",
         is_featured: contentItem.is_featured,
         quick_mode_json: contentItem.quick_mode_json as {
@@ -110,6 +109,8 @@ export default async function EditContentPage({ params, searchParams }: EditCont
             order_index: seg.order_index,
             title: seg.title || "",
             markdown_body: seg.markdown_body,
+            // Preserve section IDs on full saves. Only active bodies count toward the estimate.
+            deleted_at: seg.deleted_at,
             start_time_sec: seg.start_time_sec ?? undefined,
             end_time_sec: seg.end_time_sec ?? undefined,
         })),

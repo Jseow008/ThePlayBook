@@ -103,7 +103,7 @@ export function buildArticleJsonLd(content: {
     description: string;
     cover_image_url?: string | null;
     created_at?: string | null;
-    updated_at?: string | null;
+    content_updated_at?: string | null;
 }) {
     const canonicalUrl = absoluteUrl(buildReadPath(content));
     const image = content.cover_image_url ? absoluteUrl(content.cover_image_url) : absoluteUrl(`/api/og/content/${content.id}`);
@@ -136,8 +136,8 @@ export function buildArticleJsonLd(content: {
         article.datePublished = content.created_at;
     }
 
-    if (content.updated_at ?? content.created_at) {
-        article.dateModified = content.updated_at ?? content.created_at ?? null;
+    if (content.content_updated_at) {
+        article.dateModified = content.content_updated_at;
     }
 
     return article;

@@ -35,6 +35,7 @@ export type AdminContentWorkbenchItem = {
     narration_completed_at: string | null;
     created_at: string | null;
     updated_at: string | null;
+    content_updated_at: string | null;
     deleted_at: string | null;
 };
 
@@ -59,7 +60,7 @@ type AdminContentWorkbenchReadinessRow = AdminContentWorkbenchItem & {
     embedded_segments: number | null;
 };
 
-const ADMIN_CONTENT_WORKBENCH_READINESS_SELECT = "id, title, type, author, status, is_featured, audio_url, narration_status, narration_error, narration_requested_at, narration_started_at, narration_completed_at, created_at, updated_at, deleted_at, has_content_embedding, total_segments, embedded_segments";
+const ADMIN_CONTENT_WORKBENCH_READINESS_SELECT = "id, title, type, author, status, is_featured, audio_url, narration_status, narration_error, narration_requested_at, narration_started_at, narration_completed_at, created_at, updated_at, content_updated_at, deleted_at, has_content_embedding, total_segments, embedded_segments";
 
 function toAiReadinessByIdFromRows(rows: AdminContentWorkbenchReadinessRow[]) {
     return rows.reduce<Record<string, AdminAiReadiness>>((accumulator, row) => {
@@ -153,7 +154,7 @@ export async function getAdminContentWorkbenchData(
     if (viewState.ai !== "stale") {
         const { column, ascending } = getAdminContentSortOrder(viewState.sort);
         const buildOrderedQuery = () => {
-            let orderedQuery = baseQuery.order(column, { ascending });
+            let orderedQuery = baseQuery.order(column, { ascending, nullsFirst: false });
 
             if (column !== "created_at") {
                 orderedQuery = orderedQuery.order("created_at", { ascending: false });
@@ -236,7 +237,7 @@ export async function getAdminContentWorkbenchData(
 
     const { column, ascending } = getAdminContentSortOrder(viewState.sort);
     const buildOrderedStaleQuery = () => {
-        let orderedQuery = staleQuery.order(column, { ascending });
+        let orderedQuery = staleQuery.order(column, { ascending, nullsFirst: false });
 
         if (column !== "created_at") {
             orderedQuery = orderedQuery.order("created_at", { ascending: false });

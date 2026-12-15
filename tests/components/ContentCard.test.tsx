@@ -90,6 +90,7 @@ describe("ContentCard", () => {
         source_url: null,
         created_at: "2026-03-01T00:00:00Z",
         published_at: "2026-03-01T00:00:00Z",
+        content_updated_at: null,
         updated_at: "2026-03-01T00:00:00Z",
         deleted_at: null,
         isbn: null,

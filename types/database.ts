@@ -251,6 +251,7 @@ export type Database = {
           audio_url: string | null
           author: string | null
           category: string | null
+          content_updated_at: string | null
           cover_image_url: string | null
           created_at: string
           deleted_at: string | null
@@ -287,6 +288,7 @@ export type Database = {
           audio_url?: string | null
           author?: string | null
           category?: string | null
+          content_updated_at?: string | null
           cover_image_url?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -323,6 +325,7 @@ export type Database = {
           audio_url?: string | null
           author?: string | null
           category?: string | null
+          content_updated_at?: string | null
           cover_image_url?: string | null
           created_at?: string
           deleted_at?: string | null
@@ -1268,6 +1271,7 @@ export type Database = {
           audio_url: string | null
           author: string | null
           category: string | null
+          content_updated_at: string | null
           created_at: string | null
           deleted_at: string | null
           embedded_segments: number | null

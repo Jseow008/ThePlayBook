@@ -366,7 +366,7 @@ export function ContentWorkbenchClient({
                                             </div>
                                             <div>
                                                 <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">Updated</p>
-                                                <p className="mt-1 text-foreground">{formatAdminDate(item.updated_at || item.created_at)}</p>
+                                                <p className="mt-1 text-foreground">{formatAdminDate(item.content_updated_at)}</p>
                                             </div>
                                         </div>
 
@@ -506,7 +506,7 @@ export function ContentWorkbenchClient({
                                                     <p className="font-semibold uppercase tracking-wide text-[10px] text-muted-foreground/80">
                                                         Updated
                                                     </p>
-                                                    <p className="mt-1 text-sm text-foreground">{formatAdminDate(item.updated_at || item.created_at)}</p>
+                                                    <p className="mt-1 text-sm text-foreground">{formatAdminDate(item.content_updated_at)}</p>
                                                 </div>
                                             </div>
 

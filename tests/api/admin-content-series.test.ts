@@ -166,6 +166,7 @@ describe("Admin content series support", () => {
                 status: "verified",
                 series_id: seriesId,
                 series_order: 2,
+                duration_seconds: 1800,
                 quick_mode_json: {
                     hook: "Hook",
                     big_idea: "Idea",
@@ -188,6 +189,7 @@ describe("Admin content series support", () => {
             title: "Matthew 5-7: Sermon on the Mount",
             series_id: seriesId,
             series_order: 2,
+            duration_seconds: 60,
         }));
         expect(segmentInsert).toHaveBeenCalledWith([expect.objectContaining({
             start_time_sec: 0,
@@ -697,8 +699,9 @@ describe("Admin content series support", () => {
             }),
         });
 
-        const req = new NextRequest(new URL("http://localhost/api/admin/content"));
+        const req = new NextRequest(new URL("http://localhost/api/admin/content?sort=updated_desc"));
         const res = await listAdminContent(req);
+        expect(listQuery.order).toHaveBeenNthCalledWith(1, "content_updated_at", { ascending: false, nullsFirst: false });
         const json = await res.json();
 
         expect(res.status).toBe(200);
@@ -785,6 +788,28 @@ describe("Admin content series support", () => {
             "run_content_embedding_sync",
             "run_segment_embedding_sync",
         ]);
+    });
+
+    it.each([
+        { sections: undefined, expected: undefined },
+        { sections: [], expected: null },
+        { sections: [{ order_index: 0, markdown_body: "one ".repeat(201) }], expected: 120 },
+    ])("derives draft reading time without trusting client metadata ($expected)", async ({ sections, expected }) => {
+        const id = "123e4567-e89b-12d3-a456-426614174000";
+        const rpc = vi.fn().mockResolvedValue({ error: null });
+        vi.mocked(getAdminClient).mockReturnValue({
+            from: () => ({ select: () => ({ eq: () => ({ single: async () => ({
+                data: { status: "draft", series_id: null }, error: null,
+            }) }) }) }),
+            rpc,
+        } as unknown as ReturnType<typeof getAdminClient>);
+        const res = await updateAdminContent(new NextRequest("http://localhost/api/admin/content/" + id, {
+            method: "PUT", body: JSON.stringify({ title: "Draft", duration_seconds: 900, segments: sections }),
+        }), { params: Promise.resolve({ id }) });
+        expect(res.status).toBe(200);
+        const patch = rpc.mock.calls[0][1].p_content_patch;
+        if (expected === undefined) expect(patch).not.toHaveProperty("duration_seconds");
+        else expect(patch.duration_seconds).toBe(expected);
     });
 
     it("forwards series updates through the graph RPC and revalidates the series page", async () => {
@@ -1090,6 +1115,7 @@ describe("Admin content series support", () => {
         expect(res.status).toBe(200);
         expect(rpc).toHaveBeenCalledWith("admin_save_content_revision", expect.objectContaining({
             p_content_patch: expect.objectContaining({
+                duration_seconds: 60,
                 narration_status: "stale",
                 narration_error: null,
                 narration_requested_at: null,
@@ -2132,7 +2158,7 @@ describe("Admin content series support", () => {
                     status: "verified", category: "Business", cover_image_url: "https://example.com/old.jpg",
                     quick_mode_json: quick, audio_url: null,
                 }, error: null }) }) }) };
-                if (table === "segment") return { select: () => ({ eq: async () => ({ data: [{ order_index: 0, markdown_body: "Original passage" }], error: null }) }) };
+                if (table === "segment") return { select: () => ({ eq: async () => ({ data: [{ order_index: 0, markdown_body: "Original passage" }, { order_index: 1, markdown_body: "removed ".repeat(400), deleted_at: "2026-12-15" }], error: null }) }) };
                 throw new Error(`Unexpected table ${table}`);
             },
             rpc,
@@ -2147,6 +2173,7 @@ describe("Admin content series support", () => {
         const args = rpc.mock.calls[0][1];
         expect(args.p_content_patch.cover_image_url).toBe("https://example.com/new.jpg");
         expect(args.p_segments).toBeNull();
+        expect(args.p_content_patch.duration_seconds).toBe(60);
         if (mode === "omitted") expect(args.p_content_patch).not.toHaveProperty("quick_mode_json");
         else expect(args.p_content_patch.quick_mode_json).toEqual(quick);
     });

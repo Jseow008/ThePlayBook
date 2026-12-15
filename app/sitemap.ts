@@ -13,7 +13,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     // or series rows exceed Supabase/PostgREST's default 1,000-row response cap.
     const { data: contentItems, error: contentError } = await supabase
         .from("content_item")
-        .select("id, title, updated_at, created_at, series_id")
+        .select("id, title, content_updated_at, series_id")
         .eq("status", "verified")
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
@@ -91,7 +91,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
     const contentRoutes: MetadataRoute.Sitemap = (contentItems ?? []).map((item) => ({
         url: `${siteUrl}${buildReadPath(item)}`,
-        lastModified: new Date(item.updated_at ?? item.created_at),
+        ...(item.content_updated_at ? { lastModified: new Date(item.content_updated_at) } : {}),
         changeFrequency: "weekly",
         priority: 0.9,
     }));
