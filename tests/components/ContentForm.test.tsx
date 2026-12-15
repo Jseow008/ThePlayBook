@@ -291,6 +291,82 @@ describe("ContentForm", () => {
         expect(global.fetch).not.toHaveBeenCalled();
         expect(await screen.findByText("Please drop an image file here.")).toBeInTheDocument();
     });
+
+    describe.each([
+        { zone: "cover", name: "cover.png", mime: "image/png", route: "/api/admin/upload", prior: "https://example.com/old-cover.png" },
+        { zone: "hero", name: "hero.png", mime: "image/png", route: "/api/admin/upload", prior: "https://example.com/old-hero.png" },
+        { zone: "audio", name: "voice.mp3", mime: "audio/mpeg", route: "/api/admin/upload-audio", prior: "https://example.com/old-audio.mp3" },
+    ])("manual file size for $zone", ({ zone, name, mime, route, prior }) => {
+        it.each(["picker", "drop"])("shows the limit, rejects the oversize %s locally, and accepts a retry at the cap", async (input) => {
+            const nextUrl = `https://example.com/new-${name}`;
+            const uploader = vi.mocked(fetch).mockResolvedValue(Response.json({ url: nextUrl }));
+            render(<ContentForm initialData={{
+                ...createInitialData(),
+                is_featured: true,
+                cover_image_url: "https://example.com/old-cover.png",
+                hero_image_url: "https://example.com/old-hero.png",
+                audio_url: "https://example.com/old-audio.mp3",
+                narration_status: "ready",
+            }} isEditing />);
+
+            const dropZone = screen.getByTestId(`${zone}-upload-dropzone`);
+            const picker = dropZone.querySelector('input[type="file"]');
+            if (!picker) throw new Error("Upload picker missing");
+            const selectFile = (size: number) => {
+                const file = new File([new Uint8Array(size)], name, { type: mime });
+                if (input === "picker") fireEvent.change(picker, { target: { files: [file] } });
+                else fireEvent.drop(dropZone, { dataTransfer: { files: [file] } });
+            };
+
+            expect(dropZone).toHaveTextContent("max 4 MB");
+            selectFile(4_000_001);
+            expect(uploader).not.toHaveBeenCalled();
+            const error = screen.getByRole("alert");
+            expect(error).toHaveTextContent("File too large. Choose a file no larger than 4 MB.");
+            expect(dropZone.parentElement).toContainElement(error);
+            expect(screen.getByDisplayValue(prior)).toBeInTheDocument();
+
+            selectFile(4_000_000);
+            expect(await screen.findByDisplayValue(nextUrl)).toBeInTheDocument();
+            expect(uploader).toHaveBeenCalledExactlyOnceWith(route, { method: "POST", body: expect.any(FormData) });
+            expect((uploader.mock.calls[0][1]?.body as FormData).get("file")).toMatchObject({ name, size: 4_000_000 });
+            expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        });
+    });
+
+    it("displays the API's nested error, preserves the prior audio and lets a pasted URL clear the warning", async () => {
+        const audioUrl = "https://example.com/existing-generated.mp3";
+        const manuallyPastedUrl = "https://example.com/external-narration.mp3";
+        const uploader = vi.mocked(fetch).mockResolvedValue(Response.json({
+            error: { message: "File too large. Choose a file no larger than 4 MB." },
+        }, { status: 413 }));
+        const { container } = render(<ContentForm initialData={{
+            ...createInitialData(), audio_url: audioUrl, narration_status: "ready",
+        }} isEditing />);
+
+        const file = new File(["small"], "voice.mp3", { type: "audio/mpeg" });
+        fireEvent.drop(screen.getByTestId("audio-upload-dropzone"), { dataTransfer: { files: [file] } });
+
+        expect(await screen.findByRole("alert")).toHaveTextContent("File too large. Choose a file no larger than 4 MB.");
+        expect(screen.getByDisplayValue(audioUrl)).toBeInTheDocument();
+        expect(container.querySelector("audio")).toHaveAttribute("src", audioUrl);
+        fireEvent.change(screen.getByPlaceholderText("Or paste audio URL directly..."), { target: { value: manuallyPastedUrl } });
+        expect(screen.getByDisplayValue(manuallyPastedUrl)).toBeInTheDocument();
+        expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+        expect(uploader).toHaveBeenCalledTimes(1);
+    });
+
+    it("gives an upload failure without replacing media on a non-JSON response", async () => {
+        const coverUrl = "https://example.com/existing-cover.png";
+        vi.mocked(fetch).mockResolvedValue(new Response("Not JSON", { status: 502 }));
+        render(<ContentForm initialData={{ ...createInitialData(), cover_image_url: coverUrl }} isEditing />);
+        const file = new File(["small"], "cover.png", { type: "image/png" });
+        fireEvent.drop(screen.getByTestId("cover-upload-dropzone"), { dataTransfer: { files: [file] } });
+
+        expect(await screen.findByRole("alert")).toHaveTextContent("Failed to upload image. Please try again.");
+        expect(screen.getByDisplayValue(coverUrl)).toBeInTheDocument();
+    });
+
     it("saves an updated version privately before review and invalidates review when editing resumes", async () => {
         const item = createInitialData();
         vi.mocked(fetch).mockResolvedValueOnce({json: async () => ({success:true})} as Response)

@@ -8,6 +8,8 @@ The four-second application timer covers category resolution and the search RPC 
 
 Branch `codex/n3-catalog-440` in `netflux-n3-440` starts at `c8b0058a` (#440). The focused Node 22 suite passed 135 tests including cancellation, video filtering and shared admission. Nine database cases were skipped locally because the sandbox could not access Docker. The catalogue CI job uses disposable Supabase. It checks the function configuration and, only on the loopback CI stack, holds a temporary lock to verify PostgreSQL cancellation before the client deadline. Each benchmark case uses its own synthetic network address for all 31 requests.
 
+[Initial N3 catalogue CI](https://github.com/Jseow008/ThePlayBook/actions/runs/49574906904/job/152650179305) at `012e4bdb` passed all nine database tests. The blocked query test took 3,036 ms. The independent [M1 upload correction](https://github.com/Jseow008/ThePlayBook/pull/441) merged into main at `f33c1b1b`. Integrating it into N3 produced no file conflicts. All 171 combined focused cases, lint and type checking passed locally. The nine database cases require the disposable stack. Verify CI again on the combined revision.
+
 Keep release on hold until all of the following are complete.
 
 1. Check CI evidence for pagination, ranking, cancellation and latency. Verify the shared quota and retry behavior with normal and shared-network traffic.

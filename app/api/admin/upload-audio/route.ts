@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminSession } from "@/lib/admin/auth";
 import { getAdminClient } from "@/lib/supabase/admin";
+import { readManualAdminUpload } from "@/lib/server/admin-manual-upload";
 import { apiError, getRequestId, logApiError } from "@/lib/server/api";
 import { rateLimit } from "@/lib/server/rate-limit";
 
-const MAX_AUDIO_BYTES = 50 * 1024 * 1024;
 const ALLOWED_AUDIO_TYPES = [
     "audio/mpeg",
     "audio/mp3",
@@ -38,12 +38,9 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-        const formData = await req.formData();
-        const file = formData.get("file") as File;
-
-        if (!file) {
-            return apiError("VALIDATION_ERROR", "No file provided", 400, requestId);
-        }
+        const upload = await readManualAdminUpload(req, requestId);
+        if ("response" in upload) return upload.response;
+        const { file } = upload;
 
         // Validate MIME + extension (defense in depth)
         if (!ALLOWED_AUDIO_TYPES.includes(file.type)) {
@@ -53,11 +50,6 @@ export async function POST(req: NextRequest) {
         const fileExt = getSafeAudioExtension(file.name);
         if (!fileExt) {
             return apiError("VALIDATION_ERROR", "Invalid file extension.", 400, requestId);
-        }
-
-        // Validate file size (50MB max for audio)
-        if (file.size > MAX_AUDIO_BYTES) {
-            return apiError("VALIDATION_ERROR", "File too large. Maximum size is 50MB.", 400, requestId);
         }
 
         const fileName = `${Date.now()}-${crypto.randomUUID()}.${fileExt}`;
