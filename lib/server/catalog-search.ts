@@ -6,6 +6,7 @@ import { logApiError } from "@/lib/server/api";
 import type { ContentItem, ContentType } from "@/types/database";
 
 const PAGE_SIZE = 20;
+export const CATALOG_SEARCH_TIMEOUT_MS = 4_000;
 const CURSOR_VERSION = "catalog-search-v2";
 const HIGHLIGHT_START = "<<NF_HL>>";
 const HIGHLIGHT_END = "<</NF_HL>>";
@@ -195,7 +196,10 @@ export async function searchCatalog(input: {
     categories?: string[] | null;
     type?: ContentType | null;
     cursor?: string | null;
+    signal?: AbortSignal;
 }): Promise<CatalogSearchResponse> {
+    const signal = input.signal ?? AbortSignal.timeout(CATALOG_SEARCH_TIMEOUT_MS);
+    signal.throwIfAborted();
     const query = normalizeCatalogSearchQuery(input.query);
     const categories = [...new Set((input.categories ?? []).map((category) => category.trim()).filter(Boolean))].sort();
     const type = input.type ?? null;
@@ -204,7 +208,9 @@ export async function searchCatalog(input: {
     // Only this fixed public-catalog RPC uses the server credential. Notes
     // search continues to use the account-bound client and its RLS policies.
     const client = getAdminClient() as unknown as {
-        rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: SearchRow[] | null; error: { message: string } | null }>;
+        rpc: (name: string, args: Record<string, unknown>) => {
+            abortSignal(signal: AbortSignal): PromiseLike<{ data: SearchRow[] | null; error: { message: string } | null }>;
+        };
     };
     const { data, error } = await client.rpc("search_catalog_scoped", {
         p_inside: input.inside === true,
@@ -216,7 +222,8 @@ export async function searchCatalog(input: {
         p_before_rank: cursor?.direction === "before" ? cursor.rank : null,
         p_before_content_id: cursor?.direction === "before" ? cursor.contentId : null,
         p_limit: PAGE_SIZE + 1,
-    });
+    }).abortSignal(signal);
+    signal.throwIfAborted();
     if (error) {
         const requestId = randomUUID();
         logApiError({

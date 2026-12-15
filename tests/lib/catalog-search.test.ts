@@ -1,9 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const rpc = vi.fn();
+const rpcAbortSignal = vi.fn();
 
 vi.mock("@/lib/supabase/admin", () => ({
-    getAdminClient: () => ({ rpc }),
+    getAdminClient: () => ({
+        rpc: (...args: unknown[]) => ({
+            abortSignal: (signal: AbortSignal) => {
+                rpcAbortSignal(signal);
+                return rpc(...args);
+            },
+        }),
+    }),
 }));
 
 vi.mock("@/lib/supabase/public-server", () => ({
@@ -34,6 +42,7 @@ describe("catalog search server contract", () => {
     beforeEach(() => {
         process.env.CATALOG_SEARCH_CURSOR_SECRET = "catalog-search-unit-test-secret";
         rpc.mockReset();
+        rpcAbortSignal.mockClear();
     });
 
     it("keeps marker highlights as text ranges rather than HTML", () => {
@@ -55,6 +64,17 @@ describe("catalog search server contract", () => {
         expect(rpc).toHaveBeenCalledWith("search_catalog_scoped", expect.objectContaining({ p_query: "searchable" }));
         expect(result.results[0]).toMatchObject({ title: row.title, snippet: { text: "A searchable result" } });
         expect(JSON.stringify(result)).not.toContain("private-field-sentinel");
+    });
+
+    it("passes the caller's signal to the RPC and skips an already-cancelled call", async () => {
+        const userAbort = new AbortController();
+        rpc.mockResolvedValueOnce({ data: [], error: null });
+        await expect(searchCatalog({ query: "searchable", signal: userAbort.signal })).resolves.toMatchObject({ outcome: "no_results" });
+        expect(rpcAbortSignal).toHaveBeenCalledExactlyOnceWith(userAbort.signal);
+
+        userAbort.abort();
+        await expect(searchCatalog({ query: "searchable", signal: userAbort.signal })).rejects.toMatchObject({ name: "AbortError" });
+        expect(rpc).toHaveBeenCalledOnce();
     });
 
     it.each(["J. I. Packer", "J.I. Packer"])("matches both indexed spellings for %s", async (query) => {

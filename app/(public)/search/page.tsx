@@ -5,15 +5,23 @@
  * Supports filtering by category and type.
  */
 
-import { searchCatalog } from "@/lib/server/catalog-search";
-import { getPopularCatalogItems, getRecentCatalogPage, getSearchCategoryStats } from "@/lib/server/search-catalog";
+import {
+    CATALOG_SEARCH_CATEGORY_MAX_LENGTH,
+    CATALOG_SEARCH_CURSOR_MAX_LENGTH,
+    CATALOG_SEARCH_QUERY_MAX_LENGTH,
+    normalizeCatalogSearchType,
+    resolveCatalogSearchCategories,
+    searchPublicCatalog,
+    SEARCHABLE_TYPES,
+} from "@/lib/server/public-catalog-search";
+import { getPopularCatalogItems, getRecentCatalogPage } from "@/lib/server/search-catalog";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { SearchFilterLink } from "@/components/ui/SearchFilterLink";
 import { Suspense } from "react";
 import { SearchTopicSelect } from "@/components/ui/SearchTopicSelect";
 import {
-    buildCanonicalCategoryStats,
     CANONICAL_CONTENT_CATEGORIES,
     CURATED_SEARCH_TOPICS,
     isContentCategory,
@@ -24,59 +32,59 @@ import {
     formatTypeLabel,
     normalizeCatalogSort,
     normalizePage,
-    normalizeType,
     PopularCatalog,
     RecentCatalog,
     ResultsSkeleton,
-    SEARCHABLE_TYPES,
     SearchResults,
 } from "./search-components";
 
 interface SearchPageProps {
-    searchParams: Promise<{ q?: string; category?: string; type?: string; sort?: string; page?: string; cursor?: string; inside?: string }>;
+    searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
 const MORE_SEARCH_TOPICS = CANONICAL_CONTENT_CATEGORIES.filter((topic) => !CURATED_SEARCH_TOPICS.includes(topic));
 
 export default async function SearchPage({ searchParams }: SearchPageProps) {
-    const { q: query, category, type, sort, page, cursor, inside: scope } = await searchParams;
+    const { q, category, type, sort, page, cursor: rawCursor, inside: scope } = await searchParams;
     const inside = scope === "1";
-    const selectedType = normalizeType(type);
+    const query = typeof q === "string" ? q.slice(0, CATALOG_SEARCH_QUERY_MAX_LENGTH) : undefined;
+    const cursor = typeof rawCursor === "string" && rawCursor.length <= CATALOG_SEARCH_CURSOR_MAX_LENGTH ? rawCursor : undefined;
+    const selectedType = normalizeCatalogSearchType(typeof type === "string" ? type : undefined);
     const selectedTypeParam = selectedType ?? undefined;
-    const selectedSort = normalizeCatalogSort(sort);
-    const selectedPage = normalizePage(page);
-    const normalizedCategory = normalizeContentCategoryLabel(typeof category === "string" ? category : undefined);
+    const selectedSort = normalizeCatalogSort(typeof sort === "string" ? sort : undefined);
+    const selectedPage = normalizePage(typeof page === "string" ? page : undefined);
+    const validCategory = typeof category === "string" && category.length <= CATALOG_SEARCH_CATEGORY_MAX_LENGTH;
+    const normalizedCategory = normalizeContentCategoryLabel(validCategory ? category : undefined);
     const selectedTopicLabel = isContentCategory(normalizedCategory) ? normalizedCategory : undefined;
+    const hasContentSearch = q !== undefined
+        && (typeof q !== "string" || q.length > CATALOG_SEARCH_QUERY_MAX_LENGTH || q.trim().length > 0);
 
-    if (category && !selectedTopicLabel) {
+    if (category && !selectedTopicLabel && (validCategory || !hasContentSearch)) {
         redirect(buildSearchHref({ inside, query, type: selectedTypeParam, sort: selectedSort }));
     }
 
-    const hasContentSearch = (query?.trim().length ?? 0) > 0;
-
-    const preloadedSearchResponse = hasContentSearch && !selectedTopicLabel
-        ? searchCatalog({ inside, query: query?.trim() ?? "", categories: [], type: selectedType ?? null, cursor: cursor ?? null })
-        : undefined;
+    const searchResponse = hasContentSearch
+        ? headers().then((requestHeaders) => searchPublicCatalog({
+            q,
+            category,
+            type,
+            inside: scope,
+            cursor: rawCursor,
+        }, { headers: requestHeaders, nextUrl: { pathname: "/search" } }, "/search"))
+        : null;
     const preloadedRecentPage = !hasContentSearch && selectedSort === "recent" && !selectedTopicLabel
         ? getRecentCatalogPage({ categoryValues: [], type: selectedType, page: selectedPage })
         : undefined;
     const preloadedPopular = !hasContentSearch && selectedSort === "popular" && !selectedTopicLabel
         ? getPopularCatalogItems({ categoryValues: [], type: selectedType })
         : undefined;
-    void preloadedSearchResponse?.catch(() => undefined);
+    void searchResponse?.catch(() => undefined);
     void preloadedRecentPage?.catch(() => undefined);
     void preloadedPopular?.catch(() => undefined);
 
-    let selectedTopicValues: string[] = [];
-    if (selectedTopicLabel) {
-        // Keep matching stored variants of approved topics without exposing them in the picker.
-        const categoryStats = await getSearchCategoryStats().catch((error) => {
-            console.error("Search topic stats read failed", error);
-            return [];
-        });
-        const selectedTopic = buildCanonicalCategoryStats(categoryStats).find(({ category }) => category === selectedTopicLabel);
-        selectedTopicValues = selectedTopic?.rawValues ?? [selectedTopicLabel];
-    }
+    const selectedTopicValues = !searchResponse && selectedTopicLabel
+        ? await resolveCatalogSearchCategories(selectedTopicLabel)
+        : [];
 
     return (
         <div className="min-h-screen bg-background pb-5 md:pb-6 lg:pb-16">
@@ -251,16 +259,15 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 ) : null}
 
                 {/* Results */}
-                {hasContentSearch ? (
+                {searchResponse ? (
                     <Suspense fallback={<ResultsSkeleton />}>
                         <SearchResults
                             inside={inside}
                             query={query}
                             categoryLabel={selectedTopicLabel}
-                            categoryValues={selectedTopicValues}
                             type={selectedTypeParam}
                             cursor={cursor}
-                            preloadedResponse={preloadedSearchResponse}
+                            response={searchResponse}
                         />
                     </Suspense>
                 ) : selectedSort === "recent" ? (
