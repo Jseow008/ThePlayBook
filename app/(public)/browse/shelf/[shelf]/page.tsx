@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
@@ -5,7 +6,8 @@ import { ContentCard } from "@/components/ui/ContentCard";
 import { createPublicServerClient } from "@/lib/supabase/public-server";
 import { fetchShelfItems } from "@/lib/server/browse-shelves";
 import { toContentCardData } from "@/lib/server/content-card-data";
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, pageTitle } from "@/lib/brand";
+import { buildWebsiteMetadata } from "@/lib/seo";
 import type { ContentItem } from "@/types/database";
 
 const PAGE_SIZE = 20;
@@ -14,6 +16,29 @@ const boundarySchema = z.object({
     publishedAt: z.iso.datetime({ offset: true }),
     id: z.guid(),
 });
+
+// Share the existing active-shelf lookup between the page and its link metadata.
+const getShelfSection = cache(async (shelf: string) => {
+    if (shelf === "new") return null;
+    if (!z.guid().safeParse(shelf).success) notFound();
+    const result = await createPublicServerClient().from("homepage_section")
+        .select("title, filter_type, filter_value").eq("id", shelf).eq("is_active", true).maybeSingle();
+    if (result.error) throw result.error;
+    if (!result.data) notFound();
+    return result.data;
+});
+
+export async function generateMetadata({ params }: { params: Promise<{ shelf: string }> }) {
+    const { shelf } = await params;
+    const section = await getShelfSection(shelf);
+    return buildWebsiteMetadata({
+        title: pageTitle(section?.title ?? "New summaries"),
+        description: section
+            ? `Explore the summaries in the ${section.title} collection on ${APP_NAME}.`
+            : `Discover the latest summaries added to ${APP_NAME}.`,
+        path: `/browse/shelf/${shelf}`,
+    });
+}
 
 export default async function BrowseShelfPage({ params, searchParams }: {
     params: Promise<{ shelf: string }>;
@@ -26,15 +51,7 @@ export default async function BrowseShelfPage({ params, searchParams }: {
     if (hasBoundary && !parsed.success) notFound();
     const boundary = parsed.data;
 
-    let section = null;
-    if (shelf !== "new") {
-        if (!z.guid().safeParse(shelf).success) notFound();
-        const result = await createPublicServerClient().from("homepage_section")
-            .select("title, filter_type, filter_value").eq("id", shelf).eq("is_active", true).maybeSingle();
-        if (result.error) throw result.error;
-        if (!result.data) notFound();
-        section = result.data;
-    }
+    const section = await getShelfSection(shelf);
     const { data, error } = await fetchShelfItems(section, PAGE_SIZE + 1, boundary);
     if (error) throw error;
     const hasMore = data.length > PAGE_SIZE;

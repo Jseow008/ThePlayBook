@@ -7,8 +7,9 @@ export default function robots(): MetadataRoute.Robots {
         rules: [
             {
                 userAgent: "*",
-                allow: "/",
-                disallow: ["/admin", "/admin-login", "/api/", "/auth/"],
+                // Allow the public share card, but keep nested routes such as /<id>/story excluded.
+                allow: ["/", "/api/og/content/"],
+                disallow: ["/admin", "/admin-login", "/api/", "/api/og/content/*/", "/auth/"],
             },
         ],
         sitemap: `${siteUrl}/sitemap.xml`,

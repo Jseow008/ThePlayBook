@@ -336,21 +336,13 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                     data-testid="hero-carousel-content"
                 >
                     <div className="max-w-6xl space-y-3 md:space-y-6 lg:space-y-7">
-                        {/* Featured Badge */}
                         <div
                             className={cn(
-                                "flex items-center gap-2.5 transition-opacity duration-[1100ms] delay-150 md:gap-3",
+                                "flex h-7 items-center text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground transition-opacity duration-[1100ms] delay-150 md:h-8 md:text-sm md:tracking-[0.2em]",
                                 contentVisible ? "opacity-100" : "opacity-0"
                             )}
                         >
-                            <div className="flex items-center gap-2">
-                                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-white text-base font-bold text-black font-brand md:h-8 md:w-8 md:text-lg">
-                                    {APP_NAME.charAt(0)}
-                                </div>
-                                <span className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground md:text-sm md:tracking-[0.2em]">
-                                    FEATURED
-                                </span>
-                            </div>
+                            FEATURED
                         </div>
 
                         {/* Title */}

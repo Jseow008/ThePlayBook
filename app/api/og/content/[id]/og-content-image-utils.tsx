@@ -9,8 +9,9 @@ export {
     encodeJpegImageResponse,
     fontPromise,
     getImageDataUrl,
-    logoPromise,
+    loadShareWordmark,
     normalizeLabel,
+    shareCardStyle,
 } from "@/lib/server/og-image-rendering";
 export type { OgFont } from "@/lib/server/og-image-rendering";
 

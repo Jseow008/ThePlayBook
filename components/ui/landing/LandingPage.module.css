@@ -40,8 +40,6 @@
   align-items: center;
 }
 .header nav { min-height: 68px; gap: 32px; font-size: 14px; }
-.brand { mix-blend-mode: lighten; }
-.brand img { filter: contrast(1.18); }
 .header .brand, .footer small { margin-right: auto; }
 .header a, .footer a, .libraryHeading a { min-height: 44px; }
 .header .signIn { border: 1px solid #ffffff45; padding-inline: 21px; border-radius: 5px; }

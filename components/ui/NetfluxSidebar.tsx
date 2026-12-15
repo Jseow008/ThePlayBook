@@ -8,7 +8,6 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
     BookmarkSimpleIcon,
     BooksIcon,
-    BookOpenIcon,
     BookOpenTextIcon,
     ChatCircleDotsIcon,
     CheckCircleIcon,
@@ -22,7 +21,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useReadingProgress } from "@/hooks/useReadingProgress";
-import { APP_NAME } from "@/lib/brand";
+import { Logo } from "@/components/ui/Logo";
 import { AVATAR_ICONS } from "@/lib/avatars";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { SignInLink } from "@/components/ui/SignInLink";
@@ -141,32 +140,12 @@ export function NetfluxSidebar() {
                 isExpanded ? "w-56" : "w-16"
             )}
         >
-            {/* Logo */}
-            {/* Logo */}
             <Link prefetch={false}
                 href="/browse"
                 aria-label="Browse Netflux"
-                className={cn(
-                    "flex items-center h-16 px-4 border-b border-border transition-all duration-300",
-                    isExpanded ? "justify-start gap-3" : "justify-center"
-                )}
+                className="flex h-16 shrink-0 items-center overflow-hidden border-b border-border px-3.5"
             >
-                {isExpanded ? (
-                    <div className="relative h-8 w-32 transition-opacity duration-300 opacity-100">
-                        {/* Full Logo when expanded */}
-                        <Image
-                            src="/images/netflux-logo-small.webp"
-                            unoptimized
-                            alt={APP_NAME}
-                            fill
-                            sizes="150px"
-                            className="object-contain"
-                            priority
-                        />
-                    </div>
-                ) : (
-                    <BookOpenIcon className="size-6 text-primary flex-shrink-0" weight="duotone" />
-                )}
+                <Logo variant={isExpanded ? "wordmark" : "symbol"} height={32} priority />
             </Link>
 
             {/* Navigation */}

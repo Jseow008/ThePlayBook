@@ -103,9 +103,20 @@ describe("app navigation", () => {
         expect(screen.getByRole("link", { name: "Notes" })).toHaveAttribute("href", "/notes");
     });
 
-    it("names the collapsed sidebar logo", () => {
+    it("reveals the wordmark on keyboard focus without replacing the sidebar symbol", () => {
         render(<NetfluxSidebar />);
-        expect(screen.getByRole("link", { name: "Browse Netflux" })).toHaveAttribute("href", "/browse");
+        const home = screen.getByRole("link", { name: "Browse Netflux" });
+        expect(home).toHaveAttribute("href", "/browse");
+        const logo = screen.getByRole("img", { name: "Netflux" });
+        expect(home).toContainElement(logo);
+        expect(logo).toHaveAttribute("src", "/images/netflux-logo-small.webp");
+        const frame = logo.parentElement!;
+        const collapsed = frame.style.width;
+        fireEvent.focus(home);
+        expect(home).toContainElement(logo);
+        expect(parseFloat(frame.style.width)).toBeGreaterThan(parseFloat(collapsed));
+        fireEvent.blur(home);
+        expect(frame.style.width).toBe(collapsed);
     });
 
     it("expands the signed-out header link touch target", () => {

@@ -71,6 +71,7 @@ describe("MobileHeader", () => {
         const { container } = render(<MobileHeader />);
 
         expect(container.firstChild).not.toBeNull();
+        expect(screen.getByRole("link", { name: "Browse Netflux" })).toHaveAttribute("href", "/browse");
         expect(screen.getByTestId("user-nav")).toBeInTheDocument();
     });
 });

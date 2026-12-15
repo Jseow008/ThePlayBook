@@ -48,6 +48,7 @@ describe("LoginPage", () => {
         render(page);
 
         expect(screen.getByRole("link", { name: /back/i })).toHaveAttribute("href", "/browse");
+        expect(screen.getByRole("img", { name: "Netflux" })).toHaveAttribute("src", "/images/netflux-logo-small.webp");
         expect(screen.getByTestId("auth-form")).toHaveAttribute("data-next-url", "/notes?ask=1");
     });
 

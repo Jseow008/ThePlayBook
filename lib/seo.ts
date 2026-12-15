@@ -1,11 +1,33 @@
-import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import type { Metadata } from "next";
+import { APP_NAME } from "@/lib/brand";
 import { buildReadPath } from "@/lib/content-paths";
 
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.netflux.blog").replace(/\/$/, "");
 export const SITE_DESCRIPTION =
-    "Netflux turns books, podcasts, articles, and videos into summaries, highlights, and saved ideas you can search, revisit, and use over time.";
-export const ROOT_OG_IMAGE = "/images/og-image.webp";
-export const ROOT_OG_IMAGE_ALT = `${APP_NAME} - ${APP_TAGLINE}`;
+    "Read or listen to summaries of books, podcasts and videos. Save highlights, add notes and ask questions across your library.";
+export const ROOT_OG_IMAGE = "/images/og-image.jpg";
+export const ROOT_OG_IMAGE_ALT = "Netflux. Key ideas in minutes. An open book, a podcast microphone and a stack of video cards.";
+
+export const HOME_TITLE = `${APP_NAME} | Book, podcast and video summaries`;
+
+interface WebsiteMetadata {
+    title: string;
+    description: string;
+    path?: `/${string}`;
+}
+
+// The root layout supplies defaults without setting the homepage as every page's canonical URL.
+export function buildWebsiteMetadata({ title, description, path }: WebsiteMetadata): Metadata {
+    const url = path ? absoluteUrl(path) : SITE_URL;
+    const images = [{ url: absoluteUrl(ROOT_OG_IMAGE), width: 1200, height: 630, alt: ROOT_OG_IMAGE_ALT }];
+    return {
+        title,
+        description,
+        ...(path && { alternates: { canonical: url } }),
+        openGraph: { title, description, url, siteName: APP_NAME, images, type: "website" },
+        twitter: { card: "summary_large_image", title, description, images },
+    };
+}
 
 export type JsonLdValue =
     | string

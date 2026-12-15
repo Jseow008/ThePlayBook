@@ -1,13 +1,14 @@
 import { MetadataRoute } from "next";
 import { APP_NAME } from "@/lib/brand";
+import { SITE_DESCRIPTION } from "@/lib/seo";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.netflux.blog";
 
 export default function manifest(): MetadataRoute.Manifest {
     return {
-        name: `${APP_NAME} — Readable Knowledge`,
+        name: APP_NAME,
         short_name: APP_NAME,
-        description: "A summary-first knowledge system for revisiting, connecting, and using ideas over time.",
+        description: SITE_DESCRIPTION,
         start_url: "/",
         display: "standalone",
         background_color: "#09090b",

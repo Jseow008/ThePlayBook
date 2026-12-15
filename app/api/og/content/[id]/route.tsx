@@ -11,7 +11,9 @@ import {
     fontPromise,
     getContent,
     getImageDataUrl,
+    loadShareWordmark,
     normalizeLabel,
+    shareCardStyle,
 } from "./og-content-image-utils";
 
 export const runtime = "nodejs";
@@ -21,20 +23,21 @@ interface RouteContext {
 }
 
 const size = { width: 1200, height: 630 };
+const { background, gold } = shareCardStyle;
+const wordmark = { width: 200, height: 60 };
+const wordmarkPromise = loadShareWordmark(wordmark);
 
-function buildMetadataLine(content: NonNullable<Awaited<ReturnType<typeof getContent>>>) {
+function buildMetadataParts(content: NonNullable<Awaited<ReturnType<typeof getContent>>>) {
     const type = normalizeLabel(content.type);
-    const category = normalizeLabel(content.category);
+    const category = content.category && normalizeLabel(content.category);
     const readingMinutes = content.duration_seconds
         ? Math.max(1, Math.round(content.duration_seconds / 60))
         : null;
-    const parts = [
+    return [
         type,
         category && category !== type ? category : null,
         readingMinutes ? `${readingMinutes} min read` : null,
     ].filter(Boolean);
-
-    return parts.join(" · ");
 }
 
 export async function GET(request: NextRequest, context: RouteContext) {
@@ -61,12 +64,12 @@ export async function GET(request: NextRequest, context: RouteContext) {
         return new Response("Content not found", { status: 404 });
     }
 
-    const fonts = await fontPromise;
+    const [fonts, logo] = await Promise.all([fontPromise, wordmarkPromise]);
     const uiFont = fonts.some((font) => font.name === "Inter") ? "Inter" : "sans-serif";
     const brandFont = fonts.some((font) => font.name === "Outfit") ? "Outfit" : uiFont;
     const title = clampText(content.title, 82);
     const author = content.author || APP_TAGLINE;
-    const metadataLine = buildMetadataLine(content);
+    const metadataParts = buildMetadataParts(content);
     const coverImageSrc = content.cover_image_url ? await getImageDataUrl(content.cover_image_url) : null;
     const hasCover = Boolean(coverImageSrc);
     const titleFontSize = title.length > 68 ? 50 : title.length > 44 ? 58 : 68;
@@ -75,7 +78,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
         (
             <div
                 style={{
-                    background: "#111113",
+                    background,
                     color: "#fafafa",
                     display: "flex",
                     fontFamily: uiFont,
@@ -96,7 +99,7 @@ export async function GET(request: NextRequest, context: RouteContext) {
                     <div
                         style={{
                             background: "linear-gradient(180deg, rgba(250,250,250,0.08), rgba(250,250,250,0.02))",
-                            border: "1px solid rgba(250, 250, 250, 0.13)",
+                            border: shareCardStyle.coverBorder,
                             borderRadius: 28,
                             boxShadow: "0 38px 90px rgba(0, 0, 0, 0.5)",
                             display: "flex",
@@ -164,56 +167,27 @@ export async function GET(request: NextRequest, context: RouteContext) {
                             >
                                 {author}
                             </div>
-                            {metadataLine && (
-                                <div
-                                    style={{
-                                        color: "rgba(250, 250, 250, 0.55)",
-                                        display: "flex",
-                                        fontSize: 25,
-                                        lineHeight: 1.2,
-                                        marginTop: 18,
-                                    }}
-                                >
-                                    {metadataLine}
-                                </div>
-                            )}
+                            <div
+                                style={{
+                                    color: "rgba(250, 250, 250, 0.55)",
+                                    display: "flex",
+                                    flexWrap: "wrap",
+                                    fontSize: 25,
+                                    lineHeight: 1.2,
+                                    marginTop: 18,
+                                }}
+                            >
+                                {metadataParts.map((part, index) => (
+                                    <div key={index} style={{ display: "flex" }}>
+                                        {index > 0 && <span style={{ color: gold, margin: "0 10px" }}>·</span>}
+                                        <span style={index === 0 ? { color: gold } : undefined}>{part}</span>
+                                    </div>
+                                ))}
+                            </div>
                         </div>
 
-                        <div
-                            style={{
-                                alignItems: "flex-end",
-                                display: "flex",
-                                flexDirection: "column",
-                                marginBottom: 2,
-                                width: "100%",
-                            }}
-                        >
-                            <div
-                                style={{
-                                    color: "rgba(250, 250, 250, 0.78)",
-                                    display: "flex",
-                                    fontFamily: brandFont,
-                                    fontSize: 30,
-                                    fontWeight: 700,
-                                    letterSpacing: 0,
-                                    lineHeight: 1,
-                                }}
-                            >
-                                {APP_NAME.toUpperCase()}
-                            </div>
-                            <div
-                                style={{
-                                    color: "rgba(250, 250, 250, 0.42)",
-                                    display: "flex",
-                                    fontSize: 18,
-                                    letterSpacing: 0,
-                                    lineHeight: 1,
-                                    marginTop: 12,
-                                }}
-                            >
-                                netflux.blog
-                            </div>
-                        </div>
+                        {/* eslint-disable-next-line @next/next/no-img-element -- Satori embeds the local PNG directly. */}
+                        <img alt={APP_NAME} src={logo} style={{ ...wordmark, alignSelf: "flex-end" }} />
                     </div>
                 </div>
             </div>

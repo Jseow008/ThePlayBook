@@ -2,17 +2,15 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Clock3 } from "lucide-react";
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, pageTitle } from "@/lib/brand";
 import { getSeriesPageData } from "@/lib/server/public-content";
 import { buildReadPath } from "@/lib/content-paths";
 import type { ContentItem } from "@/types/database";
 import { SeriesSequenceList } from "@/components/ui/SeriesSequenceList";
 import {
-    absoluteUrl,
     buildBreadcrumbJsonLd,
     buildSeriesCollectionJsonLd,
-    ROOT_OG_IMAGE,
-    ROOT_OG_IMAGE_ALT,
+    buildWebsiteMetadata,
     serializeJsonLdGraph,
 } from "@/lib/seo";
 
@@ -30,27 +28,11 @@ export async function generateMetadata({ params }: SeriesPageProps): Promise<Met
         return {};
     }
 
-    return {
-        title: `${data.series.title} — ${APP_NAME}`,
-        description: data.series.description ?? `Read the ${data.series.title} series on ${APP_NAME}.`,
-        alternates: {
-            canonical: absoluteUrl(`/series/${data.series.slug}`),
-        },
-        openGraph: {
-            title: `${data.series.title} — ${APP_NAME}`,
-            description: data.series.description ?? `Read the ${data.series.title} series on ${APP_NAME}.`,
-            url: absoluteUrl(`/series/${data.series.slug}`),
-            siteName: APP_NAME,
-            images: [{ url: ROOT_OG_IMAGE, width: 1200, height: 630, alt: ROOT_OG_IMAGE_ALT }],
-            type: "website",
-        },
-        twitter: {
-            card: "summary_large_image",
-            title: `${data.series.title} — ${APP_NAME}`,
-            description: data.series.description ?? `Read the ${data.series.title} series on ${APP_NAME}.`,
-            images: [ROOT_OG_IMAGE],
-        },
-    };
+    return buildWebsiteMetadata({
+        title: pageTitle(data.series.title),
+        description: data.series.description?.trim() || `Read the ${data.series.title} series on ${APP_NAME}.`,
+        path: `/series/${data.series.slug}`,
+    });
 }
 
 function formatDuration(durationSeconds: number) {

@@ -4,13 +4,12 @@ import { createPublicServerClient } from "@/lib/supabase/public-server";
 import { HomeFeed } from "@/components/ui/HomeFeed";
 import { getRequestId, logApiError } from "@/lib/server/api";
 import type { ContentItem } from "@/types/database";
-import { APP_NAME } from "@/lib/brand";
+import { pageTitle } from "@/lib/brand";
 import { COMPACT_SHELF_SKELETON_CARD_CLASS } from "@/components/ui/content-card-standards";
 import {
     absoluteUrl,
     buildBreadcrumbJsonLd,
-    ROOT_OG_IMAGE,
-    ROOT_OG_IMAGE_ALT,
+    buildWebsiteMetadata,
     serializeJsonLdGraph,
 } from "@/lib/seo";
 import { fetchShelfItems } from "@/lib/server/browse-shelves";
@@ -28,29 +27,13 @@ import { toContentCardData, toHeroCardData } from "@/lib/server/content-card-dat
 export const revalidate = 300; // Revalidate every 5 minutes
 
 const browseDescription =
-    "Browse summaries, highlights, and saved ideas from books, podcasts, articles, and videos in the Netflux library.";
+    "Explore book, podcast, article and video summaries by topic. Preview key takeaways, check reading time and listen where audio is available.";
 
-export const metadata: Metadata = {
-    title: `Browse summaries - ${APP_NAME}`,
+export const metadata: Metadata = buildWebsiteMetadata({
+    title: pageTitle("Browse summaries"),
     description: browseDescription,
-    alternates: {
-        canonical: absoluteUrl("/browse"),
-    },
-    openGraph: {
-        title: `Browse summaries - ${APP_NAME}`,
-        description: browseDescription,
-        url: absoluteUrl("/browse"),
-        siteName: APP_NAME,
-        images: [{ url: ROOT_OG_IMAGE, width: 1200, height: 630, alt: ROOT_OG_IMAGE_ALT }],
-        type: "website",
-    },
-    twitter: {
-        card: "summary_large_image",
-        title: `Browse summaries - ${APP_NAME}`,
-        description: browseDescription,
-        images: [ROOT_OG_IMAGE],
-    },
-};
+    path: "/browse",
+});
 
 const HERO_CARD_SELECT =
     "id, type, title, quick_mode_json, duration_seconds, author, cover_image_url, hero_image_url, category, audio_url, created_at, published_at";

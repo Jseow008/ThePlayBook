@@ -1,6 +1,8 @@
+import { pageTitle } from "@/lib/brand";
 import { RequestBoard } from "@/components/requests/RequestBoard";
-
 import { isRequestFormat } from "@/lib/content-requests";
+
+export const metadata = { title: pageTitle("Content requests") };
 
 export const dynamic = "force-dynamic";
 

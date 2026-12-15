@@ -7,6 +7,14 @@ vi.hoisted(() => {
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://storage.example.com/');
 });
 
+vi.mock('next/navigation', () => ({
+    usePathname: () => window.location.pathname,
+}));
+
+vi.mock('@/components/ui/SaveToLibraryButton', () => ({
+    SaveToLibraryButton: () => null,
+}));
+
 vi.mock('@/components/reader/AudioPlayer', () => ({
     AudioPlayer: () => <div data-testid="mock-audio-player" />,
 }));
@@ -16,7 +24,7 @@ vi.mock('@/components/reader/ReaderSettingsMenu', () => ({
 }));
 
 vi.mock('@/components/ui/ContentShareMenu', () => ({
-    ContentShareMenu: () => <button type="button">Share</button>,
+    ContentShareMenu: ({ path, url }: { path?: string; url?: string }) => <a href={url ?? path}>Share</a>,
 }));
 
 vi.mock('@/components/ui/ResilientImage', () => ({
@@ -26,6 +34,24 @@ vi.mock('@/components/ui/ResilientImage', () => ({
 }));
 
 describe('ReaderHeroHeader', () => {
+    it('keeps personal deep-link parameters and reading progress out of shared links', () => {
+        const previous = window.location.href;
+        const originalTitle = document.title;
+        try {
+            window.history.replaceState(null, '', '/read/123/test-title?highlightId=saved&returnTo=/notes#passage');
+            render(
+                <ReaderHeroHeader contentId="123" title="Test Title" author="Test Author" type="book"
+                    coverImageUrl={null} audioUrl={null} durationSeconds={300} segmentsTotal={4} segmentsCompleted={2} />
+            );
+            expect(screen.getByRole('link', { name: 'Share' })).toHaveAttribute('href', '/read/123/test-title');
+            expect(document.title).toBe('(50%) Test Title | Netflux');
+            expect(window.location.search).toContain('highlightId=saved');
+        } finally {
+            window.history.replaceState(null, '', previous);
+            document.title = originalTitle;
+        }
+    });
+
     it('keeps reading activity tracking out of the visible metadata', () => {
         const { container } = render(
             <ReaderHeroHeader

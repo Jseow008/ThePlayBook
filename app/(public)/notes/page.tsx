@@ -1,3 +1,4 @@
+import { pageTitle } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { BrainClientPage } from "./client-page";
@@ -6,7 +7,7 @@ import type { ReflectionWithContent } from "@/hooks/useReflections";
 import { buildLoginHref } from "@/lib/auth-redirect";
 
 export const metadata = {
-    title: "Notes",
+    title: pageTitle("Notes"),
     description: "Manage your highlights, notes, and personal knowledge base.",
 };
 

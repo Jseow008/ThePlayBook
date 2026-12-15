@@ -276,7 +276,9 @@ describe("public content routes", () => {
             params: Promise.resolve({ slug: "matthew" }),
         }));
 
-        expect(metadata.title).toBe("Matthew — Netflux");
+        expect(metadata.title).toBe("Matthew | Netflux");
+        expect(metadata.openGraph).toMatchObject({ title: metadata.title, url: metadata.alternates?.canonical });
+        expect(metadata.twitter).toMatchObject({ title: metadata.title, description: metadata.description });
         expect(screen.getByText("Matthew")).toBeInTheDocument();
         expect(screen.getByText("by Matthew Henry")).toBeInTheDocument();
         expect(screen.getByText("Matthew series description")).toBeInTheDocument();

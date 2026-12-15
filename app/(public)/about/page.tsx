@@ -5,14 +5,16 @@
  * Lives inside the (public) layout for consistent sidebar/nav chrome.
  */
 
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, pageTitle } from "@/lib/brand";
+import { buildWebsiteMetadata } from "@/lib/seo";
 import Link from "next/link";
 import { CompactPublicFooter } from "@/components/ui/CompactPublicFooter";
 
-export const metadata = {
-    title: `About | ${APP_NAME}`,
-    description: `Why ${APP_NAME} exists: a summary-first knowledge system for people who want to revisit, connect, and use ideas over time.`,
-};
+export const metadata = buildWebsiteMetadata({
+    title: pageTitle("About"),
+    description: "Why we built Netflux and how readers can save ideas, keep their original context and find them again.",
+    path: "/about",
+});
 
 export default function AboutPage() {
     return (

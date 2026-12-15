@@ -1,16 +1,12 @@
 import Link from "next/link";
-import { BookOpen, Home, Search } from "lucide-react";
-import { APP_NAME } from "@/lib/brand";
+import { Home, Search } from "lucide-react";
+import { Logo } from "@/components/ui/Logo";
 
 export default function NotFound() {
     return (
         <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
             <div className="max-w-md w-full text-center space-y-8">
-                {/* Logo */}
-                <div className="inline-flex items-center gap-2 text-primary">
-                    <BookOpen className="size-6" />
-                    <span className="font-bold text-lg tracking-wider font-brand">{APP_NAME}</span>
-                </div>
+                <Logo height={32} />
 
                 {/* 404 */}
                 <div className="space-y-3">
