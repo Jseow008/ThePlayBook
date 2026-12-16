@@ -14,6 +14,6 @@ Keep release on hold until all of the following are complete.
 
 1. Check CI evidence for pagination, ranking, cancellation and latency. Verify the shared quota and retry behavior with normal and shared-network traffic.
 2. Follow the [disposable hosted verification procedure](OPS.md#22-disposable-hosted-database-verification) and attach the results to the PR. Confirm hosted PostgREST honors the statement setting, the limiter is available, and normal book, video, topic and passage searches work from both entry points. Do not lock a shared database for testing.
-3. Review the production dry run and obtain separate database approval before applying any migration. Verify migration parity before promoting the application.
+3. Review the production change list under [OPS §2.2](OPS.md#22-disposable-hosted-database-verification). Apply only authorized, pending migrations. Verify migration parity before promoting the application.
 
-To roll back, restore the preceding app revision. With database approval, restore the prior statement timeout on the exact signature in the migration, resetting that function setting if it was absent. Reload the PostgREST schema cache. Leave role defaults and other function settings unchanged.
+For an [authorized rollback](../AGENTS.md#standing-authorization), restore the preceding app revision. Follow OPS §2.2 to restore the prior statement timeout on the exact signature in the migration, resetting that function setting if it was absent. Reload the PostgREST schema cache. Leave role defaults and other function settings unchanged.

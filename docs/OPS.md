@@ -7,7 +7,7 @@
 
 This is the operating procedure reference. The [database readiness tracker](./DATABASE_PRODUCTION_READINESS.md) owns workstream status and recovery-policy decisions; the [security tracker](./SECURITY_REMEDIATION.md) owns remediation evidence. See [INDEX.md](./INDEX.md) for the documentation map.
 
-- [Database release gate](#22-disposable-hosted-database-verification): disposable proof, production dry-run, and explicit authorization.
+- [Database release gate](#22-disposable-hosted-database-verification) covers disposable testing, the production change list and [standing authorization](../AGENTS.md#standing-authorization).
 - [CI security gates](#ci-security-gates) and [production verification](#production-verification-checklist): required release checks.
 - [Backup and restore](#56-backup-and-restore-drill): current procedure, open proof, and dated records.
 - [Elevated-key rotation and recovery](#45-supabase-elevated-key-rotation-and-emergency-recovery): routine and emergency procedures.
@@ -114,7 +114,7 @@ npx supabase start
 npx supabase db reset
 ```
 
-For a disposable hosted development project, use the isolated workdir and project-reference guards in [§2.2](#22-disposable-hosted-database-verification). Production migrations require that section's full release gate, reviewed production dry-run, and explicit authorization before `db push`; a hosted-project link alone is not authorization.
+For a disposable hosted development project, use the isolated workdir and project-reference guards in [§2.2](#22-disposable-hosted-database-verification). Check the cost before provisioning. A project link alone grants no production authority.
 
 Rule: keep schema changes in `supabase/migrations/`. Do not rely on dashboard-only edits.
 
@@ -193,23 +193,27 @@ See [Category Taxonomy](./CATEGORY_TAXONOMY.md) for the current Search topics an
 
 ### 2.2 Disposable Hosted Database Verification
 
-Run this gate before any database-facing production release. A [Supabase preview branch](https://supabase.com/docs/guides/deployment/branching) may be used for a higher-risk change now that Pro is active; otherwise use the established separate short-lived hosted project as described below. Do not create a branch merely for a routine, low-risk migration.
+Run this gate before any database-facing production release. Under the owner's [standing authorization](../AGENTS.md#standing-authorization), an explicit production release request covers the exact in-scope, non-destructive migrations that pass this procedure. Record the request and reviewed list in the PR. A new confirmation is unnecessary for the same operation.
 
-This includes application changes to snapshot, hydration, or mutation paths even when no migration or production `db push` is planned. In that case, run the disposable hosted application and behavior checks against the release candidate; mark migration-only production push steps as not applicable rather than claiming the entire gate is unnecessary. Record the candidate commit, hosted project ref, passing checks, cleanup, and any limitation in the PR before promotion.
+Start with existing isolated resources or a disposable CI database. For checks that depend on hosted behavior, use an isolated hosted candidate such as a [Supabase preview branch](https://supabase.com/docs/guides/deployment/branching). Check incremental cost before creating any database, branch or hosted project. Obtain approval before incurring any charge outside Codex API usage, even for a short-lived resource. Continue free checks independently.
 
-If a direct-production request conflicts with this gate, stop before promotion. Show the missing verification and its user-visible risk, then obtain an explicit exception decision and record it in the PR. General deployment authorization and the absence of users are not an exception. A hosted run after deployment can reduce uncertainty about the released build, but it cannot make the original release compliant after the fact.
+The gate also covers changes to snapshot, hydration or mutation paths without a new migration. Run the applicable hosted application and behavior checks against the candidate. Mark migration-only steps as inapplicable. Record the candidate commit, environment identity, passing checks, cleanup and limitations in the PR before promotion.
+
+**Equivalent verification.** If a local tool is unavailable, use a trusted connector, CI runner or another approved environment without asking again. Keep the target identity, candidate revision, isolation, access controls, assertions and acceptance criteria unchanged. Record the unavailable method, substitute, results and limitations in the PR. CI can prove migration replay and database behavior. Hosted ingress, provider interactions and authenticated workflows still need evidence for those behaviors.
+
+If coverage is incomplete, stop the affected promotion and resolve the gap. For a proposed security or release safeguard exception, explain the missing proof, risk and mitigation once. Record the owner's explicit decision in the PR before relying on it. Never mark a skipped or failed test as passed, bypass a required check or substitute a post-release result for pre-release evidence.
 
 Hard stops:
 
 - Use an isolated Supabase workdir. Never relink the repository workdir away from production.
 - Record both project refs and prove that the candidate ref is not the production ref before any destructive command.
-- Never run `db reset --linked` unless the isolated workdir's `.temp/project-ref` exactly matches the disposable candidate.
+- Never run `db reset --linked` unless the isolated workdir's `.temp/project-ref` exactly matches a disposable candidate created for this run. Never reset a reused environment.
 - Do not copy production users, personal data, content, database secrets, or Storage objects. Create synthetic fixtures only after the schema replay succeeds.
 - Stop on any unexplained destructive diff, privilege expansion, schema mismatch, failing role test, advisor regression, type-contract mismatch, or application-smoke failure.
 
-Create and link the candidate:
+For a new hosted candidate using the CLI, follow these steps.
 
-1. Create a temporary hosted project in the approved organization and region. Generate a unique database password and keep it only in a private temporary directory.
+1. For a new hosted project, confirm the cost rule above, use the approved organization and region, and keep its unique database password only in a private temporary directory.
 2. Create an isolated workdir and copy `supabase/` into it without copying the repository's `supabase/.temp` link metadata.
 3. Link only that isolated workdir to the candidate project.
 4. Verify the guard before proceeding:
@@ -225,14 +229,14 @@ Replay and compare:
 npx supabase db push --linked --dry-run --workdir "$CANDIDATE_WORKDIR"
 npx supabase db push --linked --workdir "$CANDIDATE_WORKDIR" --yes
 
-# Destructive: permitted only after the candidate-ref guard above passes.
+# Only for this run's new disposable candidate after verifying the ref.
 npx supabase db reset --linked --no-seed --workdir "$CANDIDATE_WORKDIR" --yes
 npx supabase db push --linked --dry-run --workdir "$CANDIDATE_WORKDIR"
 
 node scripts/compare-supabase-schema.mjs --candidate-workdir "$CANDIDATE_WORKDIR"
 ```
 
-The final dry-run must report the candidate up to date, and the schema comparison must match every category. The fingerprint currently covers relations, columns, constraints, indexes, functions, function ACLs, policies, relation ACLs, views, triggers, relation comments, required extensions, enum definitions, and Storage buckets.
+The final dry-run or equivalent comparison must show no pending migrations. Require a match in every schema category against the expected schema for that revision. The fingerprint covers relations, columns, constraints, indexes, functions, function ACLs, policies, relation ACLs, views, triggers, relation comments, required extensions, enum definitions and Storage buckets.
 
 Generate fresh production and candidate database types into private temporary files. Compare them after normalizing only known platform metadata such as `__InternalSupabase.PostgrestVersion`; review every other difference. If the schema contract changed, update `types/database.ts`, remove obsolete casts or type-safety exceptions, and run `npm run typecheck`.
 
@@ -274,21 +278,21 @@ Application gate:
 
 Production go/no-go:
 
-- Verify a fresh production backup appropriate to the planned mutation.
+- Verify a fresh production backup appropriate to the planned mutation. Check backup metadata first. Follow the [spending rule](../AGENTS.md#standing-authorization) before any paid retrieval or restore.
 - Confirm local/production migration parity and immutable recorded SQL.
-- Run `db push --linked --dry-run` against production and review the exact proposed list.
-- Obtain explicit production authorization for that exact list.
-- After the push, require parity, clean dry-run, schema comparison, role/security checks, advisors, and proportionate application smoke checks.
+- Run `db push --linked --dry-run` and review the exact ordered list. If unavailable, compare every production version and its recorded SQL against the repository using read-only access. Verify the live schema baseline, isolate the exact pending SQL and order, and prove that sequence on a disposable database. Stop on drift, ambiguous history or extra changes.
+- Apply only the reviewed, tested list to the verified production target. A trusted migration connector may replace the CLI if it preserves migration history. Reconcile any assigned versions with the repository before another push. Never replay an applied migration.
+- After applying, require parity, an empty pending list using the same checks, schema comparison, role/security checks, advisors and proportionate application smoke checks. Verify the deployed revision and affected workflows again after promotion. Remediate within the same scope and retest.
 - Treat the leaked-password-protection warning and other known launch controls as their owning readiness items; do not silently waive them as part of a migration replay.
 
-Cleanup is mandatory even after a failed gate: delete the disposable hosted project, confirm it no longer appears in the project list, stop isolated application processes, and securely remove temporary passwords, API keys, generated types, fixtures, and workdirs. Do not stop or modify unrelated developer servers.
+Clean up even after failure. Delete only disposable resources created for this run after verifying their identities and confirm removal. For a reused test environment, remove only this run's fixtures. Stop isolated application processes and securely remove temporary passwords, API keys, generated types and workdirs. Do not stop or modify unrelated developer servers.
 
 ### Notes replay protection rollout and retention
 
 Ask Notes requires `20261028053807_add_notes_replay_protection.sql` and the
 server-only `NOTES_REPLAY_KEYS` ring before deploying its replay-aware application.
-Apply only the reviewed production dry-run list after explicit authorization under
-§2.2. Provision independent random 32-byte encryption and fingerprint keys using
+Apply only the reviewed list authorized under [§2.2](#22-disposable-hosted-database-verification).
+Provision independent random 32-byte encryption and fingerprint keys using
 the format in `.env.example`; never put them in a `NEXT_PUBLIC_` variable, logs,
 diagnostic records or Git. Keep the same ring across application instances.
 Validate the environment, perform the database post-push checks, then promote the
@@ -1070,6 +1074,8 @@ Check:
 If those are missing, production behavior is expected to be stricter than local development.
 
 ### 5.6 Backup and Restore Drill
+
+Check retention and available recovery points using free metadata first. Before retrieving a backup, creating a restore target or starting a restore, apply the [standing cost and data safeguards](../AGENTS.md#standing-authorization). A free metadata check does not prove restore success.
 
 Use the approved [DB-003 recovery policy](./DATABASE_PRODUCTION_READINESS.md#recovery-objectives-and-retention-policy). The latest recorded policy decision is 2026-08-25: Pro daily backups support the accepted 24-hour database RPO; PITR and recurring off-platform copies are deferred. A retained Pro-backup restore proving the four-hour service RTO and proportionate alert delivery remain open. The July local restore below does not close that Pro-backup proof.
 

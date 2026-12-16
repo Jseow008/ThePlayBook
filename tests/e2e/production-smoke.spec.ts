@@ -67,9 +67,15 @@ test.describe("Production smoke checks", () => {
     const response = await page.goto(normalizedPath);
 
     expect(response?.ok()).toBe(true);
-    await expect(
-      page.getByRole("main").or(page.locator("body")).first(),
-    ).toBeVisible();
+    // The loading shell can stream with HTTP 200 even when the content query fails.
+    if (normalizedPath.startsWith("/preview/")) {
+      const preview = page.getByTestId("content-preview");
+      await expect(preview.getByRole("heading", { level: 1, name: /\S/ })).toBeVisible({ timeout: 15_000 });
+      await expect(preview.locator('a[href^="/read/"]:visible').first()).toBeVisible();
+    } else {
+      await expect(page.getByRole("progressbar", { name: "Reading progress", exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(page.locator("[data-reader-segment-id] button[aria-expanded]").first()).toBeVisible();
+    }
   });
 
   test("admin access is denied without a session", async ({ page, baseURL }) => {
