@@ -34,6 +34,24 @@ beforeEach(() => {
 });
 afterEach(async () => { await Promise.all(mocks.pending); vi.useRealTimers(); vi.unstubAllEnvs(); });
 describe("public Reader caching", () => {
+    it.each([null, "2026-12-16"])("keeps chat context independent of editorial date %s", async content_updated_at => {
+        const credits = [
+            { name: "Sam Bell", role: "host", position: 0, is_default_speaker: true },
+            { name: "Lee Tan", role: "guest", position: 1, is_default_speaker: false },
+        ];
+        const author = "Sam Bell with Lee Tan";
+        const quick_mode_json = { hook: "Topic", big_idea: "Idea", key_takeaways: ["Takeaway"] };
+        mocks.query.mockResolvedValue({
+            data: row({ type: "podcast", author, content_contributor: credits, quick_mode_json, content_updated_at }),
+            error: null,
+        });
+        const content = await getReadPageData(id);
+        expect(mocks.query.mock.calls[0][0].select).toContain("content_contributor(name, role, position, is_default_speaker)");
+        expect(content).toMatchObject({
+            author, chatSpeaker: "Sam Bell", reading_revision: "revision-one", quick_mode_json, content_updated_at,
+            segments: [{ id: "active", title: "Public section", markdown_body: "Public text" }],
+        });
+    });
     it("reuses public data across visits and strips account fields and removed segments", async () => {
         mocks.query.mockResolvedValue({ data: row({ progress: "PRIVATE-A", note_body: "PRIVATE-B", user_id: "private-account", highlights: ["PRIVATE-A"] }), error: null });
         const first = await getReadPageData(id); const next = await getReadPageData(id.toUpperCase());
