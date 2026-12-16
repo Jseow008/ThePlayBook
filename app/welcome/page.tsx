@@ -3,12 +3,12 @@ import { redirect } from "next/navigation";
 import { WelcomeActivation } from "@/components/ui/WelcomeActivation";
 import { resolveAuthUserResult } from "@/lib/supabase/auth-errors";
 import { normalizeLoginNextPath } from "@/lib/auth-redirect";
-import { APP_NAME } from "@/lib/brand";
+import { pageTitle } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { resolvePostAuthDestination } from "@/lib/auth-activation";
 
 export const metadata: Metadata = {
-    title: `Welcome - ${APP_NAME}`,
+    title: pageTitle("Welcome"),
     robots: { index: false, follow: false },
 };
 

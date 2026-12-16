@@ -56,6 +56,19 @@ describe("landscape link preview", () => {
         expect(fullCredits.equals(truncatedCredits)).toBe(false);
     }, 30_000);
 
+    it("renders gold metadata and the folded-page wordmark on the charcoal card", async () => {
+        const image = Buffer.from(await (await GET(request, context)).arrayBuffer());
+        const metadata = await sharp(image).extract({ left: 470, top: 200, width: 650, height: 280 })
+            .removeAlpha().raw().toBuffer();
+        expect(metadata.includes(Buffer.from("e3bc7a", "hex"))).toBe(true);
+
+        // The blue page edge distinguishes the official logo from a plain text footer.
+        const footer = await sharp(image).extract({ left: 900, top: 500, width: 240, height: 80 })
+            .removeAlpha().raw().toBuffer();
+        const hasBluePage = footer.some((red, i) => i % 3 === 0 && footer[i + 2] - red > 80);
+        expect(hasBluePage).toBe(true);
+    }, 30_000);
+
     it("keeps unavailable content unavailable instead of rendering a preview", async () => {
         vi.mocked(getContent).mockResolvedValue(null);
         const response = await GET(request, context);

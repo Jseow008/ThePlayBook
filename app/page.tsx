@@ -7,41 +7,15 @@ import { creditedHost, trackedShows } from "@/lib/landing-podcasts";
 import { landingPublicationWindow } from "@/lib/landing-publications";
 import { createPublicServerClient } from "@/lib/supabase/public-server";
 import type { ContentItem } from "@/types/database";
-import { APP_NAME } from "@/lib/brand";
-import { ROOT_OG_IMAGE, ROOT_OG_IMAGE_ALT, SITE_DESCRIPTION, SITE_URL } from "@/lib/seo";
+import { buildWebsiteMetadata, HOME_TITLE, SITE_DESCRIPTION } from "@/lib/seo";
 
 export const revalidate = 3600;
 
-const SOCIAL_TITLE = "Read, listen and revisit your highlights";
-
-export const metadata: Metadata = {
-  title: `${APP_NAME} | ${SOCIAL_TITLE}`,
+export const metadata: Metadata = buildWebsiteMetadata({
+  title: HOME_TITLE,
   description: SITE_DESCRIPTION,
-  alternates: {
-    canonical: SITE_URL,
-  },
-  openGraph: {
-    title: SOCIAL_TITLE,
-    description: SITE_DESCRIPTION,
-    url: SITE_URL,
-    siteName: APP_NAME,
-    images: [
-      {
-        url: ROOT_OG_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: ROOT_OG_IMAGE_ALT,
-      },
-    ],
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: SOCIAL_TITLE,
-    description: SITE_DESCRIPTION,
-    images: [ROOT_OG_IMAGE],
-  },
-};
+  path: "/",
+});
 
 // Back to front: Deep Work, The Psychology of Money, Atomic Habits.
 const sampleCoverIds = [

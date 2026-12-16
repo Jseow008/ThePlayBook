@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Logo } from "@/components/ui/Logo";
 import { AuthForm } from "@/components/ui/AuthForm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -6,11 +7,11 @@ import { ArrowLeft } from "lucide-react";
 import { DEFAULT_LOGIN_REDIRECT_PATH, normalizeLoginNextPath } from "@/lib/auth-redirect";
 import { createClient } from "@/lib/supabase/server";
 import { resolveAuthUserResult } from "@/lib/supabase/auth-errors";
-import { APP_NAME } from "@/lib/brand";
+import { pageTitle } from "@/lib/brand";
 import { absoluteUrl } from "@/lib/seo";
 
 export const metadata: Metadata = {
-    title: `Sign in or create an account - ${APP_NAME}`,
+    title: pageTitle("Sign in or create an account"),
     description: "Sign in or create a Netflux account to access your library, saved summaries, notes, highlights, and personalized content.",
     alternates: {
         canonical: absoluteUrl("/login"),
@@ -50,12 +51,7 @@ export default async function LoginPage({
 
             <div className="w-full max-w-sm space-y-8">
                 <div className="flex flex-col items-center text-center space-y-4">
-                    <div
-                        aria-label="Netflux"
-                        role="img"
-                        className="h-14 w-14 bg-contain bg-center bg-no-repeat"
-                        style={{ backgroundImage: "url('/icons/netflux-icon-borderless.png')" }}
-                    />
+                    <Logo variant="symbol" height={56} priority />
                     <h1 className="text-3xl font-bold tracking-tight">Start your library</h1>
                     <p className="text-muted-foreground">
                         Enter your email to continue.

@@ -1,180 +1,116 @@
-# POSITIONING.md: Netflux Messaging & Audience Strategy
+# Netflux positioning and messaging
 
-> **Status:** Active
-> **Role:** North star for all messaging, copy, and audience decisions. Every public surface — landing page, launch posts, social bios, email capture, pitch decks — should derive from this document.
-> **Visual identity:** See [BRAND_GUIDELINES.md](./BRAND_GUIDELINES.md) for colors, typography, and design execution.
+Use this guide for public copy, launch material and product explanations. [Brand guidelines](./BRAND_GUIDELINES.md) cover visual expression. [Web design](./DESIGN.md) describes the interaction behind each message.
 
-## Claim Status
+## Positioning
 
-This is a messaging strategy, not proof that every product goal has shipped. At the main-release baseline `6bfdb99`, Ask My Library retrieves editorial segments from the user's library; Notes has a separate scoped assistant. Do not describe that release as one complete semantic retrieval path across sources, highlights, notes, and reflections.
+**Netflux helps people read or listen to key ideas, save the passages that matter and find them again when they have a question.**
 
-The typed personal-retrieval candidate at `cd2c7fd` is **held, not live**. Its remaining answer-grounding failures prevent release. [STATUS.md](./STATUS.md) owns the current release decision; update capability claims only after the relevant release and verification.
+The primary audience is people who read non-fiction or follow long-form talks and interviews. They might remember an idea about compounding without remembering which book explained it. A useful product demonstration takes them from that question to a passage they can inspect.
 
-The hypothetical examples and competitor hypotheses below are internal planning material. They are not customer testimonials, measured retention results, or approved comparative claims.
+Lead with the time it takes to get started. Then show why a reader would come back. The personal library connects the two. Internally, describe this sequence as **distil, capture and retrieve**. In public copy, use the actions readers recognise below.
 
----
+| Reader's question | What to show | What to say |
+| --- | --- | --- |
+| Is this worth my time? | A real cover, contributor, takeaways and estimated reading time | Preview the key ideas before starting. |
+| Can I read or listen my way? | Section navigation, text settings and audio on supported titles | Read at your pace or listen when audio is available. |
+| What do I want to keep? | A selected passage and a note beside it | Save the words that stood out and add your own thoughts. |
+| Where did I see that idea? | A library question, a relevant result and the original context | Revisit the source and check what you wrote. |
 
-## 1. One-Liner
+## Landing page copy
 
-> Netflux is a summary-first knowledge system for people who want to revisit, connect, and use ideas over time.
+The following is the current guest journey. Preserve the words and punctuation when quoting the interface. The components linked here own the rendered strings.
+
+### Introduction
+
+> Two hours of content. *Under ten minutes.*
 >
-> Netflux turns books, podcasts, articles, and videos into summaries, highlights, and saved ideas you can search, revisit, and use later.
+> Read or listen to summaries of books, podcasts and sermons. Build a personal library of highlights, notes and ideas you can ask questions about.
 
-Completing the sentence: **"Netflux is ______ for people who ______."**
+The [hero](../components/ui/landing/LandingHeroSections.tsx) introduces the time benefit and the longer-term value together. The headline illustrates the format. Individual reading estimates and audio durations vary.
 
-- ✅ "Netflux is a summary-first knowledge system for people who want to revisit, connect, and use ideas over time."
-- ❌ "Netflux is a book summary app, but also a podcast app, and also an article reader, and also a video library..."
+| Placement | Wording and intent |
+| --- | --- |
+| Header | **Browse** opens the catalogue. **Sign In** opens the login page. |
+| Hero | **Explore the library** opens Browse. **Try it yourself** starts the first available interactive section. **Watch the introduction** opens the film. |
+| [Film completion](../components/ui/landing/LandingIntroVideo.tsx) | “Ready to explore?” leads with **Try it yourself**, followed by **Explore the library** and **Replay video**. |
+| [Catalogue](../components/ui/landing/LandingDiscovery.tsx) | “Hundreds of summaries. And counting.” or “From the library” follows the available count. Keep this heading through Browse, Preview and Read. |
+| [Feature demo](../components/ui/landing/LandingProductDemo.tsx) | “Go beyond the summary.” introduces **Highlights**, **Notes** and **Ask AI**. |
+| [Channels](../components/ui/landing/LandingPodcasts.tsx) | “When they publish, *we summarise.*” introduces the channels Netflux follows. |
+| [Book authors](../components/ui/landing/LandingAuthors.tsx) | “Different authors. *Different perspectives.*” invites visitors to explore a writer's titles. |
+| [Reader quotes](../components/ui/landing/LandingTestimonials.tsx) | “What our readers say.” appears only with available quotes. Production requires reader approval. |
+| [Closing invitation](../components/ui/landing/LandingFooter.tsx) | “You’ve explored ours. *Now build yours.*” leads to **Create your free library**. The action opens sign-in or registration. |
 
-The product can serve many audiences. The **message** speaks to one.
+## Claim status
 
----
+Treat current code as evidence of an implemented interaction. Use verified release evidence for claims about production, and measured results for statements about reader outcomes. Historical decisions in [the project log](./STATUS.md) apply to the versions they describe.
 
-## 2. The Problem
+### Catalogue and availability
 
-**The learner's dilemma:** You consume non-fiction constantly — books, podcasts, articles, videos. You remember maybe a fraction of it.
+- **Library size.** [The landing route](../app/page.tsx) counts verified, non-deleted titles. Show “Hundreds of summaries. And counting.” at 200 or more. Use “From the library” below that threshold or if the count is unknown. Omit the catalogue section when no featured titles are available.
+- **Recent additions.** Show “N added in the last 7 days” only for a positive count. Use the [rolling 168-hour window](../lib/landing-publications.ts) on `published_at` at page regeneration. Never reuse an example count as a permanent claim.
+- **Formats.** “Books, podcasts and sermons” gives readers familiar examples. The [catalogue types](../types/database.ts) are `book`, `podcast`, `article` and `video`. A sermon can appear as **Video · Christianity**. Preserve the actual record's type, category, title and contributor credit.
+- **Time and audio.** Show the supplied reading estimate and actual section count. Offer audio where provided. Avoid promising every summary takes under ten minutes, that reading and listening times match, or that every title has narration.
+- **Channels and authors.** The directory matches [tracked shows](../lib/landing-podcasts.ts) to credited hosts and groups published books by author credit. A listing indicates catalogue coverage. Avoid implying endorsement or a guaranteed publication schedule.
+- **Reader quotes.** [The closing section](../components/ui/landing/LandingFooter.tsx) excludes sample quotes in production. Use only approved wording and attribution in public material. Never turn a sample answer, an invented reader, a developer fixture or a hypothetical scenario into a testimonial.
 
-The deeper pain isn't forgetting — it's **wasted investment.** You spent 8 hours reading *Thinking Fast and Slow*, listened to three podcast episodes on decision-making, and saved a long article on cognitive bias. Six months later, someone mentions loss aversion in a meeting and you can't recall the framework. The ideas shaped your thinking, but the specifics are gone.
+### AI and saved material
 
-Non-fiction learners don't have a consumption problem. They have a **retention and retrieval problem.**
+| Experience | What it can use | How to describe it |
+| --- | --- | --- |
+| [Ask My Library](../app/api/chat/route.ts) | Library information, relevant summary passages and the signed-in reader's retrievable highlights, notes and reflections | Readers can ask about their saved titles and ideas. Where sources are provided, open them to check the answer. |
+| [Ask These Notes](../app/api/chat/notes/route.ts) | Personal material in the displayed scope, including applicable filters | Describe the active selection. Changing the Notes filters may require updating the conversation scope. |
+| [Ask the Author](../app/api/chat/author/route.ts) | An AI persona answering about a particular work using its source material | Identify the AI persona. Never attribute generated words to the real author or imply direct contact. |
+| [Landing Ask AI](../components/ui/landing/LandingSampleChat.tsx) | Preset questions, recorded replies and sample sources. The library contains four books and one podcast. | Call it a sample conversation. Keep **AI persona demo.** visible in author mode. It does not read a visitor's new demo notes or call the live chat service. |
 
-### Competitor Research Questions — Unverified Internal Hypotheses
+Distinguish a summary passage, words a reader highlighted, their own note or reflection, and an AI interpretation. Retrieval depends on the question, available sources and index readiness. A relevant example demonstrates one result. Avoid promises of exhaustive recall, perfect relevance, verbatim recovery on demand or improved memory.
 
-These questions describe the original positioning hypotheses. No current feature comparison or user study is supplied here; do not repeat them as facts about competitors in public copy.
+Changes in the landing Highlights and Notes tabs last until the visitor reloads or leaves the demo page. The full reader also supports reflections. A reflection in the [sample library](../components/ui/landing/sampleLibrary.json) illustrates saved material. It does not create a fourth feature tab or imply demo edits transfer into an account.
 
-| Tool | Workflow to compare | Question to test |
-|---|---|---|
-| **Kindle highlights** | Saving and returning to passages | How easily can a learner recover a passage when a later question makes it useful? |
-| **Readwise** | Reviewing and retrieving saved material | How much source context accompanies an answer or resurfaced passage? |
-| **Notion / Obsidian** | Personal knowledge organization | How much setup and maintenance does the target learner need? |
-| **Handwritten notes** | Recording and finding ideas | How reliably can a learner locate a specific older idea? |
-| **Blinkist / Shortform** | Summary reading and later reuse | How well do the available workflows support the same delayed retrieval task? |
+## Copy for other surfaces
 
-Netflux's hypothesis is that connecting summary reading, personal capture, and later retrieval will be useful to this audience. Comparative superiority remains unverified.
+Keep each line tied to its purpose. These existing strings can differ from the guest headline.
 
----
+| Surface | Current text | Owner |
+| --- | --- | --- |
+| Product category and fallback line when a share card lacks an author | Summary-first knowledge system | [Brand constants](../lib/brand.ts) |
+| Homepage tab, Open Graph and X title | Netflux \| Book, podcast and video summaries | [Site metadata](../lib/seo.ts) |
+| Website link preview artwork | Key ideas in minutes. | [Shared artwork](../public/images/og-image.jpg) |
+| Site description | Read or listen to summaries of books, podcasts and videos. Save highlights, add notes and ask questions across your library. | [SEO constants](../lib/seo.ts) |
+| Browse footer | Turn what you read into a personal knowledge library. | [Browse feed](../components/ui/HomeFeed.tsx) |
 
-## 3. Product Thesis: Distill → Capture → Retrieve
+### Browser tabs and shared links
 
-Netflux is not just a summary app. It's a **summary-first knowledge system** with three connected stages. Summaries are the front door; the retention layer is library, highlights, saved ideas, cross-content search, and AI retrieval.
+The homepage leads with Netflux. Other named pages use the page name followed by `| Netflux` so the destination stays visible in a narrow tab. The homepage metadata uses “video” to describe the format. The visible hero uses “sermons” to give a specific example.
 
-### Distill
-Netflux turns books, podcasts, articles, and videos into structured knowledge. Each summary is organized by thesis, argument, and evidence — not just shortened — so you understand the architecture of the idea, not just the headline.
+Keep individual summary previews specific to the work. Use the title, editorial description and corresponding artwork. Preserve the distinction between a Preview link and a Read link. Progress percentages belong in the reader tab. Share the public path without personal highlights, return paths or fragments.
 
-### Capture
-Highlight and annotate while you move through the distilled version. Highlights stay with the content — not in a separate app, not in a disconnected database. Your notes live where the ideas live.
+### Examples for future copy
 
-### Retrieve
-**Current:** Ask My Library answers from retrieved editorial passages in the user's library. The separate Notes assistant works with its displayed notes scope.
+These are drafts for adaptation. Use the exact interface strings above when showing the product.
 
-**Product goal, not a shipped guarantee:** ask a natural-language question and recover the relevant owned passage, note, or reflection with its context, even long after saving it. Complete typed personal retrieval remains in the held candidate described above.
+- **Short bio.** Read or listen to key ideas from books, podcasts and sermons. Save a passage, add a note and find it again in your library.
+- **Spoken introduction.** Think of the last time you remembered an idea but forgot where you read it. Netflux lets you preview a summary, keep a passage with your own notes and ask your library about it later. You can open the source to check the context.
+- **Demonstration.** Ask “Where did I read about compounding?” in the sample library. Open a cited passage and compare it with the response. When showing an account, identify the source and use only material cleared for sharing.
 
-Each stage feeds the next. That's what makes it a *system*, not a feature list.
+## Audience and distribution
 
----
+Start with non-fiction readers and regular listeners who already save more than they can revisit. Related audiences include students, lifelong learners, people who organise personal notes, and readers who move between books, articles, podcasts, videos and sermons. Prioritise readers who want to examine the source or use an idea later.
 
-## 4. Target Demo — Hypothetical Until Verified
+The original launch plan prioritises Show HN, then three weekly posts on X, relevant Reddit communities such as r/BettermentBookClub, r/nonfictionbooks and r/PKMS, and adapted LinkedIn posts. Treat this as an internal plan. Verify the actual channel and cadence before offering a recurring publication or email.
 
-The target scenario is a learner returning to an older idea when it becomes useful. For example, a learner might ask about loss aversion and recover a passage they previously highlighted. This is a proposed demonstration, not a report of an actual two-year user history.
+For a launch story, start with a specific question, identify the saved source and show the passage that helped. Only use a first-person account when the speaker confirms the experience and time elapsed. Label hypothetical examples and sample data. A successful lookup demonstrates retrieval. Evidence of longer-term learning requires a separate study.
 
-Before using a demo publicly, show behavior from the released product, identify any synthetic data, and state the actual elapsed time. Do not turn this scenario into a first-person testimonial or claim it proves improved retention.
+## Internal research questions
 
-The demo should establish that the returned passage matches the stored text and answers the request. Retention, ease of use, and comparative benefits need separate evidence.
+Test the same task across products before making a comparison. Record the date, product version, input material and observed result. The following are research prompts, with no comparative conclusions.
 
----
+| Comparison | Question to investigate |
+| --- | --- |
+| Kindle highlights | Can someone find an older passage when they remember the idea but forget the title? |
+| Readwise | How much original context is visible when an idea resurfaces? |
+| Notion and Obsidian | What setup and ongoing organisation does this task require? |
+| Handwritten notes | Can a reader find the idea and identify its source? |
+| Blinkist and Shortform | Can the reader return to the relevant summary and recover their own annotation? |
 
-## 5. Messaging Framework
-
-Adapt this bank within the claim-status boundaries above. First-person founder copy requires the speaker to confirm it reflects their experience; it is not a customer quote.
-
-### Tagline
-> Read less. Retain more.
-
-Use this as a consumer-facing line, not the full company thesis.
-
-### Category line
-> A summary-first knowledge system.
-
-### Hero subtitle (landing page)
-> Netflux turns books, podcasts, articles, and videos into summaries, highlights, and saved ideas you can search, revisit, and use over time.
-
-### Elevator pitch (30 seconds, spoken)
-> Netflux brings summaries, saved highlights, and notes into one reading workflow. Ask My Library helps you revisit editorial passages in your library, while the Notes assistant works with a displayed notes scope. The product is being developed toward connected retrieval across your personal knowledge.
-
-### Launch post hook (first line for Reddit / HN / Twitter)
-> "I consume non-fiction every week. I remember maybe a fraction of it. So I built a system to fix that."
-
-### Email subscription pitch
-> Get the best ideas from non-fiction, weekly.
-> A short email with useful ideas to remember, revisit, and apply.
-
-### Social bio (Twitter / LinkedIn)
-> Building Netflux — a summary-first knowledge system for people who want to revisit, connect, and use ideas over time.
-
-### Footer tagline
-> Netflux — Summary-first knowledge system.
-
----
-
-## 6. Audience
-
-### Primary wedge (first 90 days)
-**Non-fiction learners who feel the pain of forgetting.**
-
-Profile:
-- Consumes non-fiction across books, podcasts, articles, and videos
-- Has tried Kindle highlights, Readwise, Notion, saved podcast queues, bookmarks, or handwritten notes
-- Values deep understanding over speed
-- Likely interested in: productivity, psychology, business, philosophy, personal development, parenting, spirituality, health, science, technology, money, and any other serious idea domain
-- Found on: r/BettermentBookClub, r/nonfictionbooks, r/PKMS, Hacker News, Twitter/X book circles, LinkedIn thought leadership
-
-### Adjacent audiences (organic discovery)
-- PKM / second-brain enthusiasts (Obsidian, Roam, Notion power users) — attracted by Ask My Library
-- Students and lifelong learners — attracted by structured, searchable knowledge
-- Podcast listeners, article readers, and video learners who want ideas they can revisit
-
-### Who Netflux is NOT for right now
-- Fiction readers
-- People who want 15-second TikTok-style takeaways
-- Casual browsers who don't have a retention problem
-
----
-
-## 7. Competitive Positioning
-
-### Intended Position
-
-Netflux aims to make the moment of reusing an idea central to the reading experience, connecting summaries with personal capture and retrieval. This is the intended product emphasis, not a claim that Netflux is the only product with these capabilities or that other products lack them.
-
-Use the research questions in section 2 to evaluate that hypothesis. A future comparison needs dated feature evidence and the same retrieval tasks across products before it can support a public advantage claim.
-
----
-
-## 8. Content Strategy (Distribution)
-
-### Channel priority
-1. **Show HN** — one-shot high-leverage launch event
-2. **Twitter/X** — ongoing content, 3x/week
-3. **Reddit** — r/BettermentBookClub, r/nonfictionbooks, r/PKMS
-4. **LinkedIn** — cross-post Twitter content with professional framing
-
-### Content formula (Angle B: System Builder)
-- **Not:** "I read/listened to/watched [source]. Here's the one idea I'll actually use." (that's a summary app)
-- **Instead:** "I came across [idea] 6 months ago. Here's what I still remember — because I used a system."
-
-Use this angle only for an actual experience or a clearly labeled hypothetical. A return to a saved idea can demonstrate retrieval; it does not by itself prove improved retention.
-
-### Key metric
-- **Return visits within 7 days** are an engagement signal to investigate. They do not by themselves establish retention or successful retrieval; pair them with evidence that returning users can find and use the ideas they need.
-
----
-
-## 9. Document Relationships
-
-| Document | Role | References |
-|---|---|---|
-| **This file** (`POSITIONING.md`) | Messaging north star — who, what, why, and what to say | — |
-| `BRAND_GUIDELINES.md` | Visual identity and native/social asset direction | References this file for identity and claim status |
-| `DESIGN.md` | Shipped web design notes and implementation pointers | Defers to CSS/components; references this file for messaging |
-| `brand.ts` | Runtime tagline constant | Derives from this file |
-| `layout.tsx` | SEO metadata | Derives from this file |
-| `LandingPage.tsx` | Landing page copy | Derives from this file |
+Track seven-day return visits as an engagement signal. Pair that metric with an observed task such as finding the correct passage and explaining its relevance. Keep retrieval success, reading time and long-term memory separate in any public result.

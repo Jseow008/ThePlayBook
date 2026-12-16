@@ -5,6 +5,8 @@
  * Supports filtering by category and type.
  */
 
+import { pageTitle } from "@/lib/brand";
+import { buildWebsiteMetadata } from "@/lib/seo";
 import {
     CATALOG_SEARCH_CATEGORY_MAX_LENGTH,
     CATALOG_SEARCH_CURSOR_MAX_LENGTH,
@@ -37,6 +39,12 @@ import {
     ResultsSkeleton,
     SearchResults,
 } from "./search-components";
+
+export const metadata = buildWebsiteMetadata({
+    title: pageTitle("Search"),
+    description: "Search Netflux summaries by title, author, topic or passage.",
+    path: "/search",
+});
 
 interface SearchPageProps {
     searchParams: Promise<Record<string, string | string[] | undefined>>;

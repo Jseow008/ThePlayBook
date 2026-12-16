@@ -5,13 +5,15 @@
  * Uses semantic tokens throughout for consistency.
  */
 
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, pageTitle } from "@/lib/brand";
+import { buildWebsiteMetadata } from "@/lib/seo";
 import { CompactPublicFooter } from "@/components/ui/CompactPublicFooter";
 
-export const metadata = {
-    title: `Terms of Service | ${APP_NAME}`,
-    description: `Terms of service for using ${APP_NAME}.`,
-};
+export const metadata = buildWebsiteMetadata({
+    title: pageTitle("Terms of Service"),
+    description: "Terms of service for using Netflux.",
+    path: "/terms",
+});
 
 export default function TermsPage() {
     const lastUpdated = "July 2026";

@@ -64,8 +64,8 @@ export function MobileHeader({
                 compact ? "mobile-header-compact-height" : "mobile-header-height"
             )}
         >
-            <Link prefetch={false} href="/browse" className="touch-target-44 inline-flex">
-                <Logo width={compact ? 74 : 80} height={compact ? 22 : 24} priority />
+            <Link prefetch={false} href="/browse" aria-label="Browse Netflux" className="touch-target-44 inline-flex items-center">
+                <Logo height={compact ? 24 : 28} priority />
             </Link>
             <div className="flex items-center gap-3">
                 <ProtectedNavLink prefetch={false}

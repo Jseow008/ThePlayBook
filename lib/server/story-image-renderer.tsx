@@ -7,7 +7,9 @@ import {
     encodeJpegImageResponse,
     fontPromise,
     getImageDataUrl,
+    loadShareWordmark,
     normalizeLabel,
+    shareCardStyle,
 } from "@/lib/server/og-image-rendering";
 
 export interface StoryImageContent {
@@ -23,21 +25,18 @@ export interface StoryImageContent {
 export const STORY_IMAGE_WIDTH = 1080;
 export const STORY_IMAGE_HEIGHT = 1920;
 export const STORY_IMAGE_JPEG_QUALITY = 85;
-export const STORY_IMAGE_TEMPLATE_VERSION = "story-jpeg-v4";
+export const STORY_IMAGE_TEMPLATE_VERSION = "story-jpeg-v7";
 export const STORY_IMAGE_STORAGE_PREFIX = "story-images";
 export const STORY_IMAGE_CONTENT_TYPE = "image/jpeg";
 
-function buildMetadataLine(content: StoryImageContent) {
-    const category = normalizeLabel(content.category ?? content.type);
-    const readingMinutes = content.duration_seconds
-        ? Math.max(1, Math.round(content.duration_seconds / 60))
-        : null;
-    const parts = [
-        category,
-        readingMinutes ? `${readingMinutes} min read` : null,
-    ].filter(Boolean);
+const wordmark = { width: 240, height: 72 };
+let wordmarkPromise: Promise<string> | undefined;
 
-    return parts.join(" · ");
+function storyTitleSize(title: string) {
+    // Leave space for multi-line credits above the fixed wordmark and domain.
+    if (title.length > 180) return 38;
+    if (title.length > 110) return 48;
+    return title.length > 58 ? 60 : 76;
 }
 
 export function buildStoryImageRenderVersion(content: StoryImageContent) {
@@ -59,21 +58,24 @@ export function buildStoryImageStoragePath(contentId: string, renderVersion: str
 }
 
 export async function createStoryImageJpegResponse(content: StoryImageContent) {
-    const fonts = await fontPromise;
+    wordmarkPromise ??= loadShareWordmark(wordmark);
+    const [fonts, logo] = await Promise.all([fontPromise, wordmarkPromise]);
     const uiFont = fonts.some((font) => font.name === "Inter") ? "Inter" : "sans-serif";
     const brandFont = fonts.some((font) => font.name === "Outfit") ? "Outfit" : uiFont;
     const title = content.title;
     const author = content.author || APP_TAGLINE;
-    const metadataLine = buildMetadataLine(content);
+    const category = normalizeLabel(content.category ?? content.type);
+    const readingMinutes = content.duration_seconds
+        ? Math.max(1, Math.round(content.duration_seconds / 60))
+        : null;
     const coverImageSrc = content.cover_image_url ? await getImageDataUrl(content.cover_image_url) : null;
     const hasCover = Boolean(coverImageSrc);
-    const titleFontSize = title.length > 110 ? 48 : title.length > 58 ? 60 : 76;
 
     const image = new ImageResponse(
         (
             <div
                 style={{
-                    background: "#111113",
+                    background: shareCardStyle.background,
                     color: "#fafafa",
                     display: "flex",
                     flexDirection: "column",
@@ -100,7 +102,7 @@ export async function createStoryImageJpegResponse(content: StoryImageContent) {
                         style={{
                             background:
                                 "linear-gradient(180deg, rgba(250,250,250,0.16), rgba(250,250,250,0.04))",
-                            border: "1px solid rgba(250, 250, 250, 0.16)",
+                            border: shareCardStyle.coverBorder,
                             borderRadius: 32,
                             boxShadow: "0 40px 100px rgba(0, 0, 0, 0.55)",
                             display: "flex",
@@ -141,11 +143,12 @@ export async function createStoryImageJpegResponse(content: StoryImageContent) {
                             style={{
                                 color: "#fafafa",
                                 display: "flex",
-                                fontSize: titleFontSize,
+                                fontSize: storyTitleSize(title),
                                 fontWeight: 700,
                                 letterSpacing: 0,
                                 lineHeight: 1.08,
                                 maxWidth: 920,
+                                textWrap: "balance",
                             }}
                         >
                             {title}
@@ -161,7 +164,7 @@ export async function createStoryImageJpegResponse(content: StoryImageContent) {
                         >
                             {author}
                         </div>
-                        {metadataLine && (
+                        {(category || readingMinutes) && (
                             <div
                                 style={{
                                     color: "#aaaab0",
@@ -171,7 +174,13 @@ export async function createStoryImageJpegResponse(content: StoryImageContent) {
                                     marginTop: 22,
                                 }}
                             >
-                                {metadataLine}
+                                {category && <span>{category}</span>}
+                                {category && readingMinutes && <span style={{ margin: "0 8px" }}>·</span>}
+                                {readingMinutes && (
+                                    <span style={{ color: shareCardStyle.gold, flexShrink: 0 }}>
+                                        {`${readingMinutes} min read`}
+                                    </span>
+                                )}
                             </div>
                         )}
                     </div>
@@ -182,33 +191,23 @@ export async function createStoryImageJpegResponse(content: StoryImageContent) {
                         alignItems: "center",
                         display: "flex",
                         flexDirection: "column",
+                        flexShrink: 0,
                         marginTop: "auto",
                         width: "100%",
                     }}
                 >
-                    <div
-                        style={{
-                            color: "#fafafa",
-                            display: "flex",
-                            fontFamily: brandFont,
-                            fontSize: 44,
-                            fontWeight: 700,
-                            letterSpacing: 0,
-                            lineHeight: 1,
-                        }}
-                    >
-                        {APP_NAME.toUpperCase()}
-                    </div>
+                    {/* eslint-disable-next-line @next/next/no-img-element -- Satori embeds the local PNG directly. */}
+                    <img alt={APP_NAME} src={logo} style={wordmark} />
                     <div
                         style={{
                             color: "#c4c4c7",
                             display: "flex",
                             fontSize: 30,
                             lineHeight: 1,
-                            marginTop: 20,
+                            marginTop: 12,
                         }}
                     >
-                        Read the summary · netflux.blog
+                        netflux.blog
                     </div>
                 </div>
             </div>

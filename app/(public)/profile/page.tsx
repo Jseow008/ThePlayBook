@@ -1,3 +1,4 @@
+import { pageTitle } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { ProfileHeader } from "@/components/ui/ProfileHeader";
@@ -5,6 +6,8 @@ import { ReadingHeatmap } from "@/components/ui/ReadingHeatmap";
 import { RecentActivity } from "@/components/ui/RecentActivity";
 import { History } from "lucide-react";
 import Link from "next/link";
+
+export const metadata = { title: pageTitle("Profile") };
 
 export default async function ProfilePage() {
     const supabase = await createClient();

@@ -45,10 +45,26 @@ export async function encodeJpegImageResponse(image: Response, quality = 85) {
 }
 
 export const fontPromise = loadOgFonts();
-export const logoPromise = loadLocalImageDataUrl(
-    path.join(process.cwd(), "public/icons/netflux-icon-borderless.png"),
-    "Netflux icon"
-);
+
+export const shareCardStyle = {
+    background: "#111113",
+    gold: "#e3bc7a",
+    coverBorder: "1px solid rgba(227, 188, 122, 0.15)",
+};
+
+// Match the website logo's lighten blend on charcoal before embedding it in Satori.
+export async function loadShareWordmark(size: { width: number; height: number }) {
+    const data = await readFile(path.join(process.cwd(), "public/images/netflux-logo-small.webp"));
+    const png = await sharp(data)
+        .resize(size.width, size.height)
+        .composite([{
+            input: { create: { ...size, channels: 3, background: shareCardStyle.background } },
+            blend: "lighten",
+        }])
+        .png()
+        .toBuffer();
+    return `data:image/png;base64,${png.toString("base64")}`;
+}
 
 async function loadLocalFont(filePath: string, label: string): Promise<ArrayBuffer> {
     try {
@@ -56,15 +72,6 @@ async function loadLocalFont(filePath: string, label: string): Promise<ArrayBuff
         return data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer;
     } catch (error) {
         throw new Error(`Failed to load local OG font: ${label}`, { cause: error });
-    }
-}
-
-async function loadLocalImageDataUrl(filePath: string, label: string): Promise<string> {
-    try {
-        const data = await readFile(filePath);
-        return `data:image/png;base64,${data.toString("base64")}`;
-    } catch (error) {
-        throw new Error(`Failed to load local OG image: ${label}`, { cause: error });
     }
 }
 

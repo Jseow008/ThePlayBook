@@ -1,35 +1,53 @@
-# Netflux Brand Guidelines
+# Netflux brand guidelines
 
-This document owns Netflux's visual identity and provides direction for new native apps, social assets, and presentation decks. It does not override the shipped web app's tokens, themes, component styles, or interaction patterns.
+Use this guide for the Netflux name, logo, colour and typography. [Web design](./DESIGN.md) explains how each surface works. [Positioning](./POSITIONING.md) covers the audience, current copy and product claims.
 
-For the shipped web app, follow [DESIGN.md](./DESIGN.md), `app/globals.css`, and the existing components. Preserve the light admin shell, reader theme choices, and surface-specific accents.
-For messaging, audience, and positioning strategy, refer to [POSITIONING.md](./POSITIONING.md).
+## 1. Identity and voice
 
----
+Netflux helps readers discover an idea and find it again when it matters. Give the idea, its source and the reader's next action a clear order.
 
-## 1. Brand Concept & Voice
+- **Write for a reader.** Use plain language, short sentences and British spelling in new landing copy. Preserve published titles, names and established interface labels.
+- **Name the action.** “Read Summary” opens the reader. “Explore the library” takes visitors to Browse. Use the same label for the same destination throughout a journey.
+- **Show the source.** Keep the title, contributor and format together. Visually separate a quoted passage from a reader's note or a generated response.
+- **Use emphasis sparingly.** On the landing page, a short italic phrase can complete the thought in a heading. Let the surrounding text stay quiet. Reserve upper case for short labels and metadata.
 
-- **Identity, consumer line, and product promises:** Use the wording and claim-status boundaries in [POSITIONING.md](./POSITIONING.md).
-- **Voice:** Authoritative, clear, minimal, and actionable. We don't speak in buzzwords; we provide pure signal.
-- **Aesthetic Vibe:** "Cinematic Dark Mode", Premium, Uncluttered, Focused.
+## 2. Colour by surface
 
----
+### Guest landing page
 
-## 2. Palette Direction for Native and Brand Assets
+The [landing stylesheet](../components/ui/landing/LandingPage.module.css) defines a warm, editorial palette scoped to the guest page.
 
-Use a restrained dark palette for new brand assets. The values below are art-direction references, not replacement web tokens. Web surfaces use semantic variables and their existing theme overrides; the web primary token is not a universal gold CTA.
+| Role | CSS value | Use |
+| --- | --- | --- |
+| Ink | `--ink` · `#111210` | Page background and text on the cream primary button |
+| Cream | `--cream` · `#F6F1E6` | Primary copy, heading openings and solid primary buttons |
+| Gold | `--gold` · `#E3BC7A` | Italic emphasis, the recent count, active filters, focus rings and selected hover states |
+| Directory emphasis | `#C9AD80` | Second line of the channel and author introductions |
+| Supporting text | `--muted` · `#B7B6AF` | Secondary labels, author names and supporting copy |
+| Hero description | `#C9C8C1` | Lead paragraph under the main headline |
+| Hairline | `--hairline` · `#FFFFFF25` | Fine dividers and borders over dark surfaces |
 
-| Role | Color Name | Hex Code | HSL Approx | Usage |
+Keep the primary action cream at rest with dark text and a gold hover state. Give the secondary action a light outline. The directory introductions use a quieter gold so the main headings retain their prominence. Product panels embedded in this page can use their own reader theme.
+
+### App, reader and admin
+
+Use [semantic web tokens](../app/globals.css) for the app shell, controls and cards. Preserve the dark public shell, the reader's dark, light and sepia options, and the light admin workspace. In the feature demo, selection colours identify highlights. The delete icon starts neutral and turns red on hover, focus or press. Keep its accessible label, separator and undo feedback so colour is never the only cue.
+
+### Native and exported artwork
+
+These colours guide native concepts, social graphics and presentations. For an image that reproduces a web screen, preserve that screen's own palette.
+
+| Role | Colour name | Hex Code | HSL Approx | Usage |
 | :--- | :--- | :--- | :--- | :--- |
 | **Brand Background** | Pure Void | `#09090B` | 240 10% 4% | Default dark canvas for native concepts and social assets. |
 | **Primary Text** | Paper White | `#FAFAFA` | 0 0% 98% | High-contrast body text and headings. |
-| **Muted Text / Icons**| Zinc Subtitle | `#A1A1AA` | 240 5% 65% | Auxiliary text, timestamps, subtitles, and secondary icons. |
+| **Muted Text / Icons** | Zinc Subtitle | `#A1A1AA` | 240 5% 65% | Auxiliary text, timestamps, subtitles, and secondary icons. |
 | **Surface/Card** | Elevated Dark | `#111113` | 240 10% 6% | Backgrounds for floating cards, modals, or overlapping sheets. |
 | **Borders** | Subtle Outline | `#27272A` | 240 4% 16% | Dividers, subtle borders between list items. |
 
-### Accent Color Family: "Solar Gold"
+### Solar Gold for native concepts and exports
 
-**Solar Gold** is a brand accent for selective emphasis. In native concepts and brand assets, the family supports accent buttons, hover states, and subtle backgrounds. For web buttons, highlights, and badges, preserve each existing component's semantic color choices.
+Choose a single accent for emphasis. Keep large backgrounds neutral. This scale is independent of the landing page CSS.
 
 | Shade Name | Hex Code | Primary Usage |
 | :--- | :--- | :--- |
@@ -44,68 +62,63 @@ Use a restrained dark palette for new brand assets. The values below are art-dir
 | **Solar Gold 800** | `#92400E` | - |
 | **Solar Gold 900** | `#78350F` | Subtle "tinted" background behind gold text |
 
-> **IMPORTANT:** When building for iOS/Android or designing social media assets, avoid purely saturated or vibrant "stock" colors for backgrounds. Stick strictly to this dark minimal palette to retain the cinematic feel. Use Solar Gold sparingly where attention *must* be drawn.
-
----
-
 ## 3. Typography
 
-These three typefaces guide native concepts and brand assets; web font usage is documented in [DESIGN.md](./DESIGN.md).
-*(All fonts are available freely via Google Fonts).*
+| Typeface | Role | Application |
+| --- | --- | --- |
+| Instrument Serif | Landing display | Regular weight 400 with selective italic emphasis. Use for headlines, directory introductions and author names. Keep the treatment scoped to the landing page. |
+| Inter | Interface and supporting copy | Use for navigation, descriptions, controls and metadata. In native concepts, start with 400 for body text and 600 for primary actions. |
+| Playfair Display | Editorial titles | Use for channel and episode titles on the web. For new editorial artwork, use regular or italic for titles and attributed pull quotes. |
+| Outfit | Brand text | Use for selected mentions within headings. For new brand assets, start at 500 to 600 with slightly tight tracking (`-0.025em`). Use the logo artwork for standalone branding. |
 
-The web landing page additionally uses `Instrument Serif` only for its hero headline. This is a scoped marketing exception, not a replacement for the core typography system.
-
-### A. Brand Logo & Display: `Outfit`
-Use for the logo and selected display statements in new brand assets. This does not authorize applying Outfit to existing web headings or the landing hero.
-- **Weight:** Medium (500) to Semi-Bold (600)
-- **Tracking:** Slightly tight (`-0.025em`)
-
-### B. Core UI & General Headings: `Inter`
-The primary font for UI text in new native concepts: buttons, menus, navigation, metadata, and standard paragraphs.
-- **Weight:** Regular (400) for standard UI text, Semibold (600) for UI headings
-- **Characteristics:** Unstyled, raw, extremely readable at small sizes.
-
-### C. Reading & Editorial Content: `Playfair Display`
-Use for editorial display and pull-quotes in brand assets. Preserve the web reader's supported font choices rather than prescribing one reading font.
-- **Weight:** Regular (400) or occasionally Italicized.
-- **Characteristics:** Creates a "book-like" premium reading feel. Use carefully; it should not be used for UI buttons or navigation.
-
----
+The [web type guide](./DESIGN.md#2-typography) also covers Georgia in reading text and preview takeaways. Prioritise reader preferences over brand typography inside the reader.
 
 ## 4. Logo Usage
 
-- **Primary Asset:** Reference the primary Netflux brand files. Web usage should prefer `netflux-logo.png` for the wordmark and `netflux-icon-white.png` / `netflux-icon-black.png` for standalone icon usage.
-- **Minimum Clear Space:** Allow at least 1/2 of the logo's height of empty space around the logo on all sides to allow it to breathe.
-- **Contrast / Backdrop:** The logo should almost always sit on the `#09090B` background. Avoid placing the logo over busy images without a heavy dark gradient fade behind it.
+### Web
 
----
+Use [Logo](../components/ui/Logo.tsx) on dark backgrounds. It renders both variants from the same [web artwork](../public/images/netflux-logo-small.webp). The symbol shows the book-shaped N at the left of the wordmark. Keep the symbol stationary when the sidebar expands. If the artwork changes, check the crop at both sizes before publishing.
 
-## 5. UI Spacing & Geometry
+| Placement | Variant | Height |
+| --- | --- | --- |
+| Landing header and footer | Wordmark | 34px and 30px |
+| Desktop sidebar | Symbol when collapsed, wordmark when expanded | 32px |
+| Mobile header | Wordmark | 28px standard, 24px compact |
+| Browse footer | Wordmark | 26px |
+| Login | Symbol | 56px |
+| Page not found | Wordmark | 32px |
 
-When translating the design to native mobile apps or other platforms:
-- **Corners / Border Radius:** Subtle. Use `8px` (`0.5rem`) as the default rounding for cards and text inputs. Avoid heavily rounded, pill-shaped elements unless specifically mapping to a native iOS component pattern (like segmented controls).
-- **Rhythm:** Use an `8px` grid system. Padding should generally be increments of `8`, `16`, `24`, `32`.
-- **Shadows:** On dark mode, shadows are less visible. Rely on subtle borders (`#27272A`) to separate overlapping black elements rather than heavy drop-shadows.
+Keep the navigation link's touch target separate from the artwork size. Landing brand links go to `/`. In-app brand links go to `/browse`. Use the existing dedicated favicon and install icons for browser and operating-system surfaces. Keep feature labels such as Featured in plain text.
 
----
+### Brand assets
 
-## 6. Motion & Animation
+Use high-resolution originals for exports. Leave at least half the logo height clear around the mark in standalone artwork. Choose a simple dark background or darken the area behind the mark on a photograph. Preserve the original proportions, page colours and letter spacing.
 
-- **Philosophy:** Motion should be functional and restrained, never decorative.
-- **Pattern:** Use subtle fade-ins (150-300ms) and slight vertical floating translates (`transform: translateY(-2px)`) for hover states or new screen loads. Avoid bouncy or springy animations that break the serious, cinematic vibe.
+## 5. Composition and controls
 
----
+- **Landing.** Align the header, catalogue, feature demo and directories to the same content edges. The wide layout uses an 88% wrapper capped at 1256px. Keep the closing invitation centred with one primary action. The responsive exceptions live in [web design](./DESIGN.md#31-landing-page).
+- **Hierarchy.** Keep primary headings larger than directory introductions. Break each directory introduction into two lines, with the second line in muted gold italics. Preserve the accessible headings even when visitors see only the introduction.
+- **Controls.** Use a 6px radius for landing primary and secondary actions. Preserve the page's visible focus treatment and the existing spacing for touch. Let the app's controls retain their own shape and size.
+- **Native concepts.** Start from an 8px spacing grid and an 8px radius on cards and text inputs. Prefer subtle borders to heavy shadows. Reserve pills for controls that benefit from that shape.
 
-## 7. Iconography & Artwork
+## 6. Motion and video
 
-- **Icon Family:** Consistently use outline-style icons. (e.g., `Lucide Outline`).
-- **Stroke Weight:** Prefer a consistent **1.5px stroke width** within new native or marketing icon sets. Existing web components retain their current icon family and weight; do not restyle them from this guide.
-- **Imagery Art Direction:** Because Netflux operates on an ultra-dark canvas, raw photography or bright graphics can look harsh. All major images (like book covers or hero banners) should be treated with a subtle dark vignette or a linear gradient fade at the bottom. This ensures images sit smoothly within the void background rather than looking like cut-and-paste stickers.
+Use motion to reveal an action or help the reader keep their place. For new brand concepts, start with a 150 to 300ms fade or a small lift. For the website, follow [the component interaction rules](./DESIGN.md#6-motion-and-interaction), including reduced motion, keyboard access and pause controls.
 
----
+Keep the introduction in its original 16:9 frame. A poster should preserve legible type and the key subject at phone size. When replacing the film, review the poster, duration, captions, closing frame and the transition to the interactive choices together. Retain selectable captions.
 
-## 8. Social Media "Magazine" Style
+## 7. Iconography and artwork
 
-For Canva, Figma, and marketing posts, avoid generic "tech startup" vector graphics. Instead, lean into editorial publication design:
-- **Typography:** Heavily utilize the `Playfair Display` serif font for pull-quotes, book titles, and large text to mimic high-end literature.
-- **Negative Space:** Use massive amounts of negative (empty) space around the text. Do not fill the frame. The luxury feel comes from the restraint.
+- Match the icon family already used by each web component. For a new marketing or native set, prefer consistent outline icons with a 1.5px stroke.
+- Keep portrait covers at 2:3 and channel artwork square. Preserve faces and title readability. Use a local gradient where text overlays an image, avoiding a second dark layer over artwork that already has adequate contrast.
+- Use the official symbol for Netflux. Keep generic book icons for content and placeholders. Preserve the distinction between a creator's identity and a Netflux AI persona.
+
+## 8. Social and presentation artwork
+
+For the homepage and general website links, use the [1200 × 630 Netflux artwork](../public/images/og-image.jpg). The open book, microphone and video cards represent the library's three formats. Keep the “Key ideas in minutes.” line and wordmark legible at chat preview size.
+
+Individual summary links use the title's own cover and credits. On the 1200 × 630 card, use gold (`#E3BC7A`) for the format and separators. Give the cover a 1px gold border at 15% opacity. Place the official wordmark alone at the bottom right and omit the domain.
+
+For a 1080 × 1920 Story, centre the format label (such as “PODCAST SUMMARY”) in soft grey (`#B4B4B8`) above the 540 × 810 cover. Use the same 1px gold border at 15% opacity. Balance the title across lines, then show the full credits. Keep the category and separator grey. Use muted gold (`#E3BC7A`) for the summary reading time alone (for example, “3 min read”). Omit the time and separator when the estimate is unavailable. Centre the official wordmark above `netflux.blog` in the footer.
+
+For editorial posts and presentations, lead with one idea and its attribution. Give the title or passage room to breathe, then add a small source credit and a clear next action when relevant. Keep interface screenshots faithful to the surface shown. Label sample data and AI demonstrations clearly. Use only approved reader quotes and verified claims from [the positioning guide](./POSITIONING.md#claim-status).

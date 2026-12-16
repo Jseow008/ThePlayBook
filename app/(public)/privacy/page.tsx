@@ -5,13 +5,15 @@
  * Uses semantic tokens throughout for consistency.
  */
 
-import { APP_NAME } from "@/lib/brand";
+import { APP_NAME, pageTitle } from "@/lib/brand";
+import { buildWebsiteMetadata } from "@/lib/seo";
 import { CompactPublicFooter } from "@/components/ui/CompactPublicFooter";
 
-export const metadata = {
-    title: `Privacy Policy | ${APP_NAME}`,
-    description: `Privacy policy for ${APP_NAME} - how we handle your information.`,
-};
+export const metadata = buildWebsiteMetadata({
+    title: pageTitle("Privacy Policy"),
+    description: "How Netflux collects, uses and protects your information.",
+    path: "/privacy",
+});
 
 export default function PrivacyPage() {
     const lastUpdated = "November 2026";

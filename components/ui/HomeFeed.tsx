@@ -129,11 +129,7 @@ export function HomeFeed({
                 <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-muted-foreground">
                     <div className="flex flex-col items-center gap-3 md:items-start">
                         <Link prefetch={false} href="/browse" className="focus-ring touch-target-44 inline-flex rounded-sm">
-                            <Logo
-                                width={96}
-                                height={26}
-                                className="brightness-110 drop-shadow-[0_1px_8px_rgba(255,255,255,0.06)]"
-                            />
+                            <Logo height={26} />
                         </Link>
                         <div className="space-y-1 text-center md:text-left">
                             <p>Turn what you read into a personal knowledge library.</p>

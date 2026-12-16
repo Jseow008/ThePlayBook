@@ -1,3 +1,4 @@
+import { pageTitle } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { AskClientPage } from "./client-page";
@@ -6,7 +7,7 @@ import { buildLibrarySnapshot, type LibraryItemRow, type LibrarySnapshot } from 
 import { parseNotesChatScope } from "@/lib/notes-chat-scope";
 
 export const metadata = {
-    title: "Ask",
+    title: pageTitle("Ask"),
     description: "Ask questions across your library or your saved notes.",
 };
 

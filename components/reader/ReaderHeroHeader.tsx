@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { Clock, BookOpen } from "lucide-react";
 import { AudioPlayer, type AudioTimeChangeMetadata } from "./AudioPlayer";
-import { APP_NAME } from "@/lib/brand";
+import { pageTitle } from "@/lib/brand";
 import { ContentShareMenu } from "@/components/ui/ContentShareMenu";
 import { ReaderSettingsMenu } from "./ReaderSettingsMenu";
 import { ResilientImage } from "@/components/ui/ResilientImage";
@@ -75,20 +76,13 @@ export function ReaderHeroHeader({
     const sectionLabel = segmentsTotal === 1 ? "section" : "sections";
     const progressText = `${boundedSegmentsCompleted} of ${segmentsTotal} ${sectionLabel} completed`;
 
-    // Update Tab Title with Progress
-    useEffect(() => {
-        if (progressPercent > 0) {
-            document.title = `(${progressPercent}%) ${title} — ${APP_NAME}`;
-        } else {
-            document.title = `${title} — ${APP_NAME}`;
-        }
-    }, [progressPercent, title]);
+    // Share the public path only. A visit from Notes can carry a private highlight ID.
+    const sharePath = usePathname();
 
-    // Safe URL for sharing - avoids SSR hydration mismatch.
-    const [shareUrl, setShareUrl] = useState("");
     useEffect(() => {
-        setShareUrl(window.location.href);
-    }, []);
+        const progress = progressPercent > 0 ? `(${progressPercent}%) ` : "";
+        document.title = pageTitle(progress + title);
+    }, [progressPercent, title]);
 
     return (
         <header className="mb-8">
@@ -171,7 +165,7 @@ export function ReaderHeroHeader({
                             <ContentShareMenu
                                 destination="Read"
                                 themeClassName={`reader-${readerTheme}`}
-                                url={shareUrl}
+                                path={sharePath}
                                 title={title}
                                 source="reader_header"
                                 contentId={contentId}

@@ -1,94 +1,84 @@
-# DESIGN.md: Netflux Design Notes
+# Netflux web design
 
-> **Status:** Active
-> **Brand Identity:** For visual identity and direction for native/social assets, see [BRAND_GUIDELINES.md](./BRAND_GUIDELINES.md). Web implementation takes precedence over those reference treatments.
-> **Constraint:** The shipped source of truth for the **Web App** is the current app implementation, especially `app/globals.css` and existing components.
+Use this guide when changing the website. [Brand guidelines](./BRAND_GUIDELINES.md) cover identity and artwork. [Positioning](./POSITIONING.md) owns the public wording and the limits of product claims.
 
 ## 1. Design System Baseline
 
-Netflux is dark-first at the product-shell level, with reader-specific theme overrides inside the reading experience.
+| Surface | What to preserve | Implementation |
+| --- | --- | --- |
+| Guest landing page (`/`) | Warm charcoal, cream, restrained gold, editorial headings and a self-contained visitor journey | [LandingPage](../components/ui/LandingPage.tsx) and [landing styles](../components/ui/landing/LandingPage.module.css) |
+| Public app and signed-in shell | Dark surfaces, neutral controls, dense cover shelves and existing navigation | [PublicLayoutShell](../components/ui/PublicLayoutShell.tsx) and [global tokens](../app/globals.css) |
+| Preview and reader | Scoped appearance settings for reading, with familiar controls and readable metadata | [Reader themes](#42-reader-themes) |
+| Admin | Light workspace and its own responsive layouts | [Admin patterns](./ADMIN_RESPONSIVE_PATTERNS.md) |
 
-Core tokens live in `app/globals.css` and are exposed through semantic CSS variables:
-
-- `--background`
-- `--foreground`
-- `--card`
-- `--border`
-- `--primary`
-- `--muted`
-- reader-specific text variables and theme overrides
-
-The main public app shell renders with the dark theme by default. Admin uses its existing light shell; the reader offers scoped dark, light, and sepia themes. Preserve these exceptions. Admin layout rules live in [ADMIN_RESPONSIVE_PATTERNS.md](./ADMIN_RESPONSIVE_PATTERNS.md).
+Keep landing colours and layout rules inside the landing module. Use the app's semantic `--background`, `--foreground`, `--card`, `--border`, `--primary` and `--muted` variables elsewhere. Check the nearest theme override before changing a global token.
 
 ## 2. Typography
 
-Current font stack:
+| Role | Typeface and mapping | Examples |
+| --- | --- | --- |
+| Interface and supporting copy | Inter via `--font-sans` | Navigation, buttons, metadata, section controls and hero description |
+| Brand text | Outfit via `--font-brand` | The name in “New on Netflux”. Use artwork for the standalone logo. |
+| Editorial titles | Playfair Display via `--font-serif` and `--font-playfair` | Channel names and episode titles |
+| Landing display | Instrument Serif via `--font-landing-hero` and the local `--display` | Hero, section headings, directory introductions and author names |
+| Reading text | The reader's serif stack starts with Georgia. Sans uses `--font-sans`. | Respect the reader's font choice. The landing preview uses fixed 16px Georgia takeaways. |
 
-- `Inter`
-  - primary UI and general body text
-- `Outfit`
-  - brand/logo usage
-- `Playfair Display`
-  - serif/editorial display usage
-- `Instrument Serif`
-  - landing-page-only display headings
-
-Tailwind font mappings in `app/globals.css`:
-
-- `--font-sans: var(--font-inter)`
-- `--font-brand: var(--font-outfit)`
-- `--font-serif: var(--font-serif)`
-
-The landing page uses the global `Inter` and `Playfair Display` typography mappings, with `Instrument Serif` scoped to landing display headings. Do not apply the hero override to the authenticated/public app shell without an explicit typography redesign.
-
-Do not revert documentation to the older “system serif / Georgia” description unless the implementation changes back.
+[Root layout](../app/layout.tsx) loads the shared fonts. LandingPage loads Instrument Serif locally. Keep the warm italic emphasis on selected phrases, with regular text for the rest of the heading. Maintain the distinction between reading preferences and interface typography.
 
 ## 3. Surface-Level Layouts
 
 ### 3.1 Landing Page
 
-The standalone guest landing page uses a charcoal background, cream text, a
-muted gold accent and an original engraved book illustration. Styles are scoped
-to `components/ui/landing/LandingPage.module.css`. The shared ambient background
-and app shell stay outside this composition. The library uses the shared
-`ContentCard` in guest mode without NEW badges or account controls.
+[The root route](../app/page.tsx) renders cacheable public data. [The proxy](../proxy.ts) sends signed-in visitors to `/browse`. Keep the guest page independent of account data and the app's ambient background. Use [the copy guide](./POSITIONING.md#landing-page-copy) when reviewing wording.
 
-- The sticky header keeps Browse and Sign In accessible. The hero offers direct
-  library navigation and an anchor to the sample. A captioned introduction can
-  replace that secondary action by passing a complete `film` to `HeroSection`.
-  No player or video request is mounted until the visitor chooses to watch.
-- The discovery section renders the public catalogue as one server-rendered
-  row, one link per item. Preserve the lead item, vary formats and authors when
-  available, and keep filtered results in server order. Use native touch scrolling,
-  keyboard links, and directional buttons for overflowing rows. No autoplay.
-- The demo uses a fixed, attributed interview sample. Notes and queries remain
-  local to the mounted example. Record only start and completion, never user text.
-  Do not reuse real library, note, search or reading events for this sample.
-- The registration invitation links to login. The hero and demo remain usable
-  if the public catalogue is empty. Keep the signed-in redirect and public caching.
+#### Journey and fallbacks
 
-Landing messaging follows [POSITIONING.md](./POSITIONING.md), including its distinction between shipped capabilities and product goals. This design document does not maintain a separate copy bank.
+| Order | Surface | Interaction and fallback |
+| --- | --- | --- |
+| 1 | [Header and hero](../components/ui/landing/LandingHeroSections.tsx) | Sticky wordmark, Browse and Sign In. The main action opens `/browse`. The secondary action and scroll cue lead to `#featured-reads`, falling back to `#how-it-works` when the shelf is empty. |
+| 2 | [Catalogue](../components/ui/landing/LandingDiscovery.tsx) | Browse, preview and read in one region. Keep the catalogue heading and recent count in place. Omit this region when no titles are available. |
+| 3 | [Feature demo](../components/ui/landing/LandingProductDemo.tsx) | Highlights, Notes and Ask AI use a separate sample. Keep the demo usable even when the public shelf is empty. |
+| 4 | [Channels](../components/ui/landing/LandingPodcasts.tsx) and [authors](../components/ui/landing/LandingAuthors.tsx) | Each available directory opens a list of titles in a dialog. A title opens its full preview. Hide empty directories independently. |
+| 5 | [Reader quotes](../components/ui/landing/LandingTestimonials.tsx), [closing invitation and footer](../components/ui/landing/LandingFooter.tsx) | Use a manual carousel only when quotes are available. Sample quotes are development fixtures. With no approved quotes, production proceeds directly to the closing invitation. The button opens `/login`. |
 
-Primary source: `components/ui/LandingPage.tsx`
+The [introduction](../components/ui/landing/LandingIntroVideo.tsx) uses a 16:9 poster. [HeroSection](../components/ui/landing/LandingHeroSections.tsx) currently pairs the 59-second v6 film and its v6 caption track with the v4 poster. Mount the video only after a visitor opens the dialog. Keep native controls, inline playback, optional English captions without the `default` attribute, and an accessible close button. The browser may honour a visitor's caption preferences. On completion, focus **Try it yourself**, retain **Explore the library** and offer **Replay video**. On playback failure, keep a route to the interactive demo. Closing releases the player.
+
+#### Catalogue interaction
+
+- **Browse.** Start with available [opening titles](../lib/landing-selection.ts), then vary formats, authors and topics. Five is the wide-screen capacity. More titles remain reachable by scrolling or using the arrows. Keep the shared guest cards free of account actions and NEW badges. Preserve server order for filtered results. If a topic request fails or returns no titles, announce the fallback and restore all topics.
+- **Preview.** Selecting a card loads its [public summary](../app/api/landing/summary/[id]/route.ts) on demand. [Title details](../components/ui/landing/LandingContentCard.tsx) show the credited author, catalogue type and available category. Put reading time, section count and audio availability below, omitting unavailable data. [Preview](../components/ui/landing/LandingTitle.tsx) starts with up to two takeaways, offers expansion for more and uses section titles when takeaways are absent. If loading fails, offer the full preview and a way back.
+- **Read.** **Read Summary** opens the [inline reader](../components/ui/landing/LandingReader.tsx). Keep section numbers on one line beside wrapping titles. Offer Aa here and audio when available. Use the lower fade only while more text remains below. The section, text scroll position and playback time belong to each title. Theme, font, size and spacing apply across titles while this catalogue is mounted. Reloading resets this state.
+- **Return.** Keep the underlying shelf mounted and inert during Preview and Read. **Back to preview** returns to the selected summary. **All titles** restores the shelf and keyboard focus to the originating card. Preserve the filter and scroll position.
+
+#### Feature demo
+
+The [Atomic Habits excerpt](../components/ui/landing/landingDemoContent.ts) is independent of the selected catalogue title. Highlights and Notes have separate in-memory selections. Share appearance across those tabs and only the theme with chat. Keep delete distinct from close. Use red for its interactive states and offer undo. Retain the saved-note message until the final note is removed. Reflections remain available in the full reader.
+
+[Sample chat](../components/ui/landing/LandingSampleChat.tsx) starts in Ask My Library. Preserve question and reply pairs, inspectable sample sources and separate histories for each mode. The sample library does not acquire edits made in the Highlights or Notes tabs. Keep guest input out of analytics and account storage. Use the existing landing interaction events.
+
+#### Responsive behaviour
+
+| Condition | Expected layout |
+| --- | --- |
+| 1200px and wider | Five visible cards. The hero places copy and film side by side. |
+| 951 to 1199px | Four visible cards. Topic buttons remain available. |
+| 741 to 950px | Three visible cards. A topic select replaces the button row. |
+| 740px and narrower | Stack the hero and feature demo. Use a topic select, a scrollable shelf with a glimpse of the next card where space permits, and a single-column preview by default. Use a section select in Read. |
+| Portrait from 741 to 1100px | Stack the hero and film, give the reader more height and replace its section list with a select. The shelf follows the width rules above. |
+| Landscape up to 500px high | Use a compact, two-column preview with scrollable title details and takeaways. |
+| 365px and narrower | Tighten gaps and panel padding. Preserve the text labels, navigation and reading space. |
+
+Treat these as local CSS conditions. On a layout change, check long titles, missing audio, keyboard access, visible focus, reduced motion, and the last line of scrollable content. Useful sizes include 320 × 568, 390 × 844, 768 × 1024, 844 × 390 and 1440 × 900.
 
 ### 3.2 App Shell
 
-The authenticated/public app shell outside `/` still uses:
+Use the shared [Logo component](../components/ui/Logo.tsx) for the Netflux symbol and wordmark. Follow the [logo placement and sizing guide](./BRAND_GUIDELINES.md#4-logo-usage) across the app and landing page.
 
-- left sidebar on desktop
-- mobile header
-- mobile bottom navigation
-- ambient background
-
-Primary source: `components/ui/PublicLayoutShell.tsx`
+The [route policy](../lib/route-chrome-policy.ts) determines which controls appear. Standard pages use a desktop sidebar or a mobile header and bottom navigation. Full Preview and Read retain the mobile header without bottom navigation. Preserve the dedicated layouts for immersive routes.
 
 ### 3.3 Browse Feed
 
-`/browse` is still the closest thing to the horizontal content-row app experience:
-
-- featured content
-- horizontally organized sections
-- configurable homepage lanes from `homepage_section`
+[Browse](../components/ui/HomeFeed.tsx) combines featured content, reading activity, new titles and configurable horizontal shelves. Keep the Featured label as text. The landing preview is a separate interaction from the full Browse flow.
 
 ### 3.4 Responsive Content Cards
 
@@ -96,14 +86,14 @@ Content cards use a consistent 2:3 cover/card ratio across public discovery, rea
 
 | Family | Surfaces | Sizing Standard | Notes |
 |--------|----------|-----------------|-------|
-| Compact shelf card | Browse lanes, horizontal app shelves | `176px` mobile, `240px` from `md` | Loading skeletons for browse/public route transitions should match this family unless a different real card is being represented. |
-| Catalog grid card | Shared `ContentCard` in search, library, browse lanes | 2:3 full-width card within the parent grid/shelf track | Text stays clamped inside the overlay; actions remain discoverable without hover-only opacity requirements. |
-| Landing featured card | Landing discovery only | Single native scroll-snap row. Artwork uses a 1.05 aspect ratio with the full metadata below it. |
-| Focus card cover | Focus feed | Desktop cover widths are `132px`, `116px`, `104px`, and `92px` by compact level; mobile uses `96px/112px` compact and `112px/124px` default | Preserve `getDesktopCoverWidth()` as the behavior API because it factors viewport height and compact level. |
+| Compact shelf card | Browse lanes, horizontal app shelves | `176px` mobile, `240px` from `md` | Match loading skeletons to the card they replace. |
+| Catalogue grid card | Shared `ContentCard` in search, library, browse lanes | 2:3 full-width card within the parent grid/shelf track | Text stays clamped inside the overlay. Actions remain discoverable without hover-only opacity requirements. |
+| Landing featured card | Guest catalogue | Shared 2:3 card with an overlay in a horizontal snap row | See [landing behaviour](#31-landing-page) for visible card counts and in-place previews. |
+| Focus card cover | Focus feed | Desktop cover widths are `132px`, `116px`, `104px`, and `92px` by compact level. Mobile uses `96px/112px` compact and `112px/124px` default | Preserve `getDesktopCoverWidth()` as the behavior API because it factors viewport height and compact level. |
 | Preview cover | Preview hero and Preview loading placeholder | `96px` below `sm`, then `192px` at `sm`, `224px` at `md` | Compact Preview sizing stays independent from reader covers. |
-| Reader cover | Compact reader hero and reader loading placeholder | `64px` below `sm`, then `112px` | Cover sits beside title/author; narrow metadata and controls flow immediately below the author in the title column, sharing one compact row where space allows and wrapping safely on smaller screens. Typography and Preview sizing remain independent. |
+| Reader cover | Compact reader hero and reader loading placeholder | `64px` below `sm`, then `112px` | Cover sits beside title and author. Narrow metadata and controls flow immediately below the author in the title column, sharing one compact row where space allows and wrapping safely on smaller screens. Typography and Preview sizing remain independent. |
 
-Implementation source: `components/ui/content-card-standards.ts`, with focus-specific cover widths in `components/focus/focus-feed-layout.ts`.
+See [shared card dimensions](../components/ui/content-card-standards.ts) and [Focus cover sizing](../components/focus/focus-feed-layout.ts).
 
 All shared `ContentCard` cover cards (including Browse, Search, Library views,
 Library search, recommendations and recent activity) use width-aware title caps
@@ -115,12 +105,11 @@ were checked with short/long titles, long author credits, hooks and Completed
 controls. On narrow screens, author credits allow two lines when there is room
 above the title, falling back to one line on crowded cards. Resizing and font
 readiness update that fit without changing title limits. A hidden full-credit
-sizing copy preserves the original backdrop footprint; the visible accessible
+sizing copy preserves the original backdrop footprint. The visible accessible
 credit retains its full text. Desktop author rendering remains untruncated.
 Keep fonts, card sizing, backdrop footprints and actions unchanged. Other card
 families retain their own title treatment. Explicit `showMoreTitleLines={false}`
 keeps the legacy three-line rendering.
-
 
 ### 3.5 Search Topics
 
@@ -135,33 +124,22 @@ actions retain their existing presentation and navigation behavior.
 Completed keeps its result count beside the heading, including on narrow screens.
 Filtering or unavailable records use “shown of total” wording so the completed
 history total is not confused with displayed cards. Pending data uses a small
-placeholder; a failed empty request does not claim zero results. The separate
-count row below the toolbar is removed. Completed opts into a compact toolbar:
-on narrow screens Type buttons and Sort wrap together, retaining all choices
+placeholder. A failed empty request does not claim zero results. On narrow screens the
+compact toolbar wraps Type buttons and Sort together, retaining all choices
 and their visible dimensions with 44px vertical slots for touch targets. Desktop
 keeps the grouped Type buttons and Sort. Other Library toolbar layouts, global
 Library search, card styling and card actions remain independent and unchanged.
-
 
 ## 4. Reader Experience
 
 ### 4.1 Current Reader Layout
 
-The live reader is a single-column accordion reader across desktop and mobile.
+The full reader uses a single-column accordion on desktop and mobile. The landing page has a separate inline reader.
 
-It includes:
-
-- hero/header context
-- sequential expandable segments
-- highlights and notes interactions
-- feedback controls
-- completion state
-- notes drawer
-
-Primary source: `components/reader/ReaderView.tsx`
+[ReaderView](../components/reader/ReaderView.tsx) keeps the title and author above sequential expandable sections. Readers can highlight, annotate, open the notes drawer, give feedback and mark sections complete.
 
 Below `sm`, expanded section prose uses the wider body area with balanced side
-padding. Section headings retain their existing inset; completion actions center
+padding. Section headings retain their existing inset. Completion actions centre
 under the wider prose. Desktop prose width and all typography remain unchanged.
 
 Below `sm`, section-completion labels wrap when needed, preserving icon size and
@@ -175,91 +153,57 @@ text styling remain.
 New reading or audio completion can play one brief green-and-gold side burst
 when its heading becomes visible. The same 24-particle, 800ms effect scales its
 travel uniformly with available width. It adds no sound, layout space, focus or
-scroll changes; reduced motion suppresses it. Restored progress and rerenders
+scroll changes. Reduced motion suppresses it. Restored progress and rerenders
 do not replay it, and Undo/account changes cancel a pending effect.
 
 Finish Reading reveals and focuses the completion area after section collapse,
-scrolling only if needed. Undo cancels both pending navigation and celebration;
-account or content changes cancel pending navigation. Restored progress does not
+scrolling only if needed. Undo cancels both pending navigation and celebration.
+Account or content changes cancel pending navigation. Restored progress does not
 request another completion scroll.
 
 The completion area uses a compact acknowledgement with the finished title,
 then reflection and author-persona chat actions. The actions share a row when
 space permits and stack on narrow screens, retaining at least 46px height.
 A saved reflection remains available through Edit reflection. One next-read
-recommendation follows, with distinct loading and Browse fallback states;
-hydrated guests see a quiet sign-in link below. Existing feedback remains.
+recommendation follows, with distinct loading and Browse fallback states.
+Hydrated guests see a quiet sign-in link below. Existing feedback remains.
 
 ### 4.2 Reader Themes
 
-Reader-specific themes currently supported:
+Keep `reader-dark`, `reader-light` and `reader-sepia` scoped to reading surfaces. Changing the paper colour leaves the surrounding app shell intact.
 
-- `reader-dark`
-- `reader-light`
-- `reader-sepia`
-
-These are scoped theme overrides and should be documented separately from the browse shell.
-
-Preview reuses the reader’s Aa Appearance control for theme, font, size and
-spacing. Its description and takeaways use the shared reading preferences; title,
+The full Preview route reuses the reader’s Aa Appearance control for theme, font, size and
+spacing. Its description and takeaways use the shared reading preferences. Title,
 metadata and actions keep their UI typography. The bottom description makes the
 shared Preview/reader setting explicit. Fullscreen remains exclusive to Read.
 
 Reader hero controls keep a 12px gap below the author at all widths. Their
-1px borders use the reader theme border at 60% opacity; metadata pills keep
+1px borders use the reader theme border at 60% opacity. Metadata pills keep
 their existing borders and padding. Button targets remain 44px below `sm` and
 40px above it. Preview styling stays independent.
 
 ### 4.3 Reader Controls
 
-Reader settings currently include:
-
-- theme
-- font family
-- font size
-- line height / reading spacing
+[Aa](../components/reader/ReaderAppearanceMenu.tsx) controls theme, font family, text size and line spacing. The full Preview and Read routes share settings. The landing catalogue and the feature demo each maintain their own temporary settings.
 
 ## 5. Notes and Knowledge Workflows
 
-The notes experience is broader than a simple saved-highlights list.
+[Notes](../app/(public)/notes/client-page.tsx) supports search across notes, highlights, sources and sections, with removable filters for title, type and colour, plus sort controls. Reflections have their own compatible filters. Preserve the distinction between a source passage and the reader's own writing.
 
-Current `/notes` behavior includes:
+Allow two lines for the source title. Keep **Your note** visually distinct from the highlight. **Open passage** returns to the exact highlight via `/read/[id]?highlightId=…`. Keep edit, add, copy and delete actions accessible.
 
-- search across notes, highlights, content items, and sections
-- filter controls for content item, type, color, and sort
-- removable filter chips
-- “Ask These Notes” with a displayed scope snapshot and a prompt to update that scope when filters change
-- deep links back into `/read/[id]?highlightId=...`
-
-Primary sources:
-
-- `app/(public)/notes/client-page.tsx`
-- `components/notes/NotesAskPanel.tsx`
-
-These describe the main-release UI at `6bfdb99`; they are not a guarantee of complete semantic retrieval over all personal evidence. The typed personal-retrieval candidate at `cd2c7fd` is held and is not live. See [STATUS.md](./STATUS.md) for release status.
+[Ask These Notes](../components/notes/NotesAskPanel.tsx) displays the active scope and offers to update it when filters change. [Ask My Library](../app/(public)/ask/client-page.tsx) can use both saved personal material and source passages. Keep citations associated with the appropriate source. Distinguish an empty result from a request that could not complete. See [AI capabilities](./POSITIONING.md#ai-and-saved-material) for the wording of these distinctions.
 
 ## 6. Motion and Interaction
 
-The product uses restrained motion and transition polish rather than heavy animated choreography.
-
-Common patterns:
-
-- optional cover hover and shelf scrolling on the landing page
-- subtle hover translation and shadow changes
-- sticky surfaces with backdrop blur
-- toast feedback via `sonner`
+- Keep keyboard focus visible and every action reachable without hover. Preserve native touch scrolling and 44px targets for primary touch controls. Test the sticky header, dialogs and focus return with the keyboard.
+- The first card on the initial catalogue shelf can lift 4px and reveal a gold outline and **Preview →**. The cue runs on a five-second cycle up to three times while at least half the card is visible. Pause it during pointer interaction, keyboard focus or page hiding. Stop it after catalogue interaction, shelf scrolling or a motion preference change. Never advance the shelf automatically.
+- Author rows may move in opposite directions when they overflow. Keep pause and resume available, pause during interaction and allow manual navigation. Testimonials use manual navigation.
+- With reduced motion, keep navigation and content available without automatic cues, moving author rows or section reveals. [Section reveals](../components/ui/landing/LandingSections.tsx) enhance only content below the initial viewport.
+- In the app, preserve the existing hover, focus, sticky navigation and `sonner` toast patterns. Keep transient feedback separate from persistent states such as a saved note.
 
 ## 7. Source-of-Truth Rules
 
-When docs and artifacts disagree, prefer:
+Check the active route, component, scoped styles and global tokens together. If they differ from this guide, verify the intended interaction before changing code. Update the relevant guide with any approved interaction or styling change.
 
-1. `app/globals.css`
-2. active components for the relevant surface, including `components/ui`, `components/reader`, `components/notes`, and `components/admin`
-3. this file
-
-[AGENTS.md](../AGENTS.md) owns assistant workflow and UI-change guardrails. [UI_UX_PRO_MAX.md](./UI_UX_PRO_MAX.md) covers optional local tooling. Any locally generated `design-system/netflux/*` artifacts are reference material, not live product authority or guaranteed checkout assets.
-
-Notes highlight/note cards allow two source-title lines and use stronger thought
-text within the existing Your note block. Their footer labels the existing
-exact-highlight destination Open passage, alongside unchanged Edit/Add, copy and
-delete actions. Reflections, filtering, search and Ask behavior stay independent.
+[AGENTS.md](../AGENTS.md) covers workflow and UI-change constraints. [UI_UX_PRO_MAX.md](./UI_UX_PRO_MAX.md) describes optional local tools. Generated design concepts are reference material.

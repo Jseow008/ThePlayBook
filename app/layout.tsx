@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Inter, Outfit, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { APP_NAME, APP_TAGLINE } from "@/lib/brand";
+import { APP_NAME } from "@/lib/brand";
 import { QueryProvider } from "@/components/providers/query-provider";
 import { AppToaster } from "@/components/providers/AppToaster";
 import { PostHogPageviewTracker } from "@/components/providers/PostHogPageviewTracker";
@@ -11,8 +11,9 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import {
   buildOrganizationJsonLd,
   buildWebsiteJsonLd,
-  ROOT_OG_IMAGE,
-  ROOT_OG_IMAGE_ALT,
+  buildWebsiteMetadata,
+  HOME_TITLE,
+  SITE_URL,
   serializeJsonLdGraph,
   SITE_DESCRIPTION,
 } from "@/lib/seo";
@@ -36,20 +37,18 @@ const playfair = Playfair_Display({
   display: "swap",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.netflux.blog";
-const description = SITE_DESCRIPTION;
 const showVercelTelemetry = process.env.NODE_ENV === "production";
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: `${APP_NAME} | ${APP_TAGLINE}`,
-  description,
+  metadataBase: new URL(SITE_URL),
+  ...buildWebsiteMetadata({ title: HOME_TITLE, description: SITE_DESCRIPTION }),
   keywords: [
     "knowledge",
     "books",
     "podcasts",
     "articles",
     "videos",
+    "sermons",
     "non-fiction",
     "structured summaries",
     "remember what you learn",
@@ -58,28 +57,6 @@ export const metadata: Metadata = {
     "knowledge management",
     APP_NAME.toLowerCase(),
   ],
-  openGraph: {
-    title: `${APP_NAME} | ${APP_TAGLINE}`,
-    description,
-    url: siteUrl,
-    siteName: APP_NAME,
-    images: [
-      {
-        url: ROOT_OG_IMAGE,
-        width: 1200,
-        height: 630,
-        alt: ROOT_OG_IMAGE_ALT,
-      },
-    ],
-    locale: "en_US",
-    type: "website",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${APP_NAME} | ${APP_TAGLINE}`,
-    description,
-    images: [ROOT_OG_IMAGE],
-  },
   other: {
     "apple-mobile-web-app-capable": "yes",
     "apple-mobile-web-app-status-bar-style": "black-translucent",
