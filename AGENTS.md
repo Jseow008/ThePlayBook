@@ -23,6 +23,21 @@ Before editing, state what remains unchanged. Keep edits localized and reversibl
 
 Landing-page work defaults to polish in `components/ui/LandingPage.tsx`, `app/globals.css`, and `components/ui/AmbientBackground.tsx`. Adding or moving sections, rewriting the landing page, or replacing the hero requires an explicit request.
 
+## Standing authorization
+
+The owner authorizes the following work for Netflux within the requested scope. Carry existing decisions forward across retries and sessions. Respect any narrower instruction, including local-only work or a deployment hold.
+
+- Investigate failures, fix them, run verification, and create or update PRs. Merge after the required checks and scope review pass.
+- Deploy application or database changes when the owner explicitly requests that release. If merging automatically promotes those changes, verify the request before enabling the merge. The release request also covers its reviewed, non-destructive migrations once disposable testing and [OPS §2.2](docs/OPS.md#22-disposable-hosted-database-verification) pass. Do not ask for a second approval of the same release or migration list.
+- Use an equivalent tool or environment when the usual one is unavailable. Verify the same properties on the same candidate and target, and record the substitution and results. A missing or failed check stays open until resolved.
+- Verify each requested deployment, investigate regressions, and make safe, reversible fixes through the same checks. Recheck affected behavior and report the outcome.
+
+**Ask before** destructive operations on persistent data, security-sensitive exceptions, work outside the authorized scope, or additional spending outside Codex API usage.
+
+Check pricing before provisioning a hosted database or branch, retrieving or restoring a backup, calling a metered provider or upgrading a plan. If there is an additional charge or the price is uncertain, pause that action. Give the owner the estimate or explain what is unknown, the billing period and any free option. Free backup inventory checks and resources already included at no extra cost may proceed. Prefer a no-cost equivalent when available.
+
+Ask once per unresolved decision. Reuse the answer within its scope and spending limit. Continue independent work while waiting. Never bypass required reviews, access controls or CI.
+
 ## Pull Requests and Production
 
 `main` is protected: publish through pull requests, never push directly to it.
@@ -32,12 +47,10 @@ Landing-page work defaults to polish in `components/ui/LandingPage.tsx`, `app/gl
 3. Commit only intended files. Before opening a PR and again before enabling auto-merge, inspect `git log --oneline origin/main..HEAD` and `git diff --name-status origin/main...HEAD`.
 4. Push and open a ready-for-review PR. Verify its GitHub file list with `gh pr diff <number> --name-only`; use `git diff --stat origin/main...HEAD` for local summary statistics.
 5. For changes affecting Library, sync or Notes, run the [three P1 browser journeys](docs/OPS.md#p1-library-sync-and-notes-release-checks) against the release candidate and record the result in the PR before enabling auto-merge.
-6. After `PR scope` passes and scope inspection is clean, enable squash auto-merge with `gh pr merge <number> --auto --squash`. Required `validate` and `Security Validation` checks run in the background and gate merging.
-7. Do not wait for post-merge checks unless deployment monitoring was requested or a required check fails.
+6. After `PR scope` passes, scope inspection is clean and any production prerequisites are met, enable squash auto-merge with `gh pr merge <number> --auto --squash`. Required `validate` and `Security Validation` checks must pass on the final candidate. If auto-merge is unavailable, verify the same checks and squash the reviewed head through GitHub.
+7. For production releases, verify the deployed commit and affected workflows using the [production checklist](docs/OPS.md#production-verification-checklist). For other merges, follow up on failed checks.
 
-Auto-merge does not authorize production database changes. Follow the [database-facing release gate](docs/OPS.md#22-disposable-hosted-database-verification), including the reviewed production dry-run and explicit authorization before `db push`. For application/type updates whose migration is already applied, record that fact in the PR; do not reapply it or repeat the full database rollout.
-
-A request to deploy directly, or a statement that there are no users, does not waive the database-facing release gate. Before promoting a database-facing application change, link its hosted verification evidence in the PR. If the gate cannot run, stop and present the specific missing check, risk, and proposed exception to the owner; proceed only after the owner explicitly accepts that exception and it is recorded in the PR before deployment. A later hosted run is retrospective verification, not proof that the pre-release gate passed.
+For database-facing changes, link the [release evidence](docs/OPS.md#22-disposable-hosted-database-verification) in the PR before promotion. Record migrations already applied and never replay them. Approval of a release does not waive its checks.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
