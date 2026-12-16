@@ -7,6 +7,7 @@
 
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { summaryReadingSeconds } from "@/lib/summary-reading-time";
 import { verifyAdminSession } from "@/lib/admin/auth";
 import { getAdminClient } from "@/lib/supabase/admin";
 import type { Json } from "@/types/database";
@@ -246,6 +247,7 @@ const UpdateContentSchema = z.object({
     cover_image_url: z.string().url().optional().nullable().or(z.literal("")),
     hero_image_url: z.string().url().optional().nullable().or(z.literal("")),
     audio_url: z.string().url().optional().nullable().or(z.literal("")),
+    // Accept older clients, but never trust a caller-supplied estimate.
     duration_seconds: z.number().int().positive().optional().nullable(),
     status: z.enum(["draft", "verified"]).optional(),
     is_featured: z.boolean().optional(),
@@ -436,14 +438,14 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         if (nextStatus === "verified" && effectiveSegments === null) {
             const { data: existingSegments, error: segmentFetchError } = await supabase
                 .from("segment")
-                .select("order_index, title, markdown_body")
+                .select("order_index, title, markdown_body, deleted_at")
                 .eq("item_id", id);
 
             if (segmentFetchError) {
                 throw segmentFetchError;
             }
 
-            effectiveSegments = existingSegments ?? [];
+            effectiveSegments = (existingSegments ?? []).filter(segment => segment.deleted_at == null);
         }
 
         if (segments !== undefined && (shouldTrackNarrationFreshness || isManualAudioOverride)) {
@@ -521,7 +523,8 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
                 contentPatch.narration_started_at = staleNarrationState.narration_started_at;
             }
         }
-        if (contentData.duration_seconds !== undefined) contentPatch.duration_seconds = contentData.duration_seconds;
+        // An omitted draft section list is a partial update. An explicit [] clears the estimate.
+        if (effectiveSegments !== null) contentPatch.duration_seconds = summaryReadingSeconds(effectiveSegments);
         if (contentData.status !== undefined) contentPatch.status = contentData.status;
         if (contentData.is_featured !== undefined) contentPatch.is_featured = contentData.is_featured;
         if (nextQuickMode !== undefined) contentPatch.quick_mode_json = nextQuickMode;

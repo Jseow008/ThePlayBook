@@ -78,7 +78,6 @@ function createInitialData() {
         narration_requested_at: null,
         narration_started_at: null,
         narration_completed_at: null,
-        duration_seconds: null,
         status: "draft" as const,
         is_featured: false,
         quick_mode_json: {
@@ -95,6 +94,26 @@ describe("ContentForm", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         global.fetch = vi.fn();
+    });
+
+    it("updates the read-only estimate immediately and clears it when the body is emptied", () => {
+        const item = {
+            ...createInitialData(),
+            segments: [
+                { order_index: 0, title: "Opening", markdown_body: "word ".repeat(200) },
+                { order_index: 1, title: "Removed", markdown_body: "old ".repeat(400), deleted_at: "2026-11-30" },
+            ],
+        };
+        render(<ContentForm initialData={item} isEditing />);
+        const estimate = screen.getByLabelText("Reading time (minutes)");
+        expect(estimate).toHaveAttribute("readonly");
+        expect(estimate).toHaveValue(1);
+        fireEvent.click(screen.getByText("Opening"));
+        const body = screen.getByPlaceholderText("Write segment content in Markdown...");
+        fireEvent.change(body, { target: { value: "word ".repeat(201) } });
+        expect(estimate).toHaveValue(2);
+        fireEvent.change(body, { target: { value: "" } });
+        expect(estimate).toHaveValue(null);
     });
 
     it("saves a cover change without resubmitting unchanged reading content", async () => {
@@ -117,6 +136,7 @@ describe("ContentForm", () => {
         expect(payload.cover_image_url).toBe("https://example.com/new-cover.jpg");
         expect(payload).not.toHaveProperty("quick_mode_json");
         expect(payload).not.toHaveProperty("segments");
+        expect(payload).not.toHaveProperty("duration_seconds");
         expect(item.quick_mode_json.notebook_id).toBe("legacy-notebook");
     });
 

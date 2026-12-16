@@ -43,7 +43,7 @@ describe("seo helpers", () => {
             description: "A useful summary.",
             cover_image_url: null,
             created_at: "2026-06-01T00:00:00.000Z",
-            updated_at: "2026-06-02T00:00:00.000Z",
+            content_updated_at: "2026-06-02T00:00:00.000Z",
         })).toMatchObject({
             "@type": "Article",
             headline: "Read Title",
@@ -55,6 +55,14 @@ describe("seo helpers", () => {
             datePublished: "2026-06-01T00:00:00.000Z",
             dateModified: "2026-06-02T00:00:00.000Z",
         });
+    });
+
+    it("omits an unknown editorial date even when maintenance and creation dates exist", () => {
+        const record = {
+            id: "legacy", title: "Legacy", description: "A summary",
+            created_at: "2026-03-01", updated_at: "2026-12-16", content_updated_at: null,
+        };
+        expect(buildArticleJsonLd(record)).not.toHaveProperty("dateModified");
     });
 
     it("caps series ItemList JSON-LD", () => {

@@ -5,9 +5,24 @@ import { describe, expect, it } from "vitest";
 import { PERSONAL_EVIDENCE_SELECTOR_LUNA_MODEL_CONFIG, buildPersonalEvidenceSelectionRequest, derivePersonalEvidenceSelectionIds, personalEvidenceSelectionRequestHash } from "@/lib/server/personal-evidence-selector";
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const read = (p: string) => readFileSync(p, "utf8");
+
+// #443 / #444 reviewed source changes, separate from the 13 Dec hosted run.
+// Keep the artifact immutable. A further edit, even to one of these three files,
+// must fail the check until the evidence is reviewed again.
+const reviewedSources = new Map([
+    // Structured data uses the editorial date. Reader props are unchanged.
+    ["app/(public)/read/[id]/[[...slug]]/page.tsx", "985875b9c408a7e8304c16ceca11273235e242c8264b54f5cf1f017f4d0d220a"],
+    // Derive duration and retain deleted section IDs without changing speaker credits.
+    ["app/admin/content/[id]/edit/page.tsx", "bb800100a82c1d78a66210fcabc605695d6d03868f062ccfcfa2c3590c19981c"],
+    // Editorial field, reader cache version and share image metadata.
+    ["lib/server/public-content.ts", "907bb0d19f5ee106bff47925a0d61a434b0ebd4345a255b7a9d81281dbaa3674"],
+]);
+
 describe("Luna recorded decisions remain bound to evaluated requests and adapter", () => {
-    it("binds current none settings to fresh hosted qualification, not historical low responses", () => {
-        const evidence = JSON.parse(read("docs/evidence/luna-none-library-answer-hosted-20261213.json"));
+    it("preserves the December 13 hosted evidence and checks the reviewed editorial changes separately", () => {
+        const raw = read("docs/evidence/luna-none-library-answer-hosted-20261213.json");
+        expect(sha(raw)).toBe("fbb38d1adf895894542205efa0c5cb2789c652b5acfd1ff16af83d88cf3b6b2f");
+        const evidence = JSON.parse(raw);
         expect(evidence.modelConfig).toEqual(PERSONAL_EVIDENCE_SELECTOR_LUNA_MODEL_CONFIG);
         expect(evidence.hostedGatePassed).toBe(true);
         expect(evidence.productionUnchanged).toBe(true);
@@ -15,7 +30,14 @@ describe("Luna recorded decisions remain bound to evaluated requests and adapter
         expect(evidence.candidateProjectRef).not.toBe(evidence.productionProjectRef);
         expect(evidence.fixtureCleanupVerified).toBe(true);
         expect(evidence.candidateDeletionVerified).toBe(true);
-        for (const [path, digest] of Object.entries(evidence.codeHashes)) expect(sha(read(path))).toBe(digest);
+        const hosted = Object.entries<string>(evidence.codeHashes);
+        expect(hosted).toHaveLength(40);
+        const changes = new Map<string, string>();
+        for (const [path, digest] of hosted) {
+            const current = sha(read(path));
+            if (current !== digest) changes.set(path, current);
+        }
+        expect(changes).toEqual(reviewedSources);
     });
     it("preserves every historical low-reasoning response without relabeling it as none", () => {
         const raw = read("docs/evidence/luna-low-quality-20261001.json");

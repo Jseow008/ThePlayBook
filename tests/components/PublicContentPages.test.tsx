@@ -89,6 +89,10 @@ describe("public content routes", () => {
                 },
                 duration_seconds: 900,
                 author: "Reader Author",
+                chatSpeaker: "Designated Speaker",
+                reading_revision: "revision-1",
+                updated_at: "2026-12-16T01:00:00Z",
+                content_updated_at: "2026-11-03T02:00:00Z",
                 cover_image_url: "https://example.com/read.png",
                 category: "Mindset",
                 audio_url: null,
@@ -113,14 +117,13 @@ describe("public content routes", () => {
             getReadPageData: getReadPageDataMock,
         }));
 
-        vi.doMock("@/components/reader/ReaderView", () => ({
-            ReaderView: ({ content }: { content: { title: string; segments: Array<{ id: string }> } }) => (
-                <div>
-                    <span>{content.title}</span>
-                    <span>{content.segments.length} segments</span>
-                </div>
-            ),
-        }));
+        const reader = vi.fn(({ content }: { content: { title: string; segments: Array<{ id: string }> } }) => (
+            <div>
+                <span>{content.title}</span>
+                <span>{content.segments.length} segments</span>
+            </div>
+        ));
+        vi.doMock("@/components/reader/ReaderView", () => ({ ReaderView: reader }));
 
         const readModule = await import("@/app/(public)/read/[id]/[[...slug]]/page");
 
@@ -135,6 +138,15 @@ describe("public content routes", () => {
         expect(metadata.title).toBe("Read Title — Netflux");
         expect(screen.getByText("Read Title")).toBeInTheDocument();
         expect(screen.getByText("1 segments")).toBeInTheDocument();
+        expect(reader.mock.calls[0][0].content).toMatchObject({
+            author: "Reader Author", chatSpeaker: "Designated Speaker", reading_revision: "revision-1",
+            quick_mode_json: { key_takeaways: ["A"] },
+            segments: [{ id: "segment-1", markdown_body: "Hello" }],
+        });
+        const graph = JSON.parse(document.querySelector('script[type="application/ld+json"]')!.textContent!);
+        expect(graph["@graph"]).toContainEqual(expect.objectContaining({
+            "@type": "Article", dateModified: "2026-11-03T02:00:00Z",
+        }));
         expect(getReadPageDataMock).toHaveBeenCalledTimes(2);
         expect(getReadPageDataMock).toHaveBeenNthCalledWith(1, "read-1");
         expect(getReadPageDataMock).toHaveBeenNthCalledWith(2, "read-1");

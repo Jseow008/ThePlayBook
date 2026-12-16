@@ -6,7 +6,8 @@
  * Reusable form for creating and editing content items.
  */
 
-import { useState, useEffect } from "react";
+import { summaryReadingSeconds } from "@/lib/summary-reading-time";
+import { useState, useEffect, useMemo } from "react";
 import { ContentVersionActions } from "@/components/admin/ContentVersionActions";
 import { useRouter } from "next/navigation";
 import {
@@ -100,7 +101,6 @@ const defaultFormData: ContentFormData = {
     narration_requested_at: null,
     narration_started_at: null,
     narration_completed_at: null,
-    duration_seconds: null,
     status: "draft",
     is_featured: false,
     quick_mode_json: defaultQuickMode,
@@ -169,24 +169,7 @@ export function ContentForm({
     const [activeDropZone, setActiveDropZone] = useState<UploadZone | null>(null);
     const [persistedAudioUrl, setPersistedAudioUrl] = useState(() => initialData?.audio_url?.trim() ?? "");
 
-    // Auto-calculate duration based on words
-    useEffect(() => {
-        const WORDS_PER_MINUTE = 200;
-        const totalWords = formData.segments.reduce((acc, segment) => {
-            const words = segment.markdown_body?.trim().split(/\s+/).filter(w => w.length > 0).length || 0;
-            return acc + words;
-        }, 0);
-
-        if (totalWords > 0) {
-            const minutes = Math.ceil(totalWords / WORDS_PER_MINUTE);
-            const seconds = minutes * 60;
-
-            // Only update if different to avoid infinite loops (though unlikely with strict equality)
-            if (formData.duration_seconds !== seconds) {
-                setFormData(prev => ({ ...prev, duration_seconds: seconds }));
-            }
-        }
-    }, [formData.segments, formData.duration_seconds]); // Depend on segments
+    const readingSeconds = useMemo(() => summaryReadingSeconds(formData.segments), [formData.segments]);
 
     // DnD Sensors
     const sensors = useSensors(
@@ -551,7 +534,6 @@ export function ContentForm({
             segments: segmentsToSubmit,
             artifacts: artifactsToSubmit,
             is_featured: formData.is_featured || false,
-            duration_seconds: formData.duration_seconds || null,
             source_url: formData.source_url || null,
             cover_image_url: formData.cover_image_url || null,
             hero_image_url: formData.hero_image_url || null,
@@ -789,23 +771,17 @@ export function ContentForm({
                                 </select>
                             </div>
 
-                            {/* Duration */}
+                            {/* Derived from the same active sections as the API. */}
                             <div>
                                 <label htmlFor="content-duration" className="block text-sm font-medium text-zinc-700 mb-2">
-                                    Duration (minutes) <span className="text-red-500">*</span>
+                                    Reading time (minutes)
                                 </label>
                                 <input
                                     id="content-duration"
                                     type="number"
-                                    value={formData.duration_seconds ? Math.round(formData.duration_seconds / 60) : ""}
-                                    onChange={(e) =>
-                                        updateField(
-                                            "duration_seconds",
-                                            e.target.value ? parseInt(e.target.value) * 60 : null
-                                        )
-                                    }
-                                    placeholder="60"
-                                    min="1"
+                                    readOnly
+                                    value={readingSeconds === null ? "" : readingSeconds / 60}
+                                    placeholder="Automatic"
                                     className="w-full px-4 py-2 bg-white text-zinc-900 border border-zinc-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-zinc-900 focus:border-transparent"
                                 />
                             </div>

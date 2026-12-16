@@ -17,7 +17,7 @@ vi.mock("@/lib/supabase/public-server", () => ({ createPublicServerClient: mocks
 import { getReadPageData } from "@/lib/server/public-content";
 import { revalidateContentCreated, revalidateContentUpdated, revalidateContentDeleted, revalidateContentBulkChanged, revalidateNarrationCompleted, revalidateNarrationContentChanged, revalidateSeriesAdminSurfaces, revalidateReplacementRoutes } from "@/lib/server/revalidation";
 const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", second = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
-const row = (overrides = {}) => ({ id, type: "article", title: "Published public title", status: "verified", source_url: null, quick_mode_json: null, duration_seconds: 60, author: "Public author", cover_image_url: null, category: null, audio_url: null, series_id: null, series_order: null, created_at: "2026-01-01", updated_at: "2026-11-16", reading_revision: "revision-one", segments: [{ id: "active", item_id: id, order_index: 1, title: "Public section", markdown_body: "Public text", deleted_at: null }, { id: "deleted", item_id: id, order_index: 0, title: "Removed section", markdown_body: "Removed text", deleted_at: "2026-11-15" }], artifacts: [{ id: "template", type: "checklist", payload_schema: { items: [] }, version: 1 }], ...overrides });
+const row = (overrides = {}) => ({ id, type: "article", title: "Published public title", status: "verified", source_url: null, quick_mode_json: null, duration_seconds: 60, author: "Public author", cover_image_url: null, category: null, audio_url: null, series_id: null, series_order: null, created_at: "2026-01-01", updated_at: "2026-11-16", content_updated_at: "2026-11-12", reading_revision: "revision-one", segments: [{ id: "active", item_id: id, order_index: 1, title: "Public section", markdown_body: "Public text", deleted_at: null }, { id: "deleted", item_id: id, order_index: 0, title: "Removed section", markdown_body: "Removed text", deleted_at: "2026-11-15" }], artifacts: [{ id: "template", type: "checklist", payload_schema: { items: [] }, version: 1 }], ...overrides });
 function publicClient() {
     return { from: (table: string) => ({ select: (select: string, options?: { head?: boolean }) => {
         const filters: Record<string, unknown> = {}, builder: Record<string, unknown> = {};
@@ -34,17 +34,35 @@ beforeEach(() => {
 });
 afterEach(async () => { await Promise.all(mocks.pending); vi.useRealTimers(); vi.unstubAllEnvs(); });
 describe("public Reader caching", () => {
+    it.each([null, "2026-12-16"])("keeps chat context independent of editorial date %s", async content_updated_at => {
+        const credits = [
+            { name: "Sam Bell", role: "host", position: 0, is_default_speaker: true },
+            { name: "Lee Tan", role: "guest", position: 1, is_default_speaker: false },
+        ];
+        const author = "Sam Bell with Lee Tan";
+        const quick_mode_json = { hook: "Topic", big_idea: "Idea", key_takeaways: ["Takeaway"] };
+        mocks.query.mockResolvedValue({
+            data: row({ type: "podcast", author, content_contributor: credits, quick_mode_json, content_updated_at }),
+            error: null,
+        });
+        const content = await getReadPageData(id);
+        expect(mocks.query.mock.calls[0][0].select).toContain("content_contributor(name, role, position, is_default_speaker)");
+        expect(content).toMatchObject({
+            author, chatSpeaker: "Sam Bell", reading_revision: "revision-one", quick_mode_json, content_updated_at,
+            segments: [{ id: "active", title: "Public section", markdown_body: "Public text" }],
+        });
+    });
     it("reuses public data across visits and strips account fields and removed segments", async () => {
         mocks.query.mockResolvedValue({ data: row({ progress: "PRIVATE-A", note_body: "PRIVATE-B", user_id: "private-account", highlights: ["PRIVATE-A"] }), error: null });
         const first = await getReadPageData(id); const next = await getReadPageData(id.toUpperCase());
         expect(next).toEqual(first); expect(mocks.query).toHaveBeenCalledTimes(1);
         expect(next?.segments.map(x => x.id)).toEqual(["active"]); expect(next?.artifacts[0].id).toBe("template");
-        expect(next).toMatchObject({ reading_revision: "revision-one", created_at: "2026-01-01", updated_at: "2026-11-16" });
+        expect(next).toMatchObject({ reading_revision: "revision-one", created_at: "2026-01-01", updated_at: "2026-11-16", content_updated_at: "2026-11-12" });
         expect(JSON.stringify([...mocks.entries.values()])).not.toContain("PRIVATE-");
         expect(JSON.stringify([...mocks.entries.values()])).not.toContain("private-account");
         const request = mocks.query.mock.calls[0][0];
         expect(request.filters).toMatchObject({ "eq:id": id, "eq:status": "verified", "is:deleted_at": null });
-        expect(request.select).toContain("created_at, updated_at"); expect(request.select).not.toMatch(/user_library|user_highlights|note_body/);
+        expect(request.select).toContain("created_at, updated_at, content_updated_at"); expect(request.select).not.toMatch(/user_library|user_highlights|note_body/);
     });
     it("separates content IDs and Supabase projects, but ignores incoming account state", async () => {
         await getReadPageData(id); await getReadPageData(second);

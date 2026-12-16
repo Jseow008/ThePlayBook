@@ -7,6 +7,7 @@ export interface Segment {
     order_index: number;
     title: string;
     markdown_body: string;
+    deleted_at?: string | null;
     start_time_sec?: number;
     end_time_sec?: number;
 }
@@ -37,7 +38,6 @@ export interface ContentFormData {
     narration_requested_at: string | null;
     narration_started_at: string | null;
     narration_completed_at: string | null;
-    duration_seconds: number | null;
     status: "draft" | "verified";
     is_featured: boolean;
     quick_mode_json: QuickModeJson | null;

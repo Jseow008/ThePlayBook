@@ -6,6 +6,7 @@
 
 import { after, NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { summaryReadingSeconds } from "@/lib/summary-reading-time";
 import { verifyAdminSession } from "@/lib/admin/auth";
 import { getAdminClient } from "@/lib/supabase/admin";
 import { apiError, getRequestId, isUniqueConstraintViolation, logApiError } from "@/lib/server/api";
@@ -49,8 +50,8 @@ const AdminContentListQuerySchema = z.object({
     offset: z.coerce.number().int().min(0).default(0),
 });
 
-const ADMIN_CONTENT_API_SELECT = "id, title, type, author, category, status, is_featured, embedding, audio_url, narration_status, narration_error, narration_requested_at, narration_started_at, narration_completed_at, created_at, updated_at, deleted_at";
-const ADMIN_CONTENT_API_READINESS_SELECT = "id, title, type, author, category, status, is_featured, embedding, audio_url, narration_status, narration_error, narration_requested_at, narration_started_at, narration_completed_at, created_at, updated_at, deleted_at, has_content_embedding, total_segments, embedded_segments";
+const ADMIN_CONTENT_API_SELECT = "id, title, type, author, category, status, is_featured, embedding, audio_url, narration_status, narration_error, narration_requested_at, narration_started_at, narration_completed_at, created_at, updated_at, content_updated_at, deleted_at";
+const ADMIN_CONTENT_API_READINESS_SELECT = "id, title, type, author, category, status, is_featured, embedding, audio_url, narration_status, narration_error, narration_requested_at, narration_started_at, narration_completed_at, created_at, updated_at, content_updated_at, deleted_at, has_content_embedding, total_segments, embedded_segments";
 
 function validateSeriesAssignment(
     value: { series_id?: string | null; series_order?: number | null },
@@ -152,6 +153,7 @@ const CreateContentSchema = z.object({
     cover_image_url: z.string().url().optional().nullable().or(z.literal("")),
     hero_image_url: z.string().url().optional().nullable().or(z.literal("")),
     audio_url: z.string().url().optional().nullable().or(z.literal("")),
+    // Accept older clients, but never trust a caller-supplied estimate.
     duration_seconds: z.number().int().positive().optional().nullable(),
     status: z.enum(["draft", "verified"]).default("draft"),
     is_featured: z.boolean().default(false),
@@ -294,7 +296,7 @@ export async function GET(request: NextRequest) {
             }
 
             const sortOrder = getAdminContentSortOrder(normalizeAdminContentSort(sort));
-            let orderedStaleQuery = staleQuery.order(sortOrder.column, { ascending: sortOrder.ascending });
+            let orderedStaleQuery = staleQuery.order(sortOrder.column, { ascending: sortOrder.ascending, nullsFirst: false });
 
             if (sortOrder.column !== "created_at") {
                 orderedStaleQuery = orderedStaleQuery.order("created_at", { ascending: false });
@@ -328,7 +330,7 @@ export async function GET(request: NextRequest) {
         }
 
         const sortOrder = getAdminContentSortOrder(normalizeAdminContentSort(sort));
-        let orderedQuery = query.order(sortOrder.column, { ascending: sortOrder.ascending });
+        let orderedQuery = query.order(sortOrder.column, { ascending: sortOrder.ascending, nullsFirst: false });
 
         if (sortOrder.column !== "created_at") {
             orderedQuery = orderedQuery.order("created_at", { ascending: false });
@@ -448,7 +450,7 @@ export async function POST(request: NextRequest) {
                 hero_image_url: contentData.hero_image_url || null,
                 audio_url: contentData.audio_url || null,
                 ...manualNarrationState,
-                duration_seconds: contentData.duration_seconds || null,
+                duration_seconds: summaryReadingSeconds(segments),
                 status: contentData.status,
                 is_featured: contentData.is_featured,
                 quick_mode_json: contentData.quick_mode_json || null,
