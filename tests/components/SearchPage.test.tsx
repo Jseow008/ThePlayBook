@@ -419,7 +419,7 @@ describe("SearchPage", () => {
         const { page } = await loadSearchPage({ type: "podcast", sort: "popular" });
         render(replaceAsyncResultsWithFallback(page));
 
-        expect(screen.getByRole("link", { name: "Podcast" })).toHaveClass("bg-primary");
+        expect(screen.getByRole("link", { name: "Podcast" })).toHaveClass("app-choice");
         expect(screen.getByRole("link", { name: "Popular" })).toHaveAttribute("aria-current", "page");
         expect(document.querySelectorAll(".animate-pulse")).toHaveLength(12);
         resolvePopular({ data: [] });
@@ -589,15 +589,15 @@ describe("SearchPage", () => {
     it("highlights the selected category chip when a category is present", async () => {
         await renderSearchPage({ category: "Productivity" });
 
-        expect(screen.getByRole("link", { name: "Productivity" })).toHaveClass("bg-primary");
-        expect(screen.getByRole("link", { name: "All topics" })).not.toHaveClass("bg-primary");
+        expect(screen.getByRole("link", { name: "Productivity" })).toHaveClass("app-choice");
+        expect(screen.getByRole("link", { name: "All topics" })).not.toHaveClass("app-choice");
     });
 
     it("normalizes raw deep links for display", async () => {
         await renderSearchPage({ category: "'Business'" });
 
         expect(screen.getByRole("heading", { name: "Business Content" })).toBeInTheDocument();
-        expect(screen.getByRole("link", { name: "Business" })).toHaveClass("bg-primary");
+        expect(screen.getByRole("link", { name: "Business" })).toHaveClass("app-choice");
     });
 
     it.each(["Mindset", "Christian", "Parenting", "book_summary", "NoSuchTopic"])(
@@ -786,7 +786,7 @@ describe("SearchPage", () => {
     it("treats invalid type params as the default All state", async () => {
         await renderSearchPage({ type: "invalid", sort: "popular" });
 
-        expect(screen.getByRole("link", { name: "All" })).toHaveClass("bg-primary");
+        expect(screen.getByRole("link", { name: "All" })).toHaveClass("app-choice");
         expect(screen.getByRole("link", { name: "Podcast" })).toHaveAttribute("href", "/search?type=podcast&sort=popular");
         expect(rpcMock).toHaveBeenCalledWith("get_popular_reading_content", {
             p_type: undefined,

@@ -273,11 +273,10 @@ export function SearchInput({
                         enterKeyHint="search"
                         spellCheck={false}
                         className={cn(
-                            "w-full h-14 pl-12 pr-12 rounded-xl bg-card border text-foreground placeholder:text-muted-foreground",
-                            "focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent text-lg",
+                            "w-full h-14 pl-12 pr-12 placeholder-shown:pr-3 max-sm:placeholder:text-base rounded-xl bg-card border text-foreground placeholder:text-muted-foreground",
+                            "app-focus app-field text-lg text-ellipsis",
                             "[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none [&::-webkit-search-results-button]:appearance-none [&::-webkit-search-results-decoration]:appearance-none",
-                            "transition-all duration-200",
-                            isFocused ? "border-primary/50" : "border-border"
+                            "transition-colors duration-200"
                         )}
                     />
                 </div>
@@ -300,7 +299,7 @@ export function SearchInput({
             {/* Recent Searches Dropdown */}
             {showRecent && (
                 <div className="absolute top-full left-0 right-0 mt-2 bg-card border border-border rounded-xl shadow-xl z-50 overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
-                    <div className="px-4 py-2 border-b border-border">
+                    <div className="px-4 py-2 border-b app-divider">
                         <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                             Recent Searches
                         </span>
@@ -312,7 +311,7 @@ export function SearchInput({
                                     <button
                                         type="button"
                                         onClick={() => handleRecentClick(term)}
-                                        className="flex-1 flex items-center gap-3 px-4 py-3 text-left min-w-0 bg-transparent border-0 outline-none"
+                                        className="flex-1 flex items-center gap-3 px-4 py-3 text-left min-w-0 bg-transparent border-0 app-focus-inset"
                                     >
                                         <Clock className="size-4 text-muted-foreground flex-shrink-0" />
                                         <span className="truncate">{term}</span>
@@ -322,7 +321,7 @@ export function SearchInput({
                                             type="button"
                                             onMouseDown={(e) => e.preventDefault()}
                                             onClick={(e) => removeRecentSearch(term, e)}
-                                            className="p-1 text-muted-foreground hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all hover:bg-background rounded-full"
+                                            className="p-1 text-muted-foreground hover:text-red-500 app-focus opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-all hover:bg-background rounded-full"
                                             aria-label={`Remove ${term} from recent searches`}
                                         >
                                             <X className="size-3" />

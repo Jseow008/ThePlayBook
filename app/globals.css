@@ -41,6 +41,14 @@
   --input: 240 3.7% 15.9%;
   --ring: 240 4.9% 83.9%;
 
+  /* Opt-in dark app controls. Primary actions and status colours stay independent. */
+  --selection-ink: #e3bc7a;
+  --selection-surface: #29231c;
+  --selection-border: #988058;
+  --focus-outline: var(--selection-ink);
+  --control-edge: #71717a;
+  --divider: #303035;
+
   --solar-gold-50: #fffbeb;
   --solar-gold-100: #fef3c7;
   --solar-gold-200: #fde68a;
@@ -207,6 +215,8 @@
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
   --color-ring: hsl(var(--ring));
+  --color-selection-ink: var(--selection-ink);
+  --color-selection-surface: var(--selection-surface);
   --color-solar-gold: var(--solar-gold-500);
   --color-solar-gold-50: var(--solar-gold-50);
   --color-solar-gold-100: var(--solar-gold-100);
@@ -544,6 +554,180 @@ mark[data-highlight-spotlight="true"] {
 /* Focus ring for accessibility */
 .focus-ring {
   @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background;
+}
+
+/* Match the layer of the universal border rule without changing other themes. */
+.app-divider {
+  border-color: var(--divider);
+}
+
+.app-route-marker {
+  border-left-color: var(--selection-ink);
+}
+
+/* Keep selection distinct from both the primary action and keyboard focus.
+   Inset strokes keep borderless tabs and section numbers at their original size. */
+.app-choice,
+.app-appearance button[aria-pressed="true"],
+.reader-dark .expanded-section-number {
+  background-color: var(--selection-surface);
+  color: var(--selection-ink);
+  border-color: var(--selection-border);
+}
+
+.app-choice-inset,
+.app-appearance button[aria-pressed="true"],
+.reader-dark .expanded-section-number {
+  box-shadow: inset 0 0 0 1px var(--selection-border);
+}
+
+.app-focus:focus-visible,
+.app-composer:focus-within,
+.reader-dark .note-input:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
+}
+
+/* A ring outside the sidebar or a scrolling chip row is clipped. */
+.app-focus-inset:focus-visible {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: -3px;
+}
+
+.app-field,
+.reader-dark .note-input {
+  border-color: var(--control-edge);
+}
+
+.reader-dark .reader-supporting,
+.reader-dark .author-chat-disclaimer,
+.reader-dark textarea::placeholder {
+  color: hsl(var(--muted-foreground));
+}
+
+.reader-dark .note-input:focus-visible {
+  box-shadow: none;
+}
+
+/* Shared public controls. The landing module and light Admin workspace are independent. */
+.app-shell,
+.app-popover,
+.reader-dark {
+  --control-duration: 150ms;
+  --panel-duration: 200ms;
+  --disabled-opacity: 0.55;
+  --skeleton-surface: hsl(var(--secondary) / 0.5);
+}
+
+/* Restrict timing to controls. The carousel, media and accordion own their timelines. */
+:where(.app-shell, .app-popover) :where(button, a[href], select, input, textarea):where(.transition-colors, .transition-all, .transition-opacity, .transition) {
+  transition-duration: var(--control-duration);
+}
+
+/* Keep keyboard focus visible on controls with a local outline reset. */
+:is(.app-shell, .app-popover, .reader-dark)
+  :where(button, a[href], input, textarea, select, summary, [role="button"], [tabindex="0"]):focus-visible:not(:where(.app-focus-inset, .app-composer *, .reader-light *, .reader-sepia *, .light *)) {
+  outline: 2px solid var(--focus-outline);
+  outline-offset: 2px;
+}
+
+:where(.app-shell, .app-popover, .reader-dark) :where(button, input, select, textarea, a):is(:disabled, [aria-disabled="true"]) {
+  cursor: not-allowed;
+  opacity: var(--disabled-opacity);
+}
+
+/* Filled actions keep a neutral surface, distinct from a selected option. */
+:where(.app-shell) :where(a, button):is(.bg-primary.text-primary-foreground, .bg-white.text-black),
+:where(.app-shell) .app-action {
+  transition-duration: var(--control-duration);
+}
+
+@media (hover: hover) {
+  :where(.app-shell) :where(a, button):is(.bg-primary.text-primary-foreground, .bg-white.text-black):hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: hsl(var(--primary) / 0.9);
+  }
+
+  :where(.app-shell) .app-action:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: hsl(var(--secondary));
+    color: hsl(var(--foreground));
+  }
+
+  .app-choice:hover:not(:disabled) {
+    border-color: var(--selection-ink);
+  }
+}
+
+:where(.app-shell) :where(a, button):is(.bg-primary.text-primary-foreground, .bg-white.text-black):active:not(:disabled, [aria-disabled="true"]) {
+  background-color: hsl(var(--primary) / 0.8);
+}
+
+:where(.app-shell) .app-action:active:not(:disabled, [aria-disabled="true"]),
+:where(.app-shell, .app-popover) :where([role="menuitem"], nav a, nav button):active:not(:disabled, [aria-disabled="true"]) {
+  background-color: hsl(var(--foreground) / 0.14);
+}
+
+.app-choice:active:not(:disabled) {
+  background-color: color-mix(in srgb, var(--selection-ink) 12%, var(--selection-surface));
+}
+
+:where(.app-shell, .reader-dark) .border-input:not(:where(.reader-light *, .reader-sepia *, .light *, :disabled)) {
+  border-color: var(--control-edge);
+}
+
+:where(.app-shell, .reader-dark) select:not(:where(.reader-light *, .reader-sepia *, .light *)) {
+  color-scheme: dark;
+}
+
+:where(.app-shell, .reader-dark) option:not(:where(.reader-light *, .reader-sepia *, .light *)) {
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--popover));
+}
+
+.reader-dark .reader-divider,
+.reader-dark .app-metadata,
+.app-popover:not(:where(.reader-light, .reader-sepia)) {
+  border-color: var(--divider);
+}
+
+.app-popover {
+  animation-duration: var(--panel-duration);
+}
+
+.app-shell .divide-border > :not(:last-child) {
+  border-color: var(--divider);
+}
+
+.app-rule {
+  background-color: var(--divider);
+}
+
+:where(.app-shell) .app-skeleton {
+  background-color: var(--skeleton-surface);
+}
+
+:where(.app-shell) :where(.animate-pulse, .motion-safe\:animate-pulse) {
+  animation-duration: 2s;
+}
+
+.app-message {
+  overflow-wrap: anywhere;
+}
+
+/* Leave transforms for positioning and virtual rows intact. */
+@media (prefers-reduced-motion: reduce) {
+  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover),
+  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover) * {
+    scroll-behavior: auto !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+  }
+
+  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia) :where(button, a[href]):is(:active, :hover) {
+    scale: none !important;
+  }
 }
 
 /* Expand compact mobile controls without changing their visible dimensions. */

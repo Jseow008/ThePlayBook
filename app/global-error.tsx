@@ -25,19 +25,19 @@ export default function GlobalError({ error, reset }: ErrorProps) {
 
     return (
         <html lang="en" className="dark">
-            <body className="min-h-screen bg-background text-foreground flex items-center justify-center p-6 font-sans antialiased">
-                <div className="max-w-md w-full text-center space-y-6">
+            <body className="app-shell min-h-screen bg-background text-foreground flex items-center justify-center p-6 font-sans antialiased">
+                <div className="app-message max-w-md w-full text-center space-y-6">
                     <div className="inline-flex items-center justify-center p-4 bg-destructive/10 rounded-full">
                         <AlertCircle className="size-10 text-destructive" />
                     </div>
 
-                    <div className="space-y-2">
+                    <div role="alert" className="space-y-2">
                         <h1 className="text-2xl font-bold tracking-tight">Something went wrong critically</h1>
                         <p className="text-muted-foreground text-sm leading-relaxed">
                             An unexpected system error occurred at the root layout. Try refreshing the page.
                         </p>
                         {error.digest && (
-                            <p className="text-xs text-muted-foreground/60 font-mono">
+                            <p className="text-xs text-muted-foreground font-mono">
                                 Error ID: {error.digest}
                             </p>
                         )}

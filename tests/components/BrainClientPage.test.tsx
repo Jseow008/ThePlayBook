@@ -328,8 +328,27 @@ describe("BrainClientPage", () => {
         expect(screen.getByText("No notes found")).toBeInTheDocument();
     });
 
+    it("reveals the focused type filter in both directions on a narrow screen", () => {
+        render(<BrainClientPage initialPage={initialPage} />);
+        const row = screen.getAllByRole("group", { name: "Filter saved items by type" })[0];
+        Object.defineProperties(row, { clientWidth: { value: 254 }, scrollWidth: { value: 298 } });
+        const buttons = row.querySelectorAll("button");
+        const first = buttons[0];
+        const last = buttons[buttons.length - 1];
+        vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(33, 0, 254, 36));
+        vi.spyOn(last, "getBoundingClientRect").mockReturnValue(new DOMRect(241, 0, 90, 36));
+        fireEvent.focus(last);
+        expect(row.scrollLeft).toBe(44);
+        vi.spyOn(first, "getBoundingClientRect").mockReturnValue(new DOMRect(-11, 0, 44, 36));
+        fireEvent.focus(first);
+        expect(row.scrollLeft).toBe(0);
+    });
+
     it("renders list rows with note hierarchy and jump links", () => {
         render(<BrainClientPage initialPage={initialPage} />);
+        const searchFields = screen.getAllByRole("textbox", { name: "Search notes, highlights, sources, sections" });
+        expect(searchFields).toHaveLength(2);
+        expect(searchFields[0]).toHaveAttribute("placeholder", "Search notes");
 
         expect(screen.getByRole("link", { name: /note from introduction/i })).toHaveAttribute(
             "href",

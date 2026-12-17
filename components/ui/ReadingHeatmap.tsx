@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo, useId } from "react";
 import { createPortal } from "react-dom";
 import { format, subDays, eachDayOfInterval, isSameDay, startOfYear, endOfYear, getDay } from "date-fns";
 import { Flame, Info, BookOpen } from "lucide-react";
 import Link from "next/link";
-import { Button } from "./button";
 import { OVERLAY_LAYER_CLASS } from "@/lib/overlay-layers";
 
 interface ActivityData {
@@ -19,6 +18,8 @@ type FilterRange = 'week' | 'year';
 export function ReadingHeatmap() {
     const [data, setData] = useState<ActivityData[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    const hintId = useId();
+    const [showHint, setShowHint] = useState(false);
     const [filter, setFilter] = useState<FilterRange>('week');
     const [stats, setStats] = useState({
         currentStreak: 0,
@@ -168,7 +169,7 @@ export function ReadingHeatmap() {
     }, [data, filter]);
 
     if (isLoading) {
-        return <div className="h-[300px] w-full bg-card animate-pulse rounded-2xl" />;
+        return <div className="app-skeleton h-[300px] w-full bg-card animate-pulse rounded-2xl" />;
     }
 
     return (
@@ -181,9 +182,10 @@ export function ReadingHeatmap() {
                         {(['week', 'year'] as FilterRange[]).map((f) => (
                             <button
                                 key={f}
+                                aria-pressed={filter === f}
                                 onClick={() => setFilter(f)}
-                                className={`px-3 py-1 text-xs font-medium rounded-md transition-all ${filter === f
-                                    ? "bg-background text-foreground shadow-sm"
+                                className={`px-3 py-1 text-xs font-medium rounded-md transition-colors ${filter === f
+                                    ? "app-choice app-choice-inset"
                                     : "text-muted-foreground hover:text-foreground"
                                     }`}
                             >
@@ -195,7 +197,8 @@ export function ReadingHeatmap() {
 
                 {/* Mobile Filter */}
                 <select
-                    className="sm:hidden bg-secondary/50 rounded-lg p-2 text-sm border-none focus:ring-0"
+                    aria-label="Reading activity period"
+                    className="sm:hidden rounded-lg p-2 text-sm border-none app-choice app-choice-inset"
                     value={filter}
                     onChange={(e) => setFilter(e.target.value as FilterRange)}
                 >
@@ -221,12 +224,31 @@ export function ReadingHeatmap() {
 
             {/* Info & Legend Row */}
             <div className="flex justify-between items-center text-xs text-muted-foreground mb-6">
-                <div className="relative group">
-                    <button className="hover:text-foreground flex items-center gap-1 transition-colors cursor-help">
+                <div
+                    className="relative"
+                    onMouseEnter={() => setShowHint(true)}
+                    onMouseLeave={() => setShowHint(false)}
+                    onKeyDown={(event) => {
+                        if (event.key === "Escape") setShowHint(false);
+                    }}
+                >
+                    <button
+                        type="button"
+                        aria-describedby={hintId}
+                        onFocus={() => setShowHint(true)}
+                        onBlur={() => setShowHint(false)}
+                        onClick={() => setShowHint(true)}
+                        className="hover:text-foreground flex items-center gap-1 transition-colors cursor-help"
+                    >
                         <Info className="w-3 h-3" />
                         How we count sessions
                     </button>
-                    <div className="absolute bottom-full left-0 mb-2 w-48 p-2 bg-popover text-popover-foreground text-[10px] rounded border border-border shadow-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-10">
+                    <div
+                        id={hintId}
+                        role="tooltip"
+                        hidden={!showHint}
+                        className="app-popover absolute bottom-full left-0 w-48 p-2 bg-popover text-popover-foreground text-[10px] rounded border border-border shadow-lg z-10"
+                    >
                         We count any day where you have logged reading activity. Read every day to build your streak!
                     </div>
                 </div>
@@ -234,7 +256,7 @@ export function ReadingHeatmap() {
             </div>
 
             {/* Stats Footer */}
-            <div className="flex flex-row items-center justify-between border-t border-border pt-4 px-2">
+            <div className="flex flex-row items-center justify-between border-t app-divider pt-4 px-2">
                 <div className="flex-1 text-center group">
                     <p className="text-2xl font-bold text-foreground group-hover:text-primary transition-colors">{stats.totalSessions}</p>
                     <p className="text-[10px] text-muted-foreground uppercase tracking-wider mt-1">Total Days Read</p>
@@ -276,10 +298,8 @@ function ReadingEmptyState() {
             <p className="text-xs text-muted-foreground mb-4 max-w-[200px]">
                 Read any amount today to start your streak and unlock the heatmap.
             </p>
-            <Link href="/focus">
-                <Button size="sm" variant="default" className="text-xs h-8">
-                    Start Reading
-                </Button>
+            <Link href="/focus" className="inline-flex h-8 items-center rounded-md bg-primary px-3 text-xs font-medium text-primary-foreground transition-colors">
+                Start Reading
             </Link>
         </div>
     );
@@ -304,7 +324,13 @@ function ReadingBarChart({ data, range }: { data: { date: Date, dateStr: string,
                 const label = format(day.date, 'EEE');
 
                 return (
-                    <div key={day.dateStr} className="flex-1 min-w-[3px] flex flex-col items-center gap-2 group">
+                    <div
+                        key={day.dateStr}
+                        role="img"
+                        aria-label={`${format(day.date, "EEEE")}: ${Math.round(day.duration / 60)} minutes read`}
+                        tabIndex={0}
+                        className="app-focus-inset flex-1 min-w-[3px] flex flex-col items-center gap-2 group"
+                    >
                         <div className="relative w-full bg-secondary/30 rounded-t-sm h-[120px] flex items-end overflow-hidden">
                             <div
                                 style={{ height: `${Math.max(heightPercent, 0)}%` }}
@@ -313,8 +339,8 @@ function ReadingBarChart({ data, range }: { data: { date: Date, dateStr: string,
                                         'bg-green-500/70'
                                     }`}
                             />
-                            {/* Tooltip on hover */}
-                            <div className="absolute bottom-0 left-0 w-full opacity-0 group-hover:opacity-100 bg-popover/90 text-popover-foreground text-[10px] flex items-center justify-center p-1 transition-opacity z-10 whitespace-nowrap">
+                            {/* Reading time on hover or keyboard focus */}
+                            <div className="absolute bottom-0 left-0 w-full opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 bg-popover/90 text-popover-foreground text-[10px] flex items-center justify-center p-1 transition-opacity z-10 whitespace-nowrap">
                                 {Math.round(day.duration / 60)}m
                             </div>
                         </div>
@@ -334,6 +360,7 @@ function ReadingBarChart({ data, range }: { data: { date: Date, dateStr: string,
 
 
 function HeatmapGrid({ data }: { data: { date: Date, intensity: number, dateStr: string, isFuture?: boolean, duration: number }[] }) {
+    const [activeDay, setActiveDay] = useState(0);
     const [hoveredDay, setHoveredDay] = useState<{ day: typeof data[0], x: number, y: number } | null>(null);
     const [isMounted, setIsMounted] = useState(false);
 
@@ -341,14 +368,16 @@ function HeatmapGrid({ data }: { data: { date: Date, intensity: number, dateStr:
         setIsMounted(true);
     }, []);
 
+    const firstWeekOffset = data.length ? getDay(data[0].date) : 0;
+
     // Calculate weeks for the grid
-    const weeks: any[][] = [];
-    let currentWeek: any[] = [];
+    type Week = Array<(typeof data)[number] | null>;
+    const weeks: Week[] = [];
+    let currentWeek: Week = [];
 
     if (data.length > 0) {
         // Find day of week of first day (0=Sun, 1=Mon)
-        const firstDayOfWeek = getDay(data[0].date);
-        for (let i = 0; i < firstDayOfWeek; i++) {
+        for (let i = 0; i < firstWeekOffset; i++) {
             currentWeek.push(null);
         }
     }
@@ -392,7 +421,22 @@ function HeatmapGrid({ data }: { data: { date: Date, intensity: number, dateStr:
     };
 
     return (
-        <div className="w-full overflow-x-auto pb-2 relative outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-lg">
+        <div
+            className="w-full overflow-x-auto pb-2 relative rounded-lg"
+            role="group"
+            aria-label="Daily reading. Use up and down for days, left and right for weeks."
+            onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                    setHoveredDay(null);
+                    return;
+                }
+                const steps: Record<string, number> = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 };
+                if (!Object.hasOwn(steps, event.key)) return;
+                event.preventDefault();
+                const next = Math.max(0, Math.min(data.length - 1, activeDay + steps[event.key]));
+                event.currentTarget.querySelectorAll<HTMLButtonElement>("button")[next]?.focus();
+            }}
+        >
             <div className="min-w-max">
                 {/* Month Labels Row */}
                 <div className="flex gap-[3px] mb-1 ml-8">
@@ -434,6 +478,8 @@ function HeatmapGrid({ data }: { data: { date: Date, intensity: number, dateStr:
                                     return (
                                         <button
                                             key={day.dateStr}
+                                            type="button"
+                                            tabIndex={i * 7 + idx - firstWeekOffset === activeDay ? 0 : -1}
                                             aria-label={label}
                                             className={`w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-[2px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-1 focus-visible:ring-offset-card ${getCellColor(day)}`}
                                             onMouseEnter={(e) => {
@@ -445,6 +491,7 @@ function HeatmapGrid({ data }: { data: { date: Date, intensity: number, dateStr:
                                             }}
                                             onMouseLeave={() => setHoveredDay(null)}
                                             onFocus={(e) => {
+                                                setActiveDay(i * 7 + idx - firstWeekOffset);
                                                 const target = e.currentTarget;
                                                 const rect = target.getBoundingClientRect();
                                                 const x = rect.left + window.scrollX + (rect.width / 2);
@@ -464,9 +511,10 @@ function HeatmapGrid({ data }: { data: { date: Date, intensity: number, dateStr:
             {/* Floating Tooltip */}
             {isMounted && hoveredDay && createPortal(
                 <div
-                    className={`absolute ${OVERLAY_LAYER_CLASS.popover} px-3 py-2 bg-popover text-popover-foreground text-xs rounded-md shadow-lg border border-border pointer-events-none transform -translate-x-1/2 -translate-y-full flex flex-col items-center min-w-[100px]`}
+                    role="tooltip"
+                    className={`app-popover absolute ${OVERLAY_LAYER_CLASS.popover} px-3 py-2 bg-popover text-popover-foreground text-xs rounded-md shadow-lg border border-border pointer-events-none transform -translate-x-1/2 -translate-y-full flex flex-col items-center min-w-[100px]`}
                     style={{
-                        left: hoveredDay.x,
+                        left: `clamp(5rem, ${hoveredDay.x}px, calc(100vw - 5rem))`,
                         top: hoveredDay.y - 8
                     }}
                 >
@@ -477,7 +525,7 @@ function HeatmapGrid({ data }: { data: { date: Date, intensity: number, dateStr:
                         {format(hoveredDay.day.date, 'MMM d, yyyy')}
                     </div>
                     {/* Arrow */}
-                    <div className="w-2 h-2 bg-popover border-r border-b border-border absolute bottom-0 translate-y-1/2 rotate-45 transform left-1/2 -translate-x-1/2"></div>
+                    <div className="w-2 h-2 bg-popover border-r border-b app-divider absolute bottom-0 translate-y-1/2 rotate-45 transform left-1/2 -translate-x-1/2"></div>
                 </div>,
                 document.body
             )}

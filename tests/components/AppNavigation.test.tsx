@@ -85,6 +85,15 @@ describe("app navigation", () => {
         };
     });
 
+    it.each([MobileBottomNav, NetfluxSidebar])("marks only the current route in the main navigation", (Navigation) => {
+        pathnameState.value = "/search";
+        render(<Navigation />);
+        const current = screen.getByRole("link", { name: "Search" });
+        expect(current).toHaveAttribute("aria-current", "page");
+        expect(current).toHaveClass("bg-selection-surface");
+        expect(screen.getByRole("link", { name: "Browse" })).not.toHaveClass("bg-selection-surface");
+    });
+
     it.each([MobileBottomNav, NetfluxSidebar])("preserves the guest Search when opening Notes", (Navigation) => {
         pathnameState.value = "/search";
         searchParamsState.value = "q=God&type=book&cursor=a%2Bb";
@@ -305,8 +314,8 @@ describe("app navigation", () => {
 
         expect(screen.getByRole("link", { name: /^notes$/i })).not.toHaveClass("border-l-4");
         expect(screen.getByRole("button", { name: /ask/i })).toHaveClass("border-l-4");
-        expect(screen.getByRole("link", { name: "Current Notes" })).toHaveClass("bg-accent");
-        expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("bg-accent");
+        expect(screen.getByRole("link", { name: "Current Notes" })).toHaveClass("bg-selection-surface");
+        expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("bg-selection-surface");
 
         vi.useRealTimers();
     });
@@ -325,8 +334,8 @@ describe("app navigation", () => {
         });
 
         expect(screen.getByRole("button", { name: /ask/i })).toHaveClass("border-l-4");
-        expect(screen.getByRole("link", { name: "Current Notes" })).toHaveClass("bg-accent");
-        expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("bg-accent");
+        expect(screen.getByRole("link", { name: "Current Notes" })).toHaveClass("bg-selection-surface");
+        expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("bg-selection-surface");
 
         vi.useRealTimers();
     });

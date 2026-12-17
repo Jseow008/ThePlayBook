@@ -131,14 +131,14 @@ export function ReaderHeroHeader({
                         <div className="flex shrink-0 flex-wrap items-center justify-start gap-1 sm:gap-2.5">
                             {/* Duration Badge */}
                             {durationSeconds && (
-                                <span className="inline-flex items-center gap-1.5 px-1.5 py-1.5 sm:px-3 rounded-lg bg-secondary text-xs font-medium text-muted-foreground border border-border">
+                                <span className="app-metadata inline-flex items-center gap-1.5 px-1.5 py-1.5 sm:px-3 rounded-lg bg-secondary text-xs font-medium text-muted-foreground border border-border">
                                     <Clock className="hidden size-3.5 sm:block" />
                                     {Math.round(durationSeconds / 60)} min
                                 </span>
                             )}
 
                             {/* Type Badge */}
-                            <span className="px-1.5 py-1.5 rounded-lg bg-secondary text-xs font-medium capitalize tracking-normal text-muted-foreground border border-border sm:px-3 sm:font-bold sm:uppercase sm:tracking-wider">
+                            <span className="app-metadata px-1.5 py-1.5 rounded-lg bg-secondary text-xs font-medium capitalize tracking-normal text-muted-foreground border border-border sm:px-3 sm:font-bold sm:uppercase sm:tracking-wider">
                                 {type}
                             </span>
 

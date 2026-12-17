@@ -69,6 +69,23 @@ describe("UserNav logout", () => {
         signOutActionMock.mockResolvedValue(undefined);
     });
 
+    it("wraps menu focus with arrows and restores the trigger on Escape", () => {
+        render(<UserNav />);
+        const trigger = screen.getByRole("button", { name: "Open user menu" });
+        fireEvent.keyDown(trigger, { key: "ArrowUp" });
+        const items = screen.getAllByRole("menuitem");
+        expect(items.at(-1)).toHaveFocus();
+        fireEvent.keyDown(items.at(-1)!, { key: "ArrowDown" });
+        expect(items[0]).toHaveFocus();
+        fireEvent.keyDown(items[0], { key: "End" });
+        expect(items.at(-1)).toHaveFocus();
+        fireEvent.keyDown(items.at(-1)!, { key: "Home" });
+        expect(items[0]).toHaveFocus();
+        fireEvent.keyDown(items[0], { key: "Escape" });
+        expect(trigger).toHaveFocus();
+        expect(trigger).toHaveAttribute("aria-expanded", "false");
+    });
+
     it("loads provider avatars directly", () => {
         render(<UserNav />);
         expect(screen.getByRole("img", { name: "Reader" })).toHaveAttribute("data-unoptimized", "true");

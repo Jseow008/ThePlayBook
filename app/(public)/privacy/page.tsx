@@ -66,7 +66,7 @@ export default function PrivacyPage() {
                         <p className="text-muted-foreground leading-relaxed mb-4">
                             Query text is collected in a dedicated search event, rather than repeated in automatic page, session, or person metadata. Unfinished drafts, failed or superseded searches, and filter-only reruns do not create additional query-text events. Analytics events are designed to exclude highlighted text, note bodies, and AI chat prompts, including searches within your notes or library.
                         </p>
-                        <p className="text-sm text-muted-foreground/70">
+                        <p className="text-sm text-muted-foreground">
                             Vercel Analytics is privacy-focused and does not use third-party cookies or collect personal identifiers for cross-site tracking. Learn more at{" "}
                             <a
                                 href="https://vercel.com/docs/analytics/privacy-policy"

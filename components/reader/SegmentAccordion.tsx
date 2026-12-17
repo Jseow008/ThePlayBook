@@ -566,6 +566,7 @@ export function SegmentAccordion({
                                         : isExpanded
                                             ? "bg-primary/20 text-primary"
                                             : "bg-muted text-muted-foreground",
+                                    isExpanded && !isCompleted && !isAudioActive && "expanded-section-number",
                                     isAudioActive && !isCompleted && "bg-primary/18 text-primary ring-2 ring-primary/30 shadow-[0_0_0_1px_rgba(99,102,241,0.08)]"
                                 )}
                             >

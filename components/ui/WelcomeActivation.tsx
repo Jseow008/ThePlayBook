@@ -43,7 +43,7 @@ export function WelcomeActivation({ nextUrl }: WelcomeActivationProps) {
     };
 
     return (
-        <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4">
+        <div className="app-shell min-h-screen bg-background flex flex-col items-center justify-center p-4">
             <section className="w-full max-w-md rounded-2xl border border-border/50 bg-card/35 p-7 text-center shadow-sm backdrop-blur-sm sm:p-9">
                 <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
                     <Compass className="h-6 w-6" />

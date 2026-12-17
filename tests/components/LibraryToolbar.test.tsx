@@ -39,6 +39,7 @@ describe("LibraryToolbar", () => {
         );
         expect(screen.getByRole("combobox", { name: "Sort library items" })).toHaveClass("h-11", "lg:h-9");
         expect(screen.getByRole("button", { name: "all" })).toHaveAttribute("aria-pressed", "true");
+        expect(screen.getByRole("button", { name: "all" })).toHaveClass("app-choice");
         expect(screen.getByRole("button", { name: "video" })).toHaveAttribute("aria-pressed", "false");
     });
 
@@ -83,5 +84,6 @@ describe("LibraryToolbar", () => {
             "Search saved items…"
         );
         expect(screen.getByRole("button", { name: "video" })).toHaveAttribute("aria-pressed", "true");
+        expect(screen.getByRole("button", { name: "video" })).toHaveClass("app-choice");
     });
 });

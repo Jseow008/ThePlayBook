@@ -13,6 +13,16 @@ Use this guide when changing the website. [Brand guidelines](./BRAND_GUIDELINES.
 
 Keep landing colours and layout rules inside the landing module. Use the app's semantic `--background`, `--foreground`, `--card`, `--border`, `--primary` and `--muted` variables elsewhere. Check the nearest theme override before changing a global token.
 
+### Dark app controls
+
+Use the [app palette](./BRAND_GUIDELINES.md#app-reader-and-admin) on the public shell. Keep the sidebar marker and the mobile filled icon. Use `app-choice` for selected filters and `app-choice-inset` for tabs without a border. Retain `aria-current` or `aria-pressed` as appropriate. Use `app-field` for input edges and `app-divider` for decorative separators.
+
+Use `app-focus` for a 2px outline with a 2px gap. Use `app-focus-inset` where a scrolling container would clip the outline. Use `app-composer` for the focus boundary around a composite text field. In the dark reader, only the expanded, unfinished section number gets the selection treatment. Completion and narration indicators take precedence. Keep portaled note fields inside the active reader theme.
+
+Keep the shared control rules inside `app-shell` or on a portaled `app-popover`. Buttons and fields use 150 ms transitions and popovers use 200 ms. With reduced motion, preserve layout transforms and remove animation and transition time. Use `app-skeleton` for placeholders and `app-message` for wrapping empty or error messages.
+
+Use the [menu keyboard helpers](../components/ui/menu-keyboard.ts) for arrow keys, Home and End. Escape should return focus to the opener. The yearly reading grid has one Tab stop. Up and Down move by a day, Left and Right by a week.
+
 ## 2. Typography
 
 | Role | Typeface and mapping | Examples |

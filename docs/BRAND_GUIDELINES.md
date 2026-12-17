@@ -33,6 +33,18 @@ Keep the primary action cream at rest with dark text and a gold hover state. Giv
 
 Use [semantic web tokens](../app/globals.css) for the app shell, controls and cards. Preserve the dark public shell, the reader's dark, light and sepia options, and the light admin workspace. In the feature demo, selection colours identify highlights. The delete icon starts neutral and turns red on hover, focus or press. Keep its accessible label, separator and undo feedback so colour is never the only cue.
 
+In the dark app, muted gold marks the current location, selected filters and keyboard focus. Keep the background at `#09090B` and primary actions near white. Keep headings, the wordmark and article text neutral. Pair colour with a marker, shape or outline and expose the current state to assistive technology.
+
+| Dark app role | Token | Colour |
+| --- | --- | --- |
+| Selected label, icon or marker | `--selection-ink` | `#E3BC7A` |
+| Selected surface | `--selection-surface` | `#29231C` |
+| Selected outline | `--selection-border` | `#988058` |
+| Keyboard focus | `--focus-outline` | Matches selection ink |
+| Supporting text and placeholders | `--muted-foreground` at full opacity | `#A1A1AA` |
+| Field edge | `--control-edge` | `#71717A` |
+| Decorative divider | `--divider` | `#303035` |
+
 ### Native and exported artwork
 
 These colours guide native concepts, social graphics and presentations. For an image that reproduces a web screen, preserve that screen's own palette.

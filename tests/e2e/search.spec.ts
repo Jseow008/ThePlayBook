@@ -1,6 +1,24 @@
 import { test, expect } from '@playwright/test';
 
 test.describe('/search', () => {
+    test('distinguishes selected filters, navigation and keyboard focus on the dark shell', async ({ page }) => {
+        await page.goto('/search?type=podcast');
+        const podcast = page.getByRole('link', { name: 'Podcast', exact: true });
+        await expect(podcast).toHaveAttribute('aria-current', 'true');
+        await expect(podcast).toHaveCSS('color', 'rgb(227, 188, 122)');
+        await expect(podcast).toHaveCSS('background-color', 'rgb(41, 35, 28)');
+        await expect(podcast).toHaveCSS('border-top-color', 'rgb(152, 128, 88)');
+        const route = page.locator('nav a[href="/search"][aria-current="page"]:visible');
+        await expect(route).toHaveCSS('background-color', 'rgb(41, 35, 28)');
+        await expect(route.locator('svg').first()).toHaveCSS('color', 'rgb(227, 188, 122)');
+        const field = page.getByRole('searchbox', { name: /search content/i });
+        await expect(field).toHaveCSS('border-top-color', 'rgb(113, 113, 122)');
+        await field.focus();
+        await expect(field).toHaveCSS('outline-width', '2px');
+        await expect(field).toHaveCSS('outline-color', 'rgb(227, 188, 122)');
+        await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(9, 9, 11)');
+    });
+
     test('does not auto-open recent searches on load, but shows them on focus', async ({ page }) => {
         await page.addInitScript(() => {
             window.localStorage.setItem('netflux_recent_searches', JSON.stringify(['Deep Work', 'Atomic Habits']));
@@ -142,9 +160,9 @@ test.describe('/search', () => {
             && url.searchParams.get('category') === topic.category
             && url.searchParams.get('type') === 'book',
         );
-        await expect(page.getByRole('link', { name: 'Book', exact: true })).toHaveClass(/bg-primary/);
+        await expect(page.getByRole('link', { name: 'Book', exact: true })).toHaveCSS('background-color', 'rgb(41, 35, 28)');
         if (useCompactTopics) await expect(compactTopics).toHaveValue(topic.category);
-        else await expect(page.getByRole('link', { name: topic.label, exact: true })).toHaveClass(/bg-primary/);
+        else await expect(page.getByRole('link', { name: topic.label, exact: true })).toHaveCSS('background-color', 'rgb(41, 35, 28)');
     });
 
     test('keeps a newly typed query when its type filter is changed immediately', async ({ page }) => {
@@ -165,7 +183,7 @@ test.describe('/search', () => {
         await expect(page).toHaveURL((url) => url.pathname === '/search'
             && url.searchParams.get('q') === 'Google'
             && url.searchParams.get('type') === 'book');
-        await expect(page.getByRole('link', { name: 'Book', exact: true })).toHaveClass(/bg-primary/);
+        await expect(page.getByRole('link', { name: 'Book', exact: true })).toHaveCSS('background-color', 'rgb(41, 35, 28)');
     });
 
     test('falls back to All when an invalid type parameter is provided', async ({ page }) => {
@@ -173,7 +191,7 @@ test.describe('/search', () => {
 
         const allChip = page.getByRole('link', { name: 'All', exact: true });
         await expect(allChip).toBeVisible();
-        await expect(allChip).toHaveClass(/bg-primary/);
+        await expect(allChip).toHaveCSS('background-color', 'rgb(41, 35, 28)');
         await expect(page.getByRole('heading', { name: 'Find Content' })).toBeVisible();
     });
 });

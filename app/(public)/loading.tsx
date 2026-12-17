@@ -12,7 +12,7 @@ import { PublicLoadingFallback } from "@/components/ui/PublicLoadingFallback";
 export default function Loading() {
     return (
         <PublicLoadingFallback preview={<PreviewLoadingState />}>
-            <div className="pb-20 lg:pb-0 animate-pulse">
+            <div role="status" aria-label="Loading content" className="pb-20 lg:pb-0 animate-pulse">
                 {/* Hero Skeleton */}
                 <div className="relative w-full aspect-[16/9] sm:h-[55vh] bg-secondary/50 rounded-b-xl" />
 
@@ -21,7 +21,7 @@ export default function Loading() {
                     {[1, 2, 3].map((lane) => (
                         <div key={lane} className="space-y-4">
                             {/* Lane Title */}
-                            <div className="h-5 w-40 bg-secondary/60 rounded-full" />
+                            <div className="h-5 w-40 app-skeleton bg-secondary/60 rounded-full" />
                             {/* Cards Row */}
                             <div className="flex gap-3 overflow-hidden">
                                 {[1, 2, 3, 4, 5, 6].map((card) => (

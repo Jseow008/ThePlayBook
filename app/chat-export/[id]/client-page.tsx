@@ -108,18 +108,18 @@ export function ChatExportClientPage({ exportId }: ChatExportClientPageProps) {
     }, [readyPayload]);
 
     return (
-        <main className="min-h-[100dvh] bg-background px-4 py-6 text-foreground sm:px-6 sm:py-10">
+        <main className="app-shell app-message min-h-[100dvh] bg-background px-4 py-6 text-foreground sm:px-6 sm:py-10">
             <div className="mx-auto w-full max-w-3xl">
                 {state.status === "loading" && (
                     <div className="flex min-h-[70dvh] flex-col items-center justify-center text-muted-foreground">
                         <Loader2 className="size-6 animate-spin" />
-                        <p className="mt-3 text-sm font-medium">Opening encrypted export...</p>
+                        <p role="status" className="mt-3 text-sm font-medium">Opening encrypted export...</p>
                     </div>
                 )}
 
                 {state.status === "expired" && (
                     <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
-                        <div className="flex size-12 items-center justify-center rounded-2xl border border-border/60 bg-card/65">
+                        <div className="flex size-12 items-center justify-center rounded-2xl border app-divider bg-card/65">
                             <AlertTriangle className="size-5 text-muted-foreground" />
                         </div>
                         <h1 className="mt-5 text-xl font-semibold text-foreground">Export expired</h1>
@@ -131,7 +131,7 @@ export function ChatExportClientPage({ exportId }: ChatExportClientPageProps) {
 
                 {state.status === "error" && (
                     <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
-                        <div className="flex size-12 items-center justify-center rounded-2xl border border-border/60 bg-card/65">
+                        <div className="flex size-12 items-center justify-center rounded-2xl border app-divider bg-card/65">
                             <LockKeyhole className="size-5 text-muted-foreground" />
                         </div>
                         <h1 className="mt-5 text-xl font-semibold text-foreground">Export unavailable</h1>
@@ -142,8 +142,8 @@ export function ChatExportClientPage({ exportId }: ChatExportClientPageProps) {
                 )}
 
                 {state.status === "ready" && (
-                    <article className="rounded-[28px] border border-border/50 bg-card/40 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur-sm">
-                        <header className="border-b border-border/45 px-5 py-5 sm:px-7">
+                    <article className="rounded-[28px] border app-divider bg-card/40 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur-sm">
+                        <header className="border-b app-divider px-5 py-5 sm:px-7">
                             <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                                 <div className="min-w-0">
                                     <h1 className="text-xl font-semibold leading-tight text-foreground sm:text-2xl">
@@ -156,7 +156,7 @@ export function ChatExportClientPage({ exportId }: ChatExportClientPageProps) {
                                 <button
                                     type="button"
                                     onClick={() => downloadMarkdown(state.payload)}
-                                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-border/65 bg-background/55 px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-background"
+                                    className="app-action app-focus inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border app-divider bg-background/55 px-3.5 py-2.5 text-sm font-semibold text-foreground transition-colors hover:bg-background"
                                 >
                                     <Download className="size-4" />
                                     Markdown
@@ -168,7 +168,7 @@ export function ChatExportClientPage({ exportId }: ChatExportClientPageProps) {
                                     {scopeMeta.map((item) => (
                                         <span
                                             key={item}
-                                            className="rounded-full border border-border/65 bg-background/45 px-2.5 py-1 text-[0.68rem] font-medium text-foreground/82"
+                                            className="rounded-full border app-divider bg-background/45 px-2.5 py-1 text-[0.68rem] font-medium text-muted-foreground"
                                         >
                                             {item}
                                         </span>
@@ -185,13 +185,13 @@ export function ChatExportClientPage({ exportId }: ChatExportClientPageProps) {
                                         "rounded-2xl border px-4 py-4",
                                         message.role === "user"
                                             ? "border-primary/20 bg-primary/10"
-                                            : "border-border/45 bg-background/45"
+                                            : "app-divider bg-background/45"
                                     )}
                                 >
-                                    <p className="mb-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/85">
+                                    <p className="mb-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                                         {message.role === "user" ? "You" : state.payload.assistantLabel}
                                     </p>
-                                    <div className="prose prose-sm max-w-none leading-7 text-foreground/94 [&_p]:my-0 [&_p+p]:mt-4">
+                                    <div className="[&_pre]:overflow-x-auto prose prose-sm max-w-none leading-7 text-foreground/94 [&_p]:my-0 [&_p+p]:mt-4">
                                         {message.role === "assistant" ? (
                                             <ReactMarkdown>{buildChatExportMessageMarkdown(message)}</ReactMarkdown>
                                         ) : (

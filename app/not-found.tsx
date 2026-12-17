@@ -4,8 +4,8 @@ import { Logo } from "@/components/ui/Logo";
 
 export default function NotFound() {
     return (
-        <div className="min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
-            <div className="max-w-md w-full text-center space-y-8">
+        <div className="app-shell min-h-screen bg-background text-foreground flex flex-col items-center justify-center p-6">
+            <div className="app-message max-w-md w-full text-center space-y-8">
                 <Logo height={32} />
 
                 {/* 404 */}
@@ -28,7 +28,7 @@ export default function NotFound() {
                     </Link>
                     <Link
                         href="/search"
-                        className="inline-flex items-center gap-2 h-10 px-6 rounded-full border border-border text-sm font-medium hover:bg-secondary/50 transition-colors"
+                        className="inline-flex items-center gap-2 h-10 px-6 rounded-full app-action border border-border text-sm font-medium hover:bg-secondary/50 transition-colors"
                     >
                         <Search className="size-4" />
                         Search

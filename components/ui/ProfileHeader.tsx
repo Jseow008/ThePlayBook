@@ -161,7 +161,7 @@ export function ProfileHeader({ user }: ProfileHeaderProps) {
 
                         {nextThreshold !== undefined && (
                             <div className="space-y-2">
-                                <div className="flex justify-between text-xs font-medium text-muted-foreground/80 px-1">
+                                <div className="flex justify-between text-xs font-medium text-muted-foreground px-1">
                                     <span>Current: {completedCount}</span>
                                     <span>Goal: {nextThreshold}</span>
                                 </div>

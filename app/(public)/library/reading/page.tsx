@@ -160,7 +160,7 @@ function ContinueReadingContent() {
                     {isPageLoading ? (
                         <LibraryGridSkeleton />
                     ) : isError && allItems.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-2 text-center border border-dashed border-border/50 rounded-2xl bg-secondary/5 sm:py-20">
+                        <div role="alert" className="app-message flex flex-col items-center justify-center py-2 text-center border border-dashed app-divider rounded-2xl bg-secondary/5 sm:py-20">
                             <div className="inline-flex items-center justify-center p-6 bg-secondary/30 rounded-full mb-6 border border-border/70">
                                 <AlertCircle className="size-10 text-muted-foreground" />
                             </div>
@@ -178,7 +178,7 @@ function ContinueReadingContent() {
                             </button>
                         </div>
                     ) : allItems.length === 0 && inProgressIds.length === 0 ? (
-                        <div className="flex flex-col items-center justify-center py-2 text-center border border-dashed border-border/50 rounded-2xl bg-secondary/5 sm:py-20">
+                        <div role="status" className="app-message flex flex-col items-center justify-center py-2 text-center border border-dashed app-divider rounded-2xl bg-secondary/5 sm:py-20">
                             <div className="inline-flex items-center justify-center p-6 bg-secondary/30 rounded-full mb-6 border border-border/70">
                                 <Clock className="size-10 text-muted-foreground" />
                             </div>
@@ -196,11 +196,11 @@ function ContinueReadingContent() {
                             </Link>
                         </div>
                     ) : allItems.length === 0 ? null : filteredItems.length === 0 ? (
-                        <div className="text-center py-20">
+                        <div role="status" className="app-message text-center py-20">
                             <p className="text-muted-foreground">No items match this filter.</p>
                             <button
                                 onClick={() => setActiveFilter("all")}
-                                className="mt-3 inline-flex h-9 items-center rounded-full border border-border/70 bg-secondary/30 px-4 text-sm text-foreground hover:bg-secondary/50 transition-colors"
+                                className="app-action mt-3 inline-flex h-9 items-center rounded-full border border-border/70 bg-secondary/30 px-4 text-sm text-foreground hover:bg-secondary/50 transition-colors"
                             >
                                 Clear filters
                             </button>

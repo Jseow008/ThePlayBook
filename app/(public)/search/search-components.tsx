@@ -136,7 +136,7 @@ export async function RecentCatalog({
                         ? categoryLabel ? "No videos match these filters." : "No video summaries yet."
                         : "No content matches these filters."}</p>
                     {(categoryLabel || type) ? (
-                        <Link prefetch={false} href="/search" className="focus-ring mt-4 inline-flex rounded-full border border-border bg-secondary/30 px-6 py-2.5 font-medium transition-colors hover:bg-secondary/50 hover:text-foreground">
+                        <Link prefetch={false} href="/search" className="focus-ring mt-4 inline-flex app-action rounded-full border border-border bg-secondary/30 px-6 py-2.5 font-medium transition-colors hover:bg-secondary/50 hover:text-foreground">
                             Clear all filters
                         </Link>
                     ) : null}
@@ -190,7 +190,7 @@ export async function PopularCatalog({
                 <div className="py-12 text-center text-muted-foreground">
                     <p>{type === "video" ? "No popular videos match these filters yet." : "No popular content matches these filters yet."}</p>
                     {(categoryLabel || type) ? (
-                        <Link prefetch={false} href={buildSearchHref({ inside, sort: "popular" })} className="focus-ring mt-4 inline-flex rounded-full border border-border bg-secondary/30 px-6 py-2.5 font-medium transition-colors hover:bg-secondary/50 hover:text-foreground">
+                        <Link prefetch={false} href={buildSearchHref({ inside, sort: "popular" })} className="focus-ring mt-4 inline-flex app-action rounded-full border border-border bg-secondary/30 px-6 py-2.5 font-medium transition-colors hover:bg-secondary/50 hover:text-foreground">
                             Clear all filters
                         </Link>
                     ) : null}
@@ -487,7 +487,7 @@ function renderSearchResults({
                         ) : null}
                         <Link prefetch={false}
                             href={filtersCount > 0 ? buildSearchHref({ inside, query }) : "/search"}
-                            className="focus-ring inline-flex items-center gap-2 rounded-full border border-border bg-secondary/30 px-6 py-2.5 font-medium text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
+                            className="focus-ring inline-flex items-center gap-2 app-action rounded-full border border-border bg-secondary/30 px-6 py-2.5 font-medium text-muted-foreground transition-colors hover:bg-secondary/50 hover:text-foreground"
                         >
                             {filtersCount > 0 ? "Clear all filters" : "Clear search"}
                         </Link>
@@ -540,7 +540,7 @@ export function ResultsSkeleton() {
     return (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-4 md:gap-6">
             {[...Array(12)].map((_, i) => (
-                <div key={i} className="aspect-[2/3] bg-secondary/50 rounded-md animate-pulse" />
+                <div key={i} className="aspect-[2/3] app-skeleton bg-secondary/50 rounded-md animate-pulse" />
             ))}
         </div>
     );

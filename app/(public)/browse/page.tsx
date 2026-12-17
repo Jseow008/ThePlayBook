@@ -71,17 +71,17 @@ export default function BrowsePage() {
 
 function HomeFeedSkeleton() {
     return (
-        <div className="min-h-screen bg-background animate-pulse">
+        <div role="status" aria-label="Loading Browse" className="min-h-screen bg-background animate-pulse">
             <div className="browse-hero-shell w-full bg-card/20" />
             <div className="-mt-8 relative z-10 px-4 md:px-8 lg:px-16 space-y-8">
                 <div className="space-y-4">
-                    <div className="h-8 w-48 bg-card/30 rounded" />
+                    <div className="h-8 w-48 app-skeleton bg-card/30 rounded" />
                     <div className="flex gap-4 overflow-hidden">
                         {[1, 2, 3, 4, 5].map(i => (
                             <div
                                 key={i}
                                 data-testid="browse-shelf-skeleton-card"
-                                className={`${COMPACT_SHELF_SKELETON_CARD_CLASS} bg-card/30 rounded-md`}
+                                className={`${COMPACT_SHELF_SKELETON_CARD_CLASS} app-skeleton bg-card/30 rounded-md`}
                             />
                         ))}
                     </div>

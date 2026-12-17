@@ -1,5 +1,6 @@
 "use client";
 
+import { navigateMenu, useInlineMenu } from "./menu-keyboard";
 import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
@@ -218,8 +219,14 @@ function BaseContentCard({
 }: BaseContentCardProps) {
     const [prefetchOnIntent, setPrefetchOnIntent] = useState(false);
     const [isCoverLoaded, setIsCoverLoaded] = useState(false);
-    const [isRemoveMenuOpen, setIsRemoveMenuOpen] = useState(false);
-    const removeMenuRef = useRef<HTMLDivElement>(null);
+    const {
+        isOpen: isRemoveMenuOpen,
+        setIsOpen: setIsRemoveMenuOpen,
+        wrapperRef: removeMenuRef,
+        triggerRef: removeTriggerRef,
+        onBlur: onRemoveMenuBlur,
+        onTriggerKeyDown: onRemoveMenuKeyDown,
+    } = useInlineMenu();
     const cardRef = useRef<HTMLDivElement>(null);
     const authorFrameRef = useRef<HTMLDivElement>(null);
     const authorRef = useRef<HTMLParagraphElement>(null);
@@ -244,31 +251,6 @@ function BaseContentCard({
     useEffect(() => {
         setIsCoverLoaded(false);
     }, [item.cover_image_url]);
-
-    useEffect(() => {
-        if (!isRemoveMenuOpen) {
-            return;
-        }
-
-        const closeOnOutsidePointerDown = (event: PointerEvent) => {
-            if (!removeMenuRef.current?.contains(event.target as Node)) {
-                setIsRemoveMenuOpen(false);
-            }
-        };
-        const closeOnEscape = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                setIsRemoveMenuOpen(false);
-            }
-        };
-
-        document.addEventListener("pointerdown", closeOnOutsidePointerDown);
-        document.addEventListener("keydown", closeOnEscape);
-
-        return () => {
-            document.removeEventListener("pointerdown", closeOnOutsidePointerDown);
-            document.removeEventListener("keydown", closeOnEscape);
-        };
-    }, [isRemoveMenuOpen]);
 
     useEffect(() => {
         const card = cardRef.current;
@@ -599,7 +581,7 @@ function BaseContentCard({
             ) : null}
 
             {showRemoveMenu && (onRemove || onSecondaryRemove) ? (
-                <div ref={removeMenuRef} className="absolute left-2 top-2 z-40">
+                <div ref={removeMenuRef} onBlur={onRemoveMenuBlur} className="absolute left-2 top-2 z-40">
                     <button
                         type="button"
                         onClick={(event) => {
@@ -610,7 +592,9 @@ function BaseContentCard({
                         className="content-card-hover-action focus-ring touch-target-44 flex rounded-full bg-black/50 p-1.5 text-white backdrop-blur-sm transition-colors hover:bg-black/70 motion-reduce:transition-none"
                         aria-label={`Manage ${item.title}`}
                         aria-expanded={isRemoveMenuOpen}
+                        ref={removeTriggerRef}
                         aria-haspopup="menu"
+                        onKeyDown={onRemoveMenuKeyDown}
                     >
                         <Ellipsis className="size-4" aria-hidden="true" />
                     </button>
@@ -618,8 +602,9 @@ function BaseContentCard({
                     {isRemoveMenuOpen ? (
                         <div
                             role="menu"
+                            onKeyDown={navigateMenu}
                             aria-label={`Manage ${item.title}`}
-                            className="absolute left-0 top-full mt-1.5 w-52 overflow-hidden rounded-md border border-white/15 bg-popover/95 p-1 text-popover-foreground shadow-xl backdrop-blur-md"
+                            className="app-popover absolute left-0 top-full mt-1.5 w-52 overflow-hidden rounded-md border border-white/15 bg-popover/95 p-1 text-popover-foreground shadow-xl backdrop-blur-md"
                         >
                             {onRemove ? (
                                 <button

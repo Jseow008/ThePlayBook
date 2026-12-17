@@ -59,9 +59,7 @@ vi.mock("@/components/notes/NotesAskPanel", () => ({
 }));
 
 vi.mock("next/link", () => ({
-    default: ({ children, href }: { children: React.ReactNode; href: string }) => (
-        <a href={href}>{children}</a>
-    ),
+    default: (props: React.ComponentPropsWithoutRef<"a">) => <a {...props} />,
 }));
 
 describe("AskClientPage", () => {
@@ -137,6 +135,10 @@ describe("AskClientPage", () => {
 
     it("renders the empty state and starter prompts", () => {
         render(<AskClientPage initialLibrarySnapshot={defaultSnapshot} />);
+        const activeTab = screen.getByRole("link", { name: "Library" });
+        expect(activeTab).toHaveAttribute("aria-current", "page");
+        expect(activeTab).toHaveClass("app-choice", "app-choice-inset");
+        expect(screen.getByRole("link", { name: "Current Notes" })).not.toHaveClass("app-choice");
 
         expect(screen.getByRole("heading", { name: "Ask My Library" })).toBeInTheDocument();
         expect(screen.getByText("Library scope")).toBeInTheDocument();
@@ -158,13 +160,13 @@ describe("AskClientPage", () => {
     it("uses the default back link when no return context is provided", () => {
         render(<AskClientPage initialLibrarySnapshot={defaultSnapshot} />);
 
-        expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/");
+        expect(screen.getByRole("link", { name: "Back to home" })).toHaveAttribute("href", "/");
     });
 
     it("uses the notes back link when return context is provided", () => {
         render(<AskClientPage returnTo="/notes?ask=1" />);
 
-        expect(screen.getAllByRole("link")[0]).toHaveAttribute("href", "/notes?ask=1");
+        expect(screen.getByRole("link", { name: "Back to notes" })).toHaveAttribute("href", "/notes?ask=1");
     });
 
     it("renders the mobile Ask subnav and notes-scoped page when scope=notes", () => {
@@ -199,6 +201,10 @@ describe("AskClientPage", () => {
         };
 
         render(<AskClientPage scope="notes" />);
+        const activeTab = screen.getByRole("link", { name: "Current Notes" });
+        expect(activeTab).toHaveAttribute("aria-current", "page");
+        expect(activeTab).toHaveClass("app-choice", "app-choice-inset");
+        expect(screen.getByRole("link", { name: "Library" })).not.toHaveClass("app-choice");
 
         const libraryHref = screen.getByRole("link", { name: "Library" }).getAttribute("href") ?? "";
         const notesHref = screen.getByRole("link", { name: "Current Notes" }).getAttribute("href") ?? "";

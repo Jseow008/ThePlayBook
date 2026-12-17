@@ -28,7 +28,7 @@ export default function AboutPage() {
                     <h1 className="text-4xl md:text-5xl font-bold bg-gradient-to-b from-foreground via-foreground to-muted-foreground bg-clip-text text-transparent font-display tracking-tight md:tracking-[-0.02em] leading-tight">
                         About {APP_NAME}
                     </h1>
-                    <div className="space-y-2 border-l border-border/70 pl-5 text-base md:text-lg text-muted-foreground/80">
+                    <div className="space-y-2 border-l border-border/70 pl-5 text-base md:text-lg text-muted-foreground">
                         <p>The sentence that stood out.</p>
                         <p>The idea that felt important.</p>
                         <p>The moment of inspiration.</p>

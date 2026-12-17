@@ -237,7 +237,7 @@ export function HighlightPopover({
                             value={editNote}
                             onChange={(e) => setEditNote(e.target.value)}
                             placeholder="Add a note..."
-                            className="w-full bg-background border border-border/50 rounded-lg p-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary resize-none custom-scrollbar"
+                            className="note-input w-full bg-background border border-border/50 rounded-lg p-2 text-sm focus:outline-none focus:ring-1 focus:ring-primary resize-none custom-scrollbar"
                             rows={3}
                         />
                         <div className="flex items-center justify-between">

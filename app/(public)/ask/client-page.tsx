@@ -99,7 +99,7 @@ function LibraryScopeOverview({ snapshot }: { snapshot: LibrarySnapshot }) {
     return (
         <section className="rounded-[20px] border border-border/55 bg-background/55 px-4 py-3 shadow-[0_10px_30px_-24px_rgba(0,0,0,0.75)]">
             <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/85">
+                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     Library scope
                 </p>
                 <span className="rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[0.68rem] font-medium text-foreground/88">
@@ -314,7 +314,7 @@ function VerifiedAskClientPage({
 
     return (
         <div className="flex h-[100dvh] flex-col bg-background">
-            <header className="flex-shrink-0 border-b border-border/50 px-4 py-3 sm:px-6">
+            <header className="flex-shrink-0 border-b app-divider px-4 py-3 sm:px-6">
                 <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4">
                     <div className="flex min-w-0 items-center gap-3">
                         <Link
@@ -342,14 +342,14 @@ function VerifiedAskClientPage({
             </header>
 
             {showMobileAskNav && (
-                <div className="sticky top-0 z-30 border-b border-border/70 bg-background/90 backdrop-blur-md lg:hidden overflow-x-auto scrollbar-hide">
+                <div className="sticky top-0 z-30 border-b app-divider bg-background/90 backdrop-blur-md lg:hidden overflow-x-auto scrollbar-hide">
                     <div className="flex h-12 min-w-max items-center gap-2 px-4">
                         <Link
                             href={mobileLibraryHref}
                             className={cn(
-                                "rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-sm",
+                                "app-focus-inset rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-colors sm:text-sm",
                                 isLibraryScope
-                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                    ? "app-choice app-choice-inset"
                                     : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
                             )}
                             aria-current={isLibraryScope ? "page" : undefined}
@@ -359,9 +359,9 @@ function VerifiedAskClientPage({
                         <Link
                             href={mobileNotesHref}
                             className={cn(
-                                "rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:text-sm",
+                                "app-focus-inset rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-colors sm:text-sm",
                                 !isLibraryScope
-                                    ? "bg-primary text-primary-foreground shadow-sm"
+                                    ? "app-choice app-choice-inset"
                                     : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
                             )}
                             aria-current={!isLibraryScope ? "page" : undefined}
@@ -394,7 +394,7 @@ function VerifiedAskClientPage({
                                                             Ask about completed items, saved titles, recurring authors, and the ideas inside the passages you&apos;ve kept. Ask My Library can answer both library-inventory questions and content-grounded synthesis questions.
                                                         </p>
                                                         <div className="mt-5">
-                                                            <p className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">
+                                                            <p className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                                                                 Good places to start
                                                             </p>
                                                             <div className="flex flex-wrap gap-2.5">
@@ -533,7 +533,7 @@ function VerifiedAskClientPage({
                                                 {!isEmptyState && renderNewChatButton()}
                                                 {renderLibraryExportButton()}
                                             </div>
-                                            <span className="hidden text-[0.65rem] text-muted-foreground/75 sm:inline">
+                                            <span className="hidden text-[0.65rem] text-muted-foreground sm:inline">
                                                 Enter to send · Shift+Enter for newline
                                             </span>
                                         </div>
@@ -541,14 +541,14 @@ function VerifiedAskClientPage({
 
                                     <form
                                         onSubmit={onSubmit}
-                                        className="relative flex items-end gap-2 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50"
+                                        className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"
                                     >
                                         <textarea
                                             ref={textareaRef}
                                             value={input}
                                             onChange={(e) => setInput(e.target.value)}
                                             placeholder={libraryComposerPlaceholder}
-                                            className="flex-1 max-h-40 min-h-[52px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground/70 sm:py-3.5 sm:text-[0.95rem]"
+                                            className="flex-1 max-h-40 min-h-[52px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground sm:py-3.5 sm:text-[0.95rem]"
                                             rows={1}
                                             onKeyDown={(e) => {
                                                 if (e.key === "Enter" && !e.shiftKey) {
