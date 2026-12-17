@@ -68,10 +68,11 @@ jobs:
 
       - name: Test (Unit)
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
-        run: npm run test
+        # Security Validation owns the remaining files on both PRs and main.
+        run: npm run test:ci
 
       - name: Authenticate Supabase image downloads
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
           GHCR_USER: ${{ github.actor }}
@@ -82,13 +83,13 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
 
       - name: Setup local Supabase
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
         run: node scripts/start-supabase-ci.mjs
 
       - name: Record image identities and remove registry credentials
-        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false')
+        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false')
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
         run: |
@@ -102,7 +103,7 @@ jobs:
           fi
 
       - name: Export local Supabase environment
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         shell: bash
         run: |
           set -euo pipefail
@@ -120,13 +121,13 @@ jobs:
           printf '%s\n' "$exported_environment" >> "$GITHUB_ENV"
 
       - name: Configure disposable snapshot worker
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         run: node scripts/configure-ci-snapshot-worker.mjs
         env:
           SUPABASE_LOCAL: "1"
 
       - name: Build
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         run: npm run build
         env:
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
@@ -134,11 +135,11 @@ jobs:
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
       - name: Install Playwright Browsers
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         run: npx playwright install --with-deps chromium webkit
 
       - name: Test compiled public journeys
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         run: npx playwright test --config=playwright.compiled.config.ts
         env:
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
@@ -146,7 +147,7 @@ jobs:
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
       - name: Test (E2E)
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false'
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         run: |
           if [ "$SCOPE_OUTCOME" = success ] && [ "$RUN_RESPONSIVE" = false ]; then
             npx playwright test --project=desktop-chromium
@@ -162,7 +163,7 @@ jobs:
 
       - name: Upload Playwright Report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_full != 'false')
+        if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false')
         with:
           name: playwright-report
           path: |

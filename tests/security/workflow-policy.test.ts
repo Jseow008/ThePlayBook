@@ -10,10 +10,11 @@ type Workflow = { on: Record<string, unknown>; permissions: Record<string, strin
 const dispatch = "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected";
 const scheduled = "github.event_name == 'schedule' || (" + dispatch + ")";
 const production = dispatch + " && inputs.base_url != ''";
+const reviewedProduction = production + " && github.event.repository.visibility == 'public'";
 const privileged = new Map([
     ['security.yml/production-public', production],
-    ['security.yml/production-database', production],
-    ['security.yml/production-verification', production],
+    ['security.yml/production-database', reviewedProduction],
+    ['security.yml/production-verification', reviewedProduction],
     ['security.yml/supabase-advisor-audit', scheduled],
     ['process-request-notifications.yml/process-notification-queue', scheduled],
     ['process-personal-evidence.yml/process-personal-evidence-index', scheduled],
@@ -49,7 +50,7 @@ function checkWorkflow(file: string, source: string) {
     for (const [id, { steps, ...job }] of Object.entries(jobs)) {
         const guard = privileged.get(file + '/' + id);
         if (guard) expect(job.if).toBe(guard);
-        if (guard === production && id !== 'production-public') expect(job.environment).toBe(id);
+        if (guard === reviewedProduction) expect(job.environment).toBe(id);
         else expect(job.environment).toBeUndefined();
         expect(job.permissions).toBeTypeOf('object');
         for (const permission of Object.values(job.permissions)) expect(permission).toBe('read');

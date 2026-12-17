@@ -73,7 +73,7 @@ it('writes a fail-closed output when CLI event data is unreadable', () => {
     cwd: repo.directory,
     env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: join(repo.directory, 'missing-event'), GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: join(repo.directory, 'summary') },
   });
-  expect(readFileSync(output, 'utf8')).toBe('run_full=true\nrun_database=true\nrun_responsive=true\n');
+  expect(readFileSync(output, 'utf8')).toBe('run_full=true\nrun_browser=true\nrun_database=true\nrun_responsive=true\n');
 });
 
 it('writes the docs-only output and an explicit summary for a real PR', () => {
@@ -88,7 +88,7 @@ it('writes the docs-only output and an explicit summary for a real PR', () => {
     cwd: repo.directory,
     env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_EVENT_PATH: event, GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary },
   });
-  expect(readFileSync(output, 'utf8')).toBe('run_full=false\nrun_database=false\nrun_responsive=false\n');
+  expect(readFileSync(output, 'utf8')).toBe('run_full=false\nrun_browser=false\nrun_database=false\nrun_responsive=false\n');
   expect(readFileSync(summary, 'utf8')).toContain('not applicable');
 });
 

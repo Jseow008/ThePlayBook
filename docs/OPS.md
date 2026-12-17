@@ -153,12 +153,19 @@ CI selects verification from explicit skip allowlists; unknown or mixed executab
 | --- | --- | --- | --- |
 | Allowlisted docs, agent guide, changelog, contribution guide, issue/PR templates | Route-shell policy only | Secret scan; no database setup | None |
 | CSS under app/components/styles or passive public images/fonts | Lint, types, unit tests, dependency posture, build | Secret scan, audit, environment/migration validation and security unit tests; skip SQL and catalog evidence suites | All six |
+| Only Vitest `*.test.ts` or `*.test.tsx` files under `tests/components`, `tests/hooks` or `tests/lib`, optionally with allowlisted docs | Route policy, dependency posture, lint, types, unit and capacity tests | Secret scan, audit, environment and migration validation, security unit tests | None |
 | Database verification scripts/tests only | Same application checks | All security, SQL and catalog evidence suites | Desktop Chromium |
 | Application code, migrations, dependencies, CI/test configuration, unknown or mixed executable paths | All | All | All six |
 
-The exact allowlists live in `scripts/classify-ci-changes.mjs`. Shared utilities, hooks, API routes, server actions, components and server helpers remain full-verification paths. Application CI still starts disposable Supabase for browser checks even when separate database-specific jobs are skipped. Required `validate` and `Security Validation` jobs continue reporting results and blocking merge on failures; PR scope remains required. Reduced selection does not change production migration authorization or §2.2.
+For each full or unit-only run, `validate` runs `npm run test:ci` and Security Validation runs `npm run test:security`. The workflow policy tests compare both Vitest file lists with the full local `npm run test` suite. Any missing or repeated file fails the check. The capacity harness runs once in `validate`.
+
+The exact allowlists live in `scripts/classify-ci-changes.mjs`. Shared utilities, hooks, API routes, server actions, components and server helpers remain full-verification paths. Presentation changes still start disposable Supabase for browser checks. Unit-only changes skip the disposable stack, build and browser checks. Required `validate` and `Security Validation` jobs continue reporting results and blocking merge on failures; PR scope remains required. Reduced selection does not change production migration authorization or §2.2.
 
 Nightly Responsive E2E runs all six projects against disposable local Supabase daily and on manual dispatch. It is asynchronous and does not block an earlier merge. Its HTML/JSON reports and summary expose skipped tests (including missing authenticated/content fixtures); skipped flows are not verified coverage. No production credentials or data are used. This adds later detection, not equivalent pre-merge coverage. Existing PR browser execution still uses the development server; the build is checked separately.
+
+Before changing visibility, compare the last 30 days of Actions usage by job with the target plan's included usage. Confirm that the Actions budget blocks overages and included usage alerts are enabled. Exhaustion can stop required checks. Keep branch protections and resolve capacity before merging.
+
+Assess scheduled workers using observed runs, queue age and delivery requirements. A five-minute HTTP schedule can issue 8,640 requests in 30 days. Account for hosting, email and embedding costs before moving a worker. Keep disabled jobs disabled. For a future [Supabase Cron HTTP job](https://supabase.com/docs/guides/database/extensions/pg_net), verify the network extension and Vault configuration, use a scoped credential, and test on an isolated target. Disable the old trigger before enabling the replacement. Check one bounded batch, retries and queue age. To roll back, stop the replacement before restoring the original trigger.
 
 Superseded PR runs are cancelled; main/manual runs are not. Chromium installation serves all six viewport-emulation projects. Local work should run affected checks without automatically repeating the entire CI suite. Test classifier edge cases and workflow conditions whenever changing these rules; compare actual job completion times before claiming wall-clock savings.
 
@@ -722,7 +729,7 @@ Before production promotion, an approved operator must run the full checklist fr
 npm run verify:production -- --env-file <production-env> --base-url https://<deployment-domain>
 ```
 
-The command runs the production dependency audit, launch env validation, Supabase advisors, direct Supabase SQL security checks, lint, typecheck, unit/security tests, build, and Playwright smoke tests.
+The command runs the production dependency audit, launch env validation, remote migration version and recorded SQL comparison, Supabase advisors, direct Supabase SQL security checks, lint, typecheck, unit/security tests, build, and Playwright smoke tests.
 
 Required production verification environment:
 
@@ -741,7 +748,9 @@ For **live** verification in GitHub Actions, dispatch `Security Gates` from prot
 2. The `production-database` job checks migration parity, SQL permissions and Supabase advisors after the public checks pass. Store `PRODUCTION_VERIFY_SUPABASE_DB_URL`, `PRODUCTION_VERIFY_SUPABASE_ACCESS_TOKEN` and `PRODUCTION_VERIFY_SUPABASE_PROJECT_REF` only in the `production-database` environment.
 3. After both jobs pass, `production-verification` checks admin login and detailed health. Store `PRODUCTION_SMOKE_HEALTH_CHECK_SECRET`, `PRODUCTION_SMOKE_ADMIN_EMAIL` and `PRODUCTION_SMOKE_ADMIN_PASSWORD` only in the `production-verification` environment.
 
-Before enabling live dispatch, provision both environments in GitHub, restrict deployments to `main`, require an independent reviewer, disable self-review and verify the protections and secret scopes. Workflow names alone do not configure these rules. Check existing secret consumers before retiring duplicate credentials. If the environments are unavailable, use the approved operator procedure. Live dispatch supplements the required CI jobs and the exact-deployment checklist above.
+**Private repository verification.** GitHub Pro does not provide required environment reviewers for private repositories. With private, internal or missing visibility, the live dispatch runs only public smoke and reports outstanding operator checks. A green public smoke result alone does not complete release verification. Run the operator command above on the reviewed release commit from an approved network, with the environment file outside the checkout. Record the revision, target, migration parity, SQL, advisor and authenticated results without credentials. Keep protected credentials out of repository secrets. Verify branch protections and the operator procedure again before changing visibility.
+
+Before enabling credentialed live dispatch on a public repository, provision both environments in GitHub, restrict deployments to `main`, require an independent reviewer, disable self-review and verify the protections and secret scopes. Workflow names alone do not configure these rules. Check existing secret consumers before retiring duplicate credentials. If the environments are unavailable, use the approved operator procedure. Live dispatch supplements the required CI jobs and the exact-deployment checklist above.
 
 Full CI and nightly runs also execute `npx playwright test --config=playwright.compiled.config.ts` after `npm run build` with disposable local Supabase data. Install Chromium, WebKit and OpenSSL first. This suite runs the landing and Browse, Preview and Read journeys against `next start` on `127.0.0.1:3100`. A test-only HTTPS listener at `https://127.0.0.1:3443` forwards to that server with a disposable certificate so browsers can enforce the production content security policy. Only the compiled test configuration accepts this self-signed certificate. It ignores `PLAYWRIGHT_BASE_URL` and refuses to reuse a running server. The existing development-server matrix runs separately. Both HTML reports are retained as workflow artifacts.
 
