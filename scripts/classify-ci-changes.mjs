@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-const full = (reason) => ({ runFull: true, runDatabase: true, runResponsive: true, reason });
+const full = (reason) => ({ runFull: true, runBrowser: true, runDatabase: true, runResponsive: true, reason });
 
 const isDocumentation = (path) => ['README.md', 'LICENSE', 'AGENTS.md', 'CHANGELOG.md', 'CONTRIBUTING.md'].includes(path)
   || /^docs\/(?:[^/]+\/)*[^/]+\.md$/.test(path)
@@ -18,19 +18,27 @@ const isPresentationAsset = (path) => /^(?:app|components|styles)\/.+\.css$/.tes
 const isDatabaseHarness = (path) => /^tests\/database\/.+\.test\.(?:ts|mjs)$/.test(path)
   || /^scripts\/check-(?:database|supabase)-[^/]+\.mjs$/.test(path);
 
+// Limit this to ordinary Vitest files. Helpers, runtime fixtures, browser
+// specs and any mixed change still need the disposable application stack.
+const isUnitTest = (path) => /^tests\/(?:components|hooks|lib)\/(?:[\w.-]+\/)*[\w.-]+\.test\.tsx?$/.test(path);
+
 export function classifyPaths(paths) {
   if (!paths.length) return full('No changed paths could be established.');
   const executable = paths.filter((path) => !isDocumentation(path));
   if (!executable.length) return {
-    runFull: false, runDatabase: false, runResponsive: false,
+    runFull: false, runBrowser: false, runDatabase: false, runResponsive: false,
     reason: 'Only allowlisted documentation or LICENSE changed.',
   };
+  if (executable.every(isUnitTest)) return {
+    runFull: true, runBrowser: false, runDatabase: false, runResponsive: false,
+    reason: 'Only isolated unit tests changed. Run both test suites without the disposable app or SQL harness.',
+  };
   if (executable.every(isPresentationAsset)) return {
-    runFull: true, runDatabase: false, runResponsive: true,
+    runFull: true, runBrowser: true, runDatabase: false, runResponsive: true,
     reason: 'Only presentation assets changed; retain all viewports, skip database-specific suites.',
   };
   if (executable.every(isDatabaseHarness)) return {
-    runFull: true, runDatabase: true, runResponsive: false,
+    runFull: true, runBrowser: true, runDatabase: true, runResponsive: false,
     reason: 'Only database verification harnesses changed; retain database suites and desktop E2E.',
   };
   return full('Application, configuration, migration, mixed, or unclassified paths changed.');
@@ -65,7 +73,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     result = full('Event data is unavailable; full verification is required.');
   }
   console.log(result.reason);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run_full=${result.runFull}\nrun_database=${result.runDatabase}\nrun_responsive=${result.runResponsive}\n`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `run_full=${result.runFull}\nrun_browser=${result.runBrowser}\nrun_database=${result.runDatabase}\nrun_responsive=${result.runResponsive}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-    `### Verification scope\n\n${result.reason}\n\nApplication checks: **${result.runFull ? 'required' : 'not applicable'}**.\nDatabase suites: **${result.runDatabase ? 'required' : 'not applicable'}**.\nAll viewports: **${result.runResponsive ? 'required' : 'not applicable'}**.\n`);
+    `### Verification scope\n\n${result.reason}\n\nApplication checks: **${result.runFull ? 'required' : 'not applicable'}**.\nBuild and browser checks: **${result.runBrowser ? 'required' : 'not applicable'}**.\nDatabase suites: **${result.runDatabase ? 'required' : 'not applicable'}**.\nAll viewports: **${result.runResponsive ? 'required' : 'not applicable'}**.\n`);
 }

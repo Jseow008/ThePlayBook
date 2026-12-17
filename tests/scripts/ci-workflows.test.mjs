@@ -94,8 +94,8 @@ it('configures the disposable restricted snapshot worker before build and browse
   expect(setup).toBeLessThan(steps.findIndex(({ name }) => name === 'Build'));
   expect(steps[setup].run).toBe('node scripts/configure-ci-snapshot-worker.mjs');
   expect(steps[setup].env.SUPABASE_LOCAL).toBe('1');
-  expect(applies(steps[setup], 'success', { run_full: 'true' })).toBe(true);
-  expect(applies(steps[setup], 'success', { run_full: 'false' })).toBe(false);
+  expect(applies(steps[setup], 'success', { run_browser: 'true' })).toBe(true);
+  expect(applies(steps[setup], 'success', { run_browser: 'false' })).toBe(false);
   expect(applies(steps[setup], 'failure', {})).toBe(true);
 });
 
@@ -116,4 +116,58 @@ it.each([
   expect(steps[compiled].env).toEqual(steps[build].env);
   expect(steps[compiled].run).toBe('npx playwright test --config=playwright.compiled.config.ts');
   expect(steps[index('Upload Playwright Report')].with.path).toContain('playwright-report-compiled/');
+});
+
+it('partitions the local suite exactly once across both required checks', () => {
+  const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
+  expect(ci.jobs.validate.steps.find(step => step.name === 'Test (Unit)').run).toBe('npm run test:ci');
+  expect(scripts['test:ci']).toMatch(/ && npm run test:capacity-harness$/);
+  const files = (script) => {
+    // Ask the installed Vitest to discover files with the same shell glob expansion as CI.
+    const command = scripts[script].split(' && ')[0];
+    expect(command).toMatch(/^vitest run\b/);
+    return execFileSync('bash', ['-c', command.replace(/^vitest run/, 'node_modules/.bin/vitest list --filesOnly')], {
+      encoding: 'utf8',
+    }).trim().split('\n');
+  };
+  const securityFiles = files('test:security');
+  expect(securityFiles).toContain('tests/security/workflow-policy.test.ts');
+  expect([...files('test:ci'), ...securityFiles].sort()).toEqual(files('test').sort());
+}, 20000);
+
+it.each([
+  ['tests/components/Card.test.tsx', false],
+  ['tests/hooks/useLibrary.test.ts', false],
+  ['tests/lib/search/query.test.ts', false],
+  ['tests/lib/setup.ts', true],
+  ['tests/fixtures/example.test.ts', true],
+  ['tests/e2e/home.spec.ts', true],
+  ['tests/security/workflow-policy.test.ts', true],
+  ['app/page.tsx', true],
+])('selects the disposable stack for %s conservatively', (path, expected) => {
+  const scope = classifyPaths([path, 'docs/guide.md']);
+  const outputs = { run_full: String(scope.runFull), run_browser: String(scope.runBrowser), run_database: String(scope.runDatabase) };
+  const steps = ci.jobs.validate.steps;
+  const unit = steps.findIndex(step => step.name === 'Test (Unit)');
+  expect(applies(steps[unit], 'success', outputs)).toBe(true);
+  const securityUnit = security.jobs['security-gate'].steps.find(step => step.run === 'npm run test:security');
+  expect(applies(securityUnit, 'success', outputs)).toBe(true);
+  for (const step of [...steps.slice(unit + 1), ...databaseSteps]) {
+    expect(applies(step, 'success', outputs), step.name).toBe(expected);
+    expect(applies(step, 'failure', outputs), step.name).toBe(true);
+    expect(applies(step, 'success', {}), step.name).toBe(true);
+  }
+  expect(classifyPaths([path, 'lib/auth.ts'])).toMatchObject({ runBrowser: true, runDatabase: true, runResponsive: true });
+});
+
+it.each(['private', 'internal', undefined, 'public'])('limits credentialed dispatch for visibility %s', visibility => {
+  const github = { event_name: 'workflow_dispatch', ref: 'refs/heads/main', ref_protected: true, event: { repository: { visibility } } };
+  const evaluate = condition => runInNewContext(condition, { github, inputs: { base_url: 'https://www.netflux.blog' } });
+  const smoke = security.jobs['production-public'];
+  expect(evaluate(smoke.if)).toBe(true);
+  const notice = smoke.steps.find(step => step.name === 'Report outstanding operator checks');
+  expect(evaluate(notice.if)).toBe(visibility !== 'public');
+  for (const id of ['production-database', 'production-verification']) {
+    expect(evaluate(security.jobs[id].if)).toBe(visibility === 'public');
+  }
 });

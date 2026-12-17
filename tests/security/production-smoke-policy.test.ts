@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Route } from "@playwright/test";
@@ -32,6 +32,26 @@ describe("production smoke target policy", () => {
     ], { encoding: "utf8", env: { NODE_ENV: "test", GITHUB_ACTIONS: "true" } });
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("requires the approved origin");
+  });
+
+  it("stops operator verification when migration parity fails, before SQL or browser work", () => {
+    const dir = mkdtempSync(join(tmpdir(), "netflux-operator-"));
+    try {
+      writeFileSync(join(dir, "npm"), [
+        "#!/bin/sh",
+        'echo "$*"',
+        'if [ "$*" = "run check:migration-versions -- --remote" ]; then exit 42; fi',
+      ].join("\n"), { mode: 0o700 });
+      const result = spawnSync(process.execPath, ["scripts/verify-production.mjs", "--skip-browser"], {
+        encoding: "utf8",
+        env: { NODE_ENV: "test", PATH: dir, SUPABASE_ACCESS_TOKEN: "fixture", SUPABASE_PROJECT_REF: "fixture", SUPABASE_DB_URL: "fixture" },
+      });
+      expect(result.status).toBe(42);
+      expect(result.stdout).toContain("run check:migration-versions -- --remote");
+      expect(result.stdout).not.toContain("run security:supabase-advisors");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it.each([

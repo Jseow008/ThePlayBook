@@ -13,7 +13,7 @@ function printUsage() {
 Runs the production readiness checklist:
   - production dependency audit
   - launch environment validation
-  - Supabase advisor and SQL security checks
+  - Supabase migration parity, advisor and SQL security checks
   - lint, typecheck, unit/security tests, build
   - browser smoke tests against an explicitly approved deployment HTTPS origin
 
@@ -176,6 +176,7 @@ runStep("Launch environment validation", npm, launchEnvArgs, {
   ...nonBrowserEnv,
   HEALTH_CHECK_SECRET: process.env.HEALTH_CHECK_SECRET,
 });
+runStep("Production migration parity", npm, ["run", "check:migration-versions", "--", "--remote"]);
 runStep("Supabase security advisors", npm, [
   "run",
   "security:supabase-advisors",

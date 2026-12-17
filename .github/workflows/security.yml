@@ -446,8 +446,14 @@ jobs:
           SMOKE_READ_PATH: ${{ steps.production-target.outputs.read_path }}
         run: npx playwright test tests/e2e/production-smoke.spec.ts --project=desktop-chromium --reporter=line --grep-invert @authenticated
 
+      - name: Report outstanding operator checks
+        if: github.event.repository.visibility != 'public'
+        run: |
+          echo "::warning::Only public smoke ran. Production verification still requires the operator checklist."
+          echo "Complete migration parity, SQL, advisors and authenticated smoke with the operator procedure in docs/OPS.md before recording release success." >> "$GITHUB_STEP_SUMMARY"
+
   production-database:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.base_url != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.base_url != '' && github.event.repository.visibility == 'public'
     name: Production database verification
     needs: production-public
     runs-on: ubuntu-latest
@@ -492,7 +498,7 @@ jobs:
         run: npm run security:supabase-advisors
 
   production-verification:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.base_url != ''
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.ref_protected && inputs.base_url != '' && github.event.repository.visibility == 'public'
     name: Production Verification
     needs: [production-public, production-database]
     runs-on: ubuntu-latest
