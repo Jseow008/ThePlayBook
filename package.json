@@ -6,6 +6,7 @@
     "dev": "next dev --webpack",
     "dev:turbo": "next dev --turbopack",
     "build": "next build && node scripts/check-sharp-build-traces.mjs && node scripts/check-critical-css.mjs",
+    "postbuild": "node --conditions=react-server --import tsx scripts/verification/phase4-providers.cjs",
     "start": "next start",
     "lint": "eslint . --max-warnings=0 && npm run check:type-safety-ratchet && npm run check:revalidation-boundaries && npm run check:route-shell-policy && npm run check:dependency-isolation",
     "typecheck": "tsc --noEmit",
