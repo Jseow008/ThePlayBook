@@ -16,7 +16,7 @@ const databaseSteps = [
   ...security.jobs['catalog-search-evidence'].steps.filter(({ if: condition }) => condition),
 ];
 function applies(step, outcome, outputs) {
-  return runInNewContext(step.if, { steps: { scope: { outcome, outputs } }, always: () => true });
+  return runInNewContext(step.if, { steps: { scope: { outcome, outputs }, reuse: { outcome: 'skipped', outputs: {} } }, always: () => true });
 }
 
 it.each([
@@ -152,7 +152,7 @@ it.each([
   expect(applies(steps[unit], 'success', outputs)).toBe(true);
   const securityUnit = security.jobs['security-gate'].steps.find(step => step.run === 'npm run test:security');
   expect(applies(securityUnit, 'success', outputs)).toBe(true);
-  for (const step of [...steps.slice(unit + 1), ...databaseSteps]) {
+  for (const step of [...steps.slice(unit + 1).filter(step => step.name !== 'Save Playwright binaries'), ...databaseSteps]) {
     expect(applies(step, 'success', outputs), step.name).toBe(expected);
     expect(applies(step, 'failure', outputs), step.name).toBe(true);
     expect(applies(step, 'success', {}), step.name).toBe(true);
@@ -169,5 +169,73 @@ it.each(['private', 'internal', undefined, 'public'])('limits credentialed dispa
   expect(evaluate(notice.if)).toBe(visibility !== 'public');
   for (const id of ['production-database', 'production-verification']) {
     expect(evaluate(security.jobs[id].if)).toBe(visibility === 'public');
+  }
+});
+
+it('reclassifies draft transitions and cancels superseded PR verification only', () => {
+  for (const workflow of [ci, security]) {
+    expect(workflow.on.pull_request.types).toEqual(expect.arrayContaining([
+      'opened', 'reopened', 'synchronize', 'converted_to_draft', 'ready_for_review',
+    ]));
+    expect(workflow.concurrency['cancel-in-progress']).toBe("${{ github.event_name == 'pull_request' }}");
+  }
+  expect(security.jobs['security-gate'].steps.find(step => step.name === 'Run Gitleaks').if).toBeUndefined();
+  expect(ci.jobs.validate.steps.find(step => step.name === 'Validate route-shell policy').if).toBeUndefined();
+});
+
+it('restores only browser binaries and saves only on main, with install still required', () => {
+  const jobs = [ci.jobs.validate, nightly.jobs['responsive-e2e']];
+  const keys = jobs.map(job => {
+    const restore = job.steps.find(step => step.id === 'browsers');
+    const save = job.steps.find(step => step.name === 'Save Playwright binaries');
+    expect(job['runs-on']).toBe('ubuntu-24.04');
+    expect(restore.with.path).toBe('~/.cache/ms-playwright');
+    expect(save.with.path).toBe(restore.with.path);
+    expect(restore.with.key).toContain("hashFiles('package-lock.json')");
+    expect(restore.with.key).toContain('runner.arch');
+    expect(save.with.key).toContain('cache-primary-key');
+    expect(save.if).toContain("github.ref == 'refs/heads/main'");
+    expect(save.if).toContain("github.event_name != 'pull_request'");
+    expect(job.steps.find(step => step.name === 'Install Playwright Browsers').if ?? '').not.toContain('cache');
+    return restore.with.key;
+  });
+  expect(keys[0]).toBe(keys[1]);
+});
+
+it('only reuses the development matrix on a positive, successful lookup', () => {
+  const steps = ci.jobs.validate.steps;
+  const lookup = steps.find(step => step.id === 'reuse');
+  expect(lookup.if).toBe("github.event_name == 'push' && github.ref == 'refs/heads/main'");
+  expect(lookup['continue-on-error']).toBe(true);
+  for (const step of steps.filter(step => step.id !== 'e2e')) expect(step.if ?? '').not.toContain('steps.reuse');
+  const condition = steps.find(step => step.id === 'e2e').if;
+  for (const [outcome, reuse, run] of [['success', 'true', false], ['success', '', true], ['failure', 'true', true], ['skipped', 'true', true]]) {
+    const steps = { scope: { outcome: 'success', outputs: { run_browser: 'true' } }, reuse: { outcome, outputs: { reuse } } };
+    expect(runInNewContext(condition, { steps })).toBe(run);
+  }
+});
+
+it('issues a tree-specific report only after the full PR matrix succeeds', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'netflux-pr-report-'));
+  const step = ci.jobs.validate.steps.find(step => step.id === 'e2e');
+  const run = (specs, responsive, code) => {
+    const file = join(dir, 'output');
+    writeFileSync(file, '');
+    const result = spawnSync('bash', ['-c', 'npx() { echo "$*"; return "$RESULT"; }\n' + step.run], {
+      encoding: 'utf8', env: { ...process.env, RESULT: String(code), SCOPE_OUTCOME: 'success', RUN_RESPONSIVE: responsive,
+        BROWSER_SPECS: specs, GITHUB_OUTPUT: file, GITHUB_EVENT_NAME: 'pull_request', GITHUB_SHA: 'HEAD',
+        PR_NUMBER: '100', GITHUB_RUN_ATTEMPT: '2' },
+    });
+    return [result.status, result.stdout.trim(), readFileSync(file, 'utf8').trim()];
+  };
+  try {
+    const tree = execFileSync('git', ['rev-parse', 'HEAD^{tree}'], { encoding: 'utf8' }).trim();
+    expect(run('', 'true', 0)).toEqual([0, 'playwright test', 'report=playwright-report-full-100-' + tree + '-2']);
+    expect(run('', 'true', 1)).toEqual([1, 'playwright test', '']);
+    expect(run('', 'false', 0)).toEqual([0, 'playwright test --project=desktop-chromium', '']);
+    const specs = 'tests/e2e/search.spec.ts tests/e2e/auth.spec.ts';
+    expect(run(specs, 'true', 0)).toEqual([0, 'playwright test ' + specs, '']);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
