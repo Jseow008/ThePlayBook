@@ -116,3 +116,38 @@ it.each(['push', 'schedule', 'workflow_dispatch'])('keeps full verification on %
   expect(classifyEvent(event, { before: repo.base, after: repo.commit() }, repo.directory))
     .toMatchObject({ runFull: true, runDatabase: true, runResponsive: true });
 });
+
+it('defers draft work but checks the entire diff when ready, even without another push', () => {
+  const repo = repository();
+  repo.write('components/Nav.tsx', 'ui');
+  const pull = { base: { sha: repo.base }, head: { sha: repo.commit() } };
+  const classify = draft => classifyEvent('pull_request', { pull_request: { ...pull, draft } }, repo.directory);
+  expect(classify(true)).toMatchObject({ runFull: false, runBrowser: false, runDatabase: false });
+  expect(classify(false)).toMatchObject({ runFull: true, runBrowser: true, runDatabase: true, runResponsive: true });
+  expect(classify(false).browserSpecs).toBeUndefined();
+});
+
+it('never filters a deletion or rename down to the remaining journeys', () => {
+  const repo = repository();
+  repo.write('tests/e2e/search.spec.ts', 'original');
+  const base = repo.commit();
+  renameSync(join(repo.directory, 'tests/e2e/search.spec.ts'), join(repo.directory, 'tests/e2e/auth.spec.ts'));
+  const event = { pull_request: { base: { sha: base }, head: { sha: repo.commit() } } };
+  expect(classifyEvent('pull_request', event, repo.directory).browserSpecs).toBeUndefined();
+});
+
+it('uses literal allowlists and keeps mixed, shared and UI paths on all journeys', () => {
+  const route = 'app/api/landing/podcasts/route.ts';
+  const search = 'tests/e2e/search.spec.ts';
+  expect(classifyPaths([route, 'docs/OPS.md']).browserSpecs).toContain('tests/e2e/home.spec.ts');
+  expect(classifyPaths([search]).browserSpecs).toEqual([search]);
+  for (const path of ['app/globals.css', 'components/Header.tsx', 'app/page.tsx', 'public/logo.png',
+    'tests/e2e/helpers/auth.ts', 'tests/e2e/new.spec.ts', 'tests/e2e/-x.spec.ts', 'tests/e2e/search.spec.ts\n--grep',
+    'app/api/landing/other/route.ts', 'app/api/catalog/search/route.ts', 'lib/utils.ts', 'playwright.config.ts']) {
+    for (const paths of [[path], [path, search], [path, route]]) {
+      expect(classifyPaths(paths)).toMatchObject({ runBrowser: true, runResponsive: true });
+      expect(classifyPaths(paths).browserSpecs).toBeUndefined();
+    }
+  }
+  expect(classifyPaths([route, search]).browserSpecs).toBeUndefined();
+});

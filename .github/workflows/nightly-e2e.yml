@@ -10,7 +10,7 @@ permissions: {}
 jobs:
   responsive-e2e:
     timeout-minutes: 45
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       packages: read
@@ -91,8 +91,24 @@ jobs:
           NEXT_PUBLIC_POSTHOG_HOST: /flux
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
+      - name: Restore Playwright binaries
+        id: browsers
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu24-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright Browsers
         run: npx playwright install --with-deps chromium webkit
+
+      - name: Save Playwright binaries
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.browsers.outcome == 'success' && steps.browsers.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.cache-primary-key }}
 
       - name: Test compiled public journeys
         run: npx playwright test --config=playwright.compiled.config.ts

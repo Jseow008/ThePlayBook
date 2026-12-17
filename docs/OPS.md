@@ -147,7 +147,9 @@ For application changes, CI runs:
 - Next.js build
 - Playwright
 
-CI selects verification from explicit skip allowlists; unknown or mixed executable paths retain all checks. Only pull requests qualify for reduced checks. Pushes to main, manual runs, missing history, and classifier failures run full verification. Missing outputs never authorize a skip.
+Batch related edits locally before publishing one ready PR or updating an existing PR. For an ongoing draft, CI checks route policy and scans for secrets. Marking the PR ready triggers fresh verification of the complete diff even without a new commit. Only use the ready revision's results for merge.
+
+CI selects verification from explicit allowlists. Unknown and mixed executable paths retain full checks. Missing history, classifier failures and missing outputs never authorize reduced PR coverage.
 
 | PR change | Application checks | Database/security checks | Browser projects |
 | --- | --- | --- | --- |
@@ -155,11 +157,17 @@ CI selects verification from explicit skip allowlists; unknown or mixed executab
 | CSS under app/components/styles or passive public images/fonts | Lint, types, unit tests, dependency posture, build | Secret scan, audit, environment/migration validation and security unit tests; skip SQL and catalog evidence suites | All six |
 | Only Vitest `*.test.ts` or `*.test.tsx` files under `tests/components`, `tests/hooks` or `tests/lib`, optionally with allowlisted docs | Route policy, dependency posture, lint, types, unit and capacity tests | Secret scan, audit, environment and migration validation, security unit tests | None |
 | Database verification scripts/tests only | Same application checks | All security, SQL and catalog evidence suites | Desktop Chromium |
-| Application code, migrations, dependencies, CI/test configuration, unknown or mixed executable paths | All | All | All six |
+| Landing category, podcast or summary data routes only | All | All | Five landing-related specs across all six viewports |
+| Allowlisted independent Playwright spec edits only | All | All | Changed specs across all six viewports |
+| Other application code, migrations, dependencies, CI/test configuration, unknown or mixed executable paths | All | All | All six |
 
 For each full or unit-only run, `validate` runs `npm run test:ci` and Security Validation runs `npm run test:security`. The workflow policy tests compare both Vitest file lists with the full local `npm run test` suite. Any missing or repeated file fails the check. The capacity harness runs once in `validate`.
 
-The exact allowlists live in `scripts/classify-ci-changes.mjs`. Shared utilities, hooks, API routes, server actions, components and server helpers remain full-verification paths. Presentation changes still start disposable Supabase for browser checks. Unit-only changes skip the disposable stack, build and browser checks. Required `validate` and `Security Validation` jobs continue reporting results and blocking merge on failures; PR scope remains required. Reduced selection does not change production migration authorization or §2.2.
+The exact allowlists live in `scripts/classify-ci-changes.mjs`. Shared utilities, hooks, other API routes, server actions, components, browser helpers and server helpers retain full verification. The compiled Chromium and WebKit journeys run even when the development-server selection is narrower. Presentation changes still start disposable Supabase for browser checks. Unit-only changes skip the disposable stack, build and browser checks. Required `validate` and `Security Validation` jobs continue reporting results and blocking merge on failures; PR scope remains required. Reduced selection does not change production migration authorization or §2.2.
+
+On the first push run for a merge to main, `scripts/reuse-ci-browser.mjs` checks the merged PR, the latest CI run on its head and that attempt's job and report metadata. Only a successful same-repository PR run started within 24 hours with the full browser report for the identical checked-out Git tree can supply the development-server matrix. The Actions summary links to that run. No report is downloaded. Failures, missing evidence, partial runs and manual reruns execute the full matrix. To force fresh browser verification, rerun the main workflow. Build, compiled smoke, unit, security, catalog and database checks run independently on main.
+
+CI and nightly restore Chromium and WebKit binaries from a cache keyed by Ubuntu release, CPU architecture and the dependency lockfile. Only main writes the cache. The installer still verifies the browsers and installs system dependencies. The npm download cache remains enabled. Compare restore plus installation time before claiming a saving.
 
 Nightly Responsive E2E runs all six projects against disposable local Supabase daily and on manual dispatch. It is asynchronous and does not block an earlier merge. Its HTML/JSON reports and summary expose skipped tests (including missing authenticated/content fixtures); skipped flows are not verified coverage. No production credentials or data are used. This adds later detection, not equivalent pre-merge coverage. Existing PR browser execution still uses the development server; the build is checked separately.
 

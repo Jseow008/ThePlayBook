@@ -5,6 +5,7 @@ on:
     branches:
       - main
   pull_request:
+    types: [opened, reopened, synchronize, converted_to_draft, ready_for_review]
 
 # Superseded PR verification can stop; main/manual runs retain unique groups.
 concurrency:
@@ -20,6 +21,8 @@ jobs:
     permissions:
       contents: read
       packages: read
+      actions: read
+      pull-requests: read
 
     env:
       # Explicit GHCR selection disables the CLI registry fallbacks.
@@ -46,6 +49,14 @@ jobs:
         id: scope
         continue-on-error: true
         run: node scripts/classify-ci-changes.mjs
+
+      - name: Check merged browser evidence
+        id: reuse
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/reuse-ci-browser.mjs
 
       - name: Validate route-shell policy
         run: node scripts/check-route-shell-policy.mjs
@@ -134,9 +145,26 @@ jobs:
           NEXT_PUBLIC_POSTHOG_HOST: /flux
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
+      - name: Restore Playwright binaries
+        id: browsers
+        uses: actions/cache/restore@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
+        continue-on-error: true
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-ubuntu24-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright Browsers
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         run: npx playwright install --with-deps chromium webkit
+
+      - name: Save Playwright binaries
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.browsers.outcome == 'success' && steps.browsers.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browsers.outputs.cache-primary-key }}
 
       - name: Test compiled public journeys
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
@@ -147,14 +175,26 @@ jobs:
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
       - name: Test (E2E)
-        if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
+        id: e2e
+        if: (steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false') && (steps.reuse.outcome != 'success' || steps.reuse.outputs.reuse != 'true')
+        shell: bash
         run: |
+          set -euo pipefail
           if [ "$SCOPE_OUTCOME" = success ] && [ "$RUN_RESPONSIVE" = false ]; then
             npx playwright test --project=desktop-chromium
+          elif [ "$SCOPE_OUTCOME" = success ] && [ "$RUN_RESPONSIVE" = true ] && [ -n "${BROWSER_SPECS:-}" ]; then
+            read -r -a specs <<< "$BROWSER_SPECS"
+            npx playwright test "${specs[@]}"
           else
             npx playwright test
+            if [ "${GITHUB_EVENT_NAME:-}" = pull_request ] && [ -n "${PR_NUMBER:-}" ]; then
+              tree="$(git rev-parse "${GITHUB_SHA}^{tree}")"
+              echo "report=playwright-report-full-$PR_NUMBER-$tree-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+            fi
           fi
         env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BROWSER_SPECS: ${{ steps.scope.outputs.browser_specs }}
           SCOPE_OUTCOME: ${{ steps.scope.outcome }}
           RUN_RESPONSIVE: ${{ steps.scope.outputs.run_responsive }}
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
@@ -165,7 +205,7 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always() && (steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false')
         with:
-          name: playwright-report
+          name: ${{ steps.e2e.outputs.report || format('playwright-report-{0}', github.run_attempt) }}
           path: |
             playwright-report/
             playwright-report-compiled/
