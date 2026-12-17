@@ -8,7 +8,7 @@ jobs:
   persistence:
     if: github.repository == 'Jseow008/ThePlayBook' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 21
     permissions:
       contents: read
       packages: read
@@ -34,7 +34,7 @@ jobs:
           test "$(git rev-parse 'HEAD^{tree}')" = 97e2962831ef3eb12d7cc2064b182724fe2dd183
           npm ci --no-audit
           sudo apt-get update -qq
-          sudo apt-get install -y redis-server python3-redis
+          sudo apt-get install -y redis-server python3-redis python3-venv
           npx playwright install --with-deps chromium
       - name: Prepare disposable Supabase using pinned images
         env:
@@ -71,6 +71,15 @@ jobs:
             if(!k.endsWith('_URL'))console.log('::add-mask::'+v)
             appendFileSync(process.env.GITHUB_ENV,k+'='+v+'\n')
           }
+          // Permit one simulated embedding reservation only inside the disposable local ledger.
+          const {default:pg}=await import('pg')
+          assert.equal(new URL(cfg.DB_URL).hostname,'127.0.0.1')
+          assert.equal(new URL(cfg.DB_URL).port,'54322')
+          const db=new pg.Client({connectionString:cfg.DB_URL})
+          await db.connect()
+          const policy=await db.query("update private.ai_spend_policy set enabled=true,daily_limit_microusd=308 where singleton and not enabled and daily_limit_microusd=0")
+          assert.equal(policy.rowCount,1)
+          await db.end()
           const client=createClient(cfg.API_URL,cfg.SERVICE_ROLE_KEY,{auth:{persistSession:false}})
           const {error}=await client.from('segment').insert({id:'33333333-3333-4333-8333-333333333333',item_id:process.env.P1_CONTENT_ID,order_index:1,title:'The second section',markdown_body:'Keep this section unread to verify progress in another browser.'})
           if(error)throw error
@@ -79,7 +88,7 @@ jobs:
         run: |
           git diff --exit-code --stat
           npm run build
-      - name: Test cross-session Library and mobile save without metered providers
+      - name: Verify P1 with real endpoints and local E5 embeddings
         run: |
           set -euo pipefail
           test -z "${OPENAI_API_KEY:-}${GEMINI_API_KEY:-}"
@@ -121,14 +130,83 @@ jobs:
           PY
           /usr/bin/python3 "$RUNNER_TEMP/rate.py" &
           bridge=$!
-          node scripts/compiled-test-https.mjs &
+          # A pinned open model runs entirely on this disposable VM. No hosted inference.
+          export MODEL_DIR="$RUNNER_TEMP/e5"
+          mkdir -p "$MODEL_DIR"
+          for file in config.json tokenizer.json tokenizer_config.json vocab.txt model.safetensors; do
+            curl -fsSL --retry 2 --max-time 120 "https://huggingface.co/intfloat/e5-base-v2/resolve/f52bf8ec8c7124536f0efb74aca902b2995e5bcd/$file" -o "$MODEL_DIR/$file"
+          done
+          /usr/bin/python3 -m venv "$RUNNER_TEMP/e5-venv"
+          py="$RUNNER_TEMP/e5-venv/bin/python"
+          "$py" -m pip install -q --index-url https://download.pytorch.org/whl/cpu 'torch==2.8.0+cpu'
+          "$py" -m pip install -q 'transformers==4.57.3' 'numpy==2.2.6'
+          cat > "$RUNNER_TEMP/embeddings.py" <<'PY'
+          import json, os, http.server, torch, hashlib
+          from transformers import AutoTokenizer, AutoModel
+          root=os.environ['MODEL_DIR']
+          tokenizer=AutoTokenizer.from_pretrained(root, local_files_only=True,trust_remote_code=False)
+          model=AutoModel.from_pretrained(root,local_files_only=True,trust_remote_code=False,use_safetensors=True).eval()
+          assert model.config.hidden_size==768
+          @torch.inference_mode()
+          def embed(texts):
+              batch=tokenizer(texts,max_length=512,padding=True,truncation=True,return_tensors='pt')
+              outputs=model(**batch)
+              mask=batch['attention_mask'][...,None]
+              mean=(outputs.last_hidden_state*mask).sum(1)/mask.sum(1)
+              return torch.nn.functional.normalize(mean,p=2,dim=1).tolist()
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_GET(self):
+                  self.send_response(200 if self.path=='/ready' else 404)
+                  self.end_headers()
+              def do_POST(self):
+                  if 'batchEmbedContents' not in self.path: return self.send_error(404)
+                  payload=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  prefix='passage: ' if self.path.startswith('/index/') else 'query: '
+                  texts=[prefix+''.join(part['text'] for part in r['content']['parts']) for r in payload['requests']]
+                  values=embed(texts)
+                  reply=json.dumps({'embeddings':[{'values':v} for v in values]}).encode()
+                  print('E5',prefix,len(values),hashlib.sha256(reply).hexdigest()[:16],flush=True)
+                  self.send_response(200)
+                  self.send_header('Content-Type','application/json')
+                  self.send_header('Content-Length',str(len(reply)))
+                  self.end_headers()
+                  self.wfile.write(reply)
+              def log_message(self,*args): pass
+          http.server.HTTPServer(('127.0.0.1',18087),Handler).serve_forever()
+          PY
+          env -i PATH="$PATH" HOME="$RUNNER_TEMP" HF_HUB_OFFLINE=1 MODEL_DIR="$MODEL_DIR" "$py" "$RUNNER_TEMP/embeddings.py" &
+          modelpid=$!
+          for attempt in {1..40}; do
+            if curl -fs http://127.0.0.1:18087/ready; then break; fi
+            kill -0 "$modelpid"
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:18087/ready
+          # Only the two embedding transports are substituted. Send, retrieval,
+          # indexing, exact quotation and citation rendering all run in the app.
+          cat > "$RUNNER_TEMP/local-model.cjs" <<'NODE'
+          if (process.env.GEMINI_API_KEY!=='local-e5-only'||process.env.OPENAI_API_KEY!=='offline-unavailable')throw Error('Requires local E5 mode')
+          const original=globalThis.fetch
+          globalThis.fetch=async function(resource,options){
+            const url=new URL(resource.url??resource)
+            if(url.hostname==='generativelanguage.googleapis.com'&&url.pathname.endsWith(':batchEmbedContents')){
+              return original('http://127.0.0.1:18087/index'+url.pathname,options)
+            }
+            if(!['127.0.0.1','localhost','[::1]'].includes(url.hostname))throw Error('External fetch disabled for offline test')
+            return original(resource,options)
+          }
+          NODE
+          # The TLS proxy overwrites the forwarded address with the loopback
+          # socket address. No browser-supplied identity is trusted.
+          sed "s/headers: { \.\.\.req.headers,/headers: { ...req.headers, 'x-vercel-forwarded-for': req.socket.remoteAddress,/" scripts/compiled-test-https.mjs > "$RUNNER_TEMP/proxy.mjs"
+          grep -q x-vercel-forwarded-for "$RUNNER_TEMP/proxy.mjs"
+          node "$RUNNER_TEMP/proxy.mjs" &
           proxy=$!
-          node_modules/.bin/next start --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/app.log" 2>&1 &
+          VERCEL=1 GOOGLE_GEMINI_BASE_URL=http://127.0.0.1:18087 GEMINI_API_KEY=local-e5-only OPENAI_API_KEY=offline-unavailable \
+            node --require "$RUNNER_TEMP/local-model.cjs" node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/app.log" 2>&1 &
           app=$!
-          trap 'kill "$app" "$proxy" "$bridge" || true' EXIT
+          trap 'kill "$app" "$proxy" "$bridge" "$modelpid" || true' EXIT
           curl -kfsS --retry 15 --retry-connrefused --retry-delay 1 "$P1_APP_URL/window.svg" >/dev/null
-          # Run the first journey verbatim with a loopback certificate. Independently
-          # probe the mobile save. Do not assert a provider-backed result here.
           python3 - <<'PY'
           from pathlib import Path
           src=Path('scripts/verification/p1-release.mjs').read_text()
@@ -139,12 +217,10 @@ jobs:
                   if (p.startsWith('/api/')) console.log('HTTP', res.request().method(), p, res.status())
               })
               return {page, client};""")
-          first=src[:src.index('    await waitForIndex(client);')]
-          save=src[src.index('    await page.route('):src.rindex('    await waitForIndex(client);')]
-          end=src[src.index('\n} finally {'):]
-          Path('p1-offline.mjs').write_text(first+save+"""
-              console.log('PARTIAL Mobile Notes Save returned',save.status(),'and rendered the edited note under HTTP 429. Send and indexing still require providers.')
-          """+end+"""\nconsole.log('Temporary account cleanup completed')\n""")
+          src=src.replace("assert.equal(answer.status(), 200, 'Ask request failed');","""if (answer.status() !== 200) console.log('Ask error code', (await answer.json()).error?.code)
+              assert.equal(answer.status(), 200, 'Ask request failed');""")
+          Path('p1-offline.mjs').write_text(src+"\nconsole.log('Temporary account cleanup completed')\n")
           PY
-          timeout 180 node p1-offline.mjs
+          echo "Checking all three journeys with E5 on loopback. No external provider verification."
+          timeout 310 node p1-offline.mjs
 
