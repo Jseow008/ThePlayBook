@@ -1,0 +1,150 @@
+name: Phase 4 isolated persistence checks
+on:
+  push:
+    branches: [codex/phase4-p1-rehearsal-448]
+    paths: [.github/workflows/phase4-p1-rehearsal.yml]
+permissions: {}
+jobs:
+  persistence:
+    if: github.repository == 'Jseow008/ThePlayBook' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      packages: read
+    env:
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_APP_URL: https://127.0.0.1:3443
+      NEXT_PUBLIC_SITE_URL: https://127.0.0.1:3443
+      P1_APP_URL: https://127.0.0.1:3443
+      P1_CONTENT_ID: 11111111-1111-4111-8111-111111111111
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 22462fdc0055ca275e77fe04742a2ef9ff3ab53c
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Verify immutable candidate and prepare dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = 22462fdc0055ca275e77fe04742a2ef9ff3ab53c
+          test "$(git rev-parse 'HEAD^{tree}')" = 97e2962831ef3eb12d7cc2064b182724fe2dd183
+          npm ci --no-audit
+          sudo apt-get update -qq
+          sudo apt-get install -y redis-server python3-redis
+          npx playwright install --with-deps chromium
+      - name: Prepare disposable Supabase using pinned images
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'docker logout ghcr.io || true' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+          unset GHCR_TOKEN
+          node scripts/start-supabase-ci.mjs
+      - name: Configure local services and two-section test title
+        env:
+          SUPABASE_LOCAL: "1"
+        run: |
+          set -euo pipefail
+          node scripts/configure-ci-snapshot-worker.mjs
+          node --input-type=module <<'NODE'
+          import {execFileSync} from 'node:child_process'
+          import {randomBytes} from 'node:crypto'
+          import {appendFileSync} from 'node:fs'
+          import {createClient} from '@supabase/supabase-js'
+          import assert from 'node:assert/strict'
+          const cfg=JSON.parse(execFileSync('npx',['supabase','status','-o','json'],{encoding:'utf8'}))
+          assert.equal(cfg.API_URL,'http://127.0.0.1:54321')
+          const key=()=>randomBytes(32).toString('hex')
+          const env={NEXT_PUBLIC_SUPABASE_URL:cfg.API_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY:cfg.ANON_KEY,SUPABASE_SERVICE_KEY:cfg.SERVICE_ROLE_KEY,
+            UPSTASH_REDIS_REST_URL:'https://127.0.0.1:18443',UPSTASH_REDIS_REST_TOKEN:key(),CATALOG_SEARCH_CURSOR_SECRET:key(),ANONYMOUS_ACTIVITY_SECRET:key(),
+            NOTES_REPLAY_KEYS:JSON.stringify({encryptionCurrent:'ci',fingerprintCurrent:'ci',encryption:{ci:key()},fingerprint:{ci:key()}})}
+          for(const [k,v] of Object.entries(env)){
+            assert.ok(v && !/[\r\n]/.test(v))
+            if(!k.endsWith('_URL'))console.log('::add-mask::'+v)
+            appendFileSync(process.env.GITHUB_ENV,k+'='+v+'\n')
+          }
+          const client=createClient(cfg.API_URL,cfg.SERVICE_ROLE_KEY,{auth:{persistSession:false}})
+          const {error}=await client.from('segment').insert({id:'33333333-3333-4333-8333-333333333333',item_id:process.env.P1_CONTENT_ID,order_index:1,title:'The second section',markdown_body:'Keep this section unread to verify progress in another browser.'})
+          if(error)throw error
+          NODE
+      - name: Compile exact release candidate
+        run: |
+          git diff --exit-code --stat
+          npm run build
+      - name: Test cross-session Library and mobile save without metered providers
+        run: |
+          set -euo pipefail
+          test -z "${OPENAI_API_KEY:-}${GEMINI_API_KEY:-}"
+          umask 077
+          export CERT="$RUNNER_TEMP/local.crt" KEY="$RUNNER_TEMP/local.key"
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj /CN=127.0.0.1 -addext subjectAltName=IP:127.0.0.1 -keyout "$KEY" -out "$CERT" 2>/dev/null
+          export NODE_EXTRA_CA_CERTS="$CERT"
+          redis-server --port 16379 --bind 127.0.0.1 --save "" --appendonly no --daemonize yes
+          cat > "$RUNNER_TEMP/rate.py" <<'PY'
+          import http.server, ssl, redis, os, json, base64
+          db=redis.Redis(host="127.0.0.1", port=16379)
+          assert db.ping()
+          def encode(x):
+              if isinstance(x,bytes): return base64.b64encode(x).decode()
+              if isinstance(x,(list,tuple)): return [encode(i) for i in x]
+              return x
+          class Handler(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  if self.headers.get('Authorization')!='Bearer '+os.environ['UPSTASH_REDIS_REST_TOKEN']:
+                      return self.send_error(401)
+                  payload=json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+                  batch=isinstance(payload[0],list)
+                  pipeline=db.pipeline(transaction=self.path=='/multi-exec')
+                  for cmd in (payload if batch else [payload]):
+                      assert cmd[0].lower() in ['eval','evalsha','script','get','set','hget','hset','hincrby','incr','incrby','expire','expireat','pexpire','pexpireat','ttl','pttl','del','zadd','zincrby','zremrangebyscore','sadd','pfadd','hgetall','exists','mget','hscan','time','hmget']
+                      pipeline.execute_command(*cmd)
+                  result=[{'error':'NOSCRIPT No matching script. Please use EVAL.'} if isinstance(x,redis.exceptions.NoScriptError) else {'error':str(x)} if isinstance(x,Exception) else {'result':encode(x)} for x in pipeline.execute(raise_on_error=False)]
+                  reply=json.dumps(result if batch else result[0]).encode()
+                  self.send_response(200)
+                  self.send_header('Content-Type','application/json')
+                  self.end_headers()
+                  self.wfile.write(reply)
+              def log_message(self,*args): pass
+          server=http.server.ThreadingHTTPServer(('127.0.0.1',18443),Handler)
+          ctx=ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+          ctx.load_cert_chain(os.environ['CERT'],os.environ['KEY'])
+          server.socket=ctx.wrap_socket(server.socket,server_side=True)
+          server.serve_forever()
+          PY
+          /usr/bin/python3 "$RUNNER_TEMP/rate.py" &
+          bridge=$!
+          node scripts/compiled-test-https.mjs &
+          proxy=$!
+          node_modules/.bin/next start --hostname 127.0.0.1 --port 3100 > "$RUNNER_TEMP/app.log" 2>&1 &
+          app=$!
+          trap 'kill "$app" "$proxy" "$bridge" || true' EXIT
+          curl -kfsS --retry 15 --retry-connrefused --retry-delay 1 "$P1_APP_URL/window.svg" >/dev/null
+          # Run the first journey verbatim with a loopback certificate. Independently
+          # probe the mobile save. Do not assert a provider-backed result here.
+          python3 - <<'PY'
+          from pathlib import Path
+          src=Path('scripts/verification/p1-release.mjs').read_text()
+          src=src.replace('baseURL: origin,','baseURL: origin, ignoreHTTPSErrors: true,')
+          src=src.replace('return { page: await context.newPage(), client };',"""const page = await context.newPage()
+              page.on('response', res => {
+                  const p = new URL(res.url()).pathname
+                  if (p.startsWith('/api/')) console.log('HTTP', res.request().method(), p, res.status())
+              })
+              return {page, client};""")
+          first=src[:src.index('    await waitForIndex(client);')]
+          save=src[src.index('    await page.route('):src.rindex('    await waitForIndex(client);')]
+          end=src[src.index('\n} finally {'):]
+          Path('p1-offline.mjs').write_text(first+save+"""
+              console.log('PARTIAL Mobile Notes Save returned',save.status(),'and rendered the edited note under HTTP 429. Send and indexing still require providers.')
+          """+end+"""\nconsole.log('Temporary account cleanup completed')\n""")
+          PY
+          timeout 180 node p1-offline.mjs
+
