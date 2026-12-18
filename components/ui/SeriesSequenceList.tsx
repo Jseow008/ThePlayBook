@@ -105,7 +105,7 @@ export function SeriesSequenceList({ items, showItemAuthors = false }: SeriesSeq
                             {isExpanded ? (
                                 <div
                                     id={panelId}
-                                    className="mt-4 border-t border-border/50 pt-4"
+                                    className="mt-4 border-t app-divider pt-4"
                                 >
                                     {hook ? (
                                         <p className="text-sm leading-7 text-muted-foreground whitespace-pre-line sm:text-base">

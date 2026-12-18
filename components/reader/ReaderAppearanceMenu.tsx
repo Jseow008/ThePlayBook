@@ -130,7 +130,7 @@ export function ReaderAppearanceMenu({ surface, settings }: {
     };
 
     const menuContent = (
-        <div className="space-y-4">
+        <div className={cn("space-y-4", surface !== "demo" && readerTheme === "dark" && "app-appearance")}>
             {/* Theme Selection */}
             <div className="space-y-2">
                 <span id={themeLabelId} className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">

@@ -52,10 +52,7 @@ async function resolveReadPath(page: Page) {
 }
 
 function visibleNotesSearchInput(page: Page) {
-    const viewport = page.viewportSize();
-    const inputs = page.getByPlaceholder('Search notes, highlights, sources, sections');
-
-    return viewport && viewport.width >= 1024 ? inputs.nth(1) : inputs.first();
+    return page.getByRole('textbox', { name: 'Search notes, highlights, sources, sections', exact: true });
 }
 
 test.describe('responsive authenticated high-risk surfaces', () => {

@@ -66,6 +66,21 @@ test.describe('reduced motion browser behavior', () => {
         await page.emulateMedia({ reducedMotion: 'reduce' });
     });
 
+    test('keeps Search choices and keyboard focus visible without transitions', async ({ page }) => {
+        await page.goto('/search?type=podcast');
+        const field = page.getByRole('searchbox', { name: 'Search content' });
+        const chip = page.getByRole('link', { name: 'Podcast', exact: true });
+        await expectNoAnimatedTransition(field);
+        await expectNoAnimatedTransition(chip);
+        await expect(chip).toHaveAttribute('aria-current', 'true');
+        await field.focus();
+        await page.keyboard.press('Tab');
+        const inside = page.getByRole('checkbox', { name: 'Search inside summaries' });
+        await expect(inside).toBeFocused();
+        await expect(inside).toHaveCSS('outline-color', 'rgb(227, 188, 122)');
+        await expectNoDocumentHorizontalScroll(page);
+    });
+
     test('browse cards keep controls usable without decorative hover motion', async ({ page }) => {
         const guard = installResponsiveErrorGuard(page);
 

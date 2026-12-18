@@ -75,9 +75,9 @@ export function MobileBottomNav({ compact = false }: { compact?: boolean }) {
                                     ? `Library, ${totalLibraryItems} ${totalLibraryItems === 1 ? "item" : "items"}`
                                     : undefined}
                                 className={cn(
-                                    "focus-ring relative flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-full px-1 transition-[background-color,color,box-shadow] duration-200",
+                                    "app-focus relative flex h-full min-w-0 flex-col items-center justify-center gap-1 rounded-full px-1 transition-[background-color,color,box-shadow] duration-200",
                                     isActive
-                                        ? "bg-white/[0.11] text-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_10px_24px_-18px_rgba(0,0,0,0.85)]"
+                                        ? "bg-selection-surface text-selection-ink shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_10px_24px_-18px_rgba(0,0,0,0.85)]"
                                         : "text-muted-foreground hover:bg-white/[0.08] hover:text-foreground"
                                 )}
                             >

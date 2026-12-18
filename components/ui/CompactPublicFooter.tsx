@@ -12,7 +12,7 @@ const FOOTER_LINKS = [
 
 export function CompactPublicFooter() {
     return (
-        <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t border-border/40 pt-8 text-sm text-muted-foreground sm:flex-row">
+        <div className="mt-16 flex flex-col items-center justify-between gap-4 border-t app-divider pt-8 text-sm text-muted-foreground sm:flex-row">
             <span>&copy; {new Date().getFullYear()} {APP_NAME}</span>
             <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
                 {FOOTER_LINKS.map((link) => (

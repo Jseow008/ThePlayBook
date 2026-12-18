@@ -70,7 +70,7 @@ export function SearchTopicSelect({ query, type, sort, value = "", options, vari
                         router.push(href);
                     });
                 }}
-                className={`${isAllTopics ? "h-11 min-w-0" : "h-9"} w-full appearance-none rounded-full border border-border bg-secondary/30 pl-4 pr-10 text-sm font-medium text-foreground transition-colors hover:bg-secondary/50 focus:outline-none focus:ring-2 focus:ring-primary`}
+                className={`${isAllTopics ? "h-11 min-w-0" : "h-9"} w-full appearance-none rounded-full border app-focus pl-4 pr-10 text-sm font-medium transition-colors ${value ? "app-choice" : "app-field bg-secondary/30 text-foreground hover:bg-secondary/50"}`}
             >
                 <option value="">{isAllTopics ? "All topics" : "More topics"}</option>
                 {options.map((option) => (

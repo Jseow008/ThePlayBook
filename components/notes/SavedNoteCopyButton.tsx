@@ -38,7 +38,7 @@ export function SavedNoteCopyButton({ item, passageHref }: SavedNoteCopyButtonPr
             aria-busy={isCopying}
             aria-label="Copy with source"
             title="Copy saved quotation, note and source"
-            className="inline-flex size-9 items-center justify-center rounded-md p-2 text-muted-foreground/80 transition-colors hover:bg-background/40 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-wait disabled:opacity-60"
+            className="inline-flex size-9 items-center justify-center rounded-md p-2 text-muted-foreground transition-colors hover:bg-background/40 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-wait disabled:opacity-60"
         >
             {isCopying ? <Loader2 aria-hidden="true" className="size-4 animate-spin" /> : <Copy aria-hidden="true" className="size-4" />}
         </button>

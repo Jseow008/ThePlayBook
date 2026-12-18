@@ -77,7 +77,10 @@ describe("LibrarySearchShell", () => {
     it("finds title or author across views and shows every applicable status", () => {
         const { rerender } = render(<LibrarySearchShell><p>Saved view</p></LibrarySearchShell>);
 
-        fireEvent.change(screen.getByRole("searchbox", { name: "Search your entire library" }), {
+        const search = screen.getByRole("searchbox", { name: "Search your entire library" });
+        expect(search).toHaveAttribute("placeholder", "Title or author");
+        expect(search).toHaveAccessibleDescription("Search by title or author");
+        fireEvent.change(search, {
             target: { value: "Alex" },
         });
         // Next's native History API integration updates useSearchParams.

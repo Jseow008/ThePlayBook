@@ -1,5 +1,6 @@
 "use client";
 
+import { navigateMenu } from "./menu-keyboard";
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Copy, Instagram, Loader2, Send, Share2 } from "lucide-react";
@@ -326,13 +327,14 @@ export function ContentShareMenu({
                     <div
                         ref={panelRef}
                         role="menu"
+                        onKeyDown={navigateMenu}
                         aria-label="Share"
                         aria-describedby={destinationId}
                         tabIndex={-1}
                         style={isCompactReaderControls ? undefined : position}
                         className={cn(
                             themeClassName,
-                            "fixed overflow-y-auto bg-card text-foreground",
+                            "app-popover fixed overflow-y-auto bg-card text-foreground",
                             isCompactReaderControls
                                 ? "inset-x-0 bottom-0 max-h-[90dvh] w-full rounded-t-2xl border-t border-border px-3 pb-[calc(3.75rem+var(--safe-area-bottom))] pt-3 shadow-[0_-8px_30px_rgba(0,0,0,0.12)] animate-in slide-in-from-bottom-full duration-300 motion-reduce:animate-none motion-reduce:transition-none"
                                 : "max-h-[calc(100dvh-2rem)] w-52 rounded-xl border border-border p-1.5 shadow-2xl animate-fade-in origin-top-right",

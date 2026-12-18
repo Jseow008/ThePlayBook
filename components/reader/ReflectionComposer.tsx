@@ -237,7 +237,7 @@ export function ReflectionComposer({
                     )}
                 >
                     <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-white/14 sm:hidden" />
-                    <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/8 px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
+                    <div className="flex shrink-0 items-start justify-between gap-4 border-b reader-divider border-white/8 px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
                         <div className="min-w-0">
                             <div className="flex items-center gap-2 text-primary">
                                 <Lightbulb className="size-4" aria-hidden="true" />
@@ -272,7 +272,7 @@ export function ReflectionComposer({
                             }}
                             maxLength={REFLECTION_MAX_LENGTH}
                             placeholder="A few sentences is enough."
-                            className="mt-4 min-h-40 w-full resize-none rounded-2xl border border-white/10 bg-card/35 px-4 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground/65 focus:outline-none focus:ring-2 focus:ring-primary"
+                            className="note-input mt-4 min-h-40 w-full resize-none rounded-2xl border border-white/10 bg-card/35 px-4 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground/65 focus:outline-none focus:ring-2 focus:ring-primary"
                         />
                         <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
                             <span>Private to you</span>
@@ -298,7 +298,7 @@ export function ReflectionComposer({
                         )}
                     </div>
 
-                    <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t border-white/8 bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
+                    <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t reader-divider border-white/8 bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
                         <div className="flex flex-wrap items-center gap-2">
                             {existingReflection ? (
                                 <button

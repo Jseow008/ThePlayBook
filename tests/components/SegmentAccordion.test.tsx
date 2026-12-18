@@ -292,6 +292,16 @@ describe.each([false, true])('SegmentAccordion (reducedMotion=%s)', (reducedMoti
         expect(defaultProps.onSegmentComplete).not.toHaveBeenCalled();
     });
 
+    it('reserves the selection treatment for unfinished sections outside narration', () => {
+        const { rerender } = render(<SegmentAccordion {...defaultProps} expandedSegmentId="seg-2" />);
+        expect(screen.getByText('02')).toHaveClass('expanded-section-number');
+        rerender(<SegmentAccordion {...defaultProps} expandedSegmentId="seg-2" activeNarratedSegmentId="seg-2" />);
+        expect(screen.getByText('02')).not.toHaveClass('expanded-section-number');
+        rerender(<SegmentAccordion {...defaultProps} expandedSegmentId="seg-1" />);
+        expect(screen.getByText('01')).not.toHaveClass('expanded-section-number');
+        expect(screen.getByText('02')).not.toHaveClass('expanded-section-number');
+    });
+
     it('supports externally controlled expanded segments', () => {
         const { container } = render(
             <SegmentAccordion

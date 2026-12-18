@@ -32,6 +32,7 @@ const navItems = [
     { icon: CrosshairIcon, label: "Focus", href: "/focus" },
 ];
 
+const activeRouteClass = "text-foreground bg-selection-surface border-l-4 app-route-marker hover:bg-selection-surface";
 const notesItem = { icon: NotebookIcon, label: "Notes", href: "/notes" };
 
 export function NetfluxSidebar() {
@@ -136,14 +137,14 @@ export function NetfluxSidebar() {
             onFocusCapture={handleFocusCapture}
             onBlurCapture={handleBlurCapture}
             className={cn(
-                "fixed left-0 top-0 bottom-0 z-50 bg-background/95 backdrop-blur-md border-r border-border transition-all duration-300 hidden lg:flex flex-col",
+                "fixed left-0 top-0 bottom-0 z-50 bg-background/95 backdrop-blur-md border-r app-divider transition-all duration-300 hidden lg:flex flex-col",
                 isExpanded ? "w-56" : "w-16"
             )}
         >
             <Link prefetch={false}
                 href="/browse"
                 aria-label="Browse Netflux"
-                className="flex h-16 shrink-0 items-center overflow-hidden border-b border-border px-3.5"
+                className="flex h-16 shrink-0 items-center overflow-hidden border-b app-divider app-focus-inset px-3.5"
             >
                 <Logo variant={isExpanded ? "wordmark" : "symbol"} height={32} priority />
             </Link>
@@ -158,18 +159,19 @@ export function NetfluxSidebar() {
                                 <Link prefetch={false}
                                     href={item.href}
                                     title={!isExpanded ? item.label : undefined}
+                                    aria-current={isActive ? "page" : undefined}
                                     className={cn(
-                                        "flex items-center h-12 px-4 transition-colors",
+                                        "flex items-center h-12 px-4 app-focus-inset transition-colors",
                                         isExpanded ? "justify-start gap-3" : "justify-center",
                                         isActive
-                                            ? "text-foreground bg-accent border-l-4 border-primary"
+                                            ? activeRouteClass
                                             : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                                     )}
                                 >
                                     <item.icon
                                         className={cn(
                                             "size-5 flex-shrink-0",
-                                            isActive && "text-primary"
+                                            isActive && "text-selection-ink"
                                         )}
                                         weight="duotone"
                                     />
@@ -188,7 +190,7 @@ export function NetfluxSidebar() {
                 </ul>
 
                 {/* Divider */}
-                <div className="my-4 mx-4 border-t border-border" />
+                <div className="my-4 mx-4 border-t app-divider" />
 
                 {/* Library Section */}
                 <div className="space-y-1">
@@ -212,13 +214,13 @@ export function NetfluxSidebar() {
                             setIsLibraryOpen(!wasOpen);
                         }}
                         className={cn(
-                            "w-full flex items-center h-12 px-4 transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50",
+                            "w-full flex items-center h-12 px-4 app-focus-inset transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50",
                             isExpanded ? "justify-start gap-3" : "justify-center",
-                            isLibrarySectionActive && "text-foreground bg-accent border-l-4 border-primary"
+                            isLibrarySectionActive && activeRouteClass
                         )}
                     >
                         <div className="pointer-events-none relative flex-shrink-0">
-                            <BooksIcon className="size-5" weight="duotone" />
+                            <BooksIcon className={cn("size-5", isLibrarySectionActive && "text-selection-ink")} weight="duotone" />
                             {!isExpanded && showLibraryBadge && (
                                 <span aria-hidden="true" className="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 flex items-center justify-center bg-primary text-primary-foreground text-[10px] font-bold rounded-full px-1">
                                     {totalLibraryItems > 9 ? "9+" : totalLibraryItems}
@@ -246,10 +248,11 @@ export function NetfluxSidebar() {
                             {/* Saved */}
                             <Link prefetch={false}
                                 href="/library/my-list"
+                                aria-current={pathname === "/library/my-list" ? "page" : undefined}
                                 className={cn(
-                                    "flex items-center h-10 px-4 transition-colors rounded-md",
+                                    "flex items-center h-10 px-4 app-focus-inset transition-colors rounded-md",
                                     pathname === "/library/my-list"
-                                        ? "text-foreground bg-accent"
+                                        ? "text-selection-ink bg-selection-surface"
                                         : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                                 )}
                             >
@@ -265,10 +268,11 @@ export function NetfluxSidebar() {
                             {/* Continue Reading */}
                             <Link prefetch={false}
                                 href="/library/reading"
+                                aria-current={pathname === "/library/reading" ? "page" : undefined}
                                 className={cn(
-                                    "flex items-center h-10 px-4 transition-colors rounded-md",
+                                    "flex items-center h-10 px-4 app-focus-inset transition-colors rounded-md",
                                     pathname === "/library/reading"
-                                        ? "text-foreground bg-accent"
+                                        ? "text-selection-ink bg-selection-surface"
                                         : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                                 )}
                             >
@@ -284,10 +288,11 @@ export function NetfluxSidebar() {
                             {/* Completed */}
                             <Link prefetch={false}
                                 href="/library/completed"
+                                aria-current={pathname === "/library/completed" ? "page" : undefined}
                                 className={cn(
-                                    "flex items-center h-10 px-4 transition-colors rounded-md",
+                                    "flex items-center h-10 px-4 app-focus-inset transition-colors rounded-md",
                                     pathname === "/library/completed"
-                                        ? "text-foreground bg-accent"
+                                        ? "text-selection-ink bg-selection-surface"
                                         : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                                 )}
                             >
@@ -307,16 +312,17 @@ export function NetfluxSidebar() {
                     <ProtectedNavLink prefetch={false}
                         href={notesItem.href}
                         title={!isExpanded ? notesItem.label : undefined}
+                        aria-current={isNotesSectionActive ? "page" : undefined}
                         className={cn(
-                            "flex items-center h-12 px-4 transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50",
+                            "flex items-center h-12 px-4 app-focus-inset transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50",
                             isExpanded ? "justify-start gap-3" : "justify-center",
-                            isNotesSectionActive && "text-foreground bg-accent border-l-4 border-primary"
+                            isNotesSectionActive && activeRouteClass
                         )}
                     >
                         <notesItem.icon
                             className={cn(
                                 "size-5 flex-shrink-0",
-                                isNotesSectionActive && "text-primary"
+                                isNotesSectionActive && "text-selection-ink"
                             )}
                             weight="duotone"
                         />
@@ -331,18 +337,19 @@ export function NetfluxSidebar() {
                     </ProtectedNavLink>
                 </div>
 
-                <div className="mt-4 mx-4 border-t border-border" />
+                <div className="mt-4 mx-4 border-t app-divider" />
 
                 <div className="space-y-1 pt-4">
                     {isExpanded ? (
                         <button
+                            aria-expanded={isAskOpen}
                             onClick={() => setIsAskOpen(!isAskOpen)}
                             className={cn(
-                                "w-full flex items-center h-12 px-4 transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50 justify-start gap-3",
-                                isAskSectionActive && "text-foreground bg-accent border-l-4 border-primary"
+                                "w-full flex items-center h-12 px-4 app-focus-inset transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50 justify-start gap-3",
+                                isAskSectionActive && activeRouteClass
                             )}
                         >
-                            <ChatCircleDotsIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-primary")} weight="duotone" />
+                            <ChatCircleDotsIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-selection-ink")} weight="duotone" />
                             <span className="text-sm font-medium whitespace-nowrap flex-1 text-left">
                                 Ask
                             </span>
@@ -357,12 +364,13 @@ export function NetfluxSidebar() {
                         <ProtectedNavLink prefetch={false}
                             href="/ask"
                             title="Ask"
+                            aria-current={isAskSectionActive ? "page" : undefined}
                             className={cn(
-                                "w-full flex items-center h-12 px-4 transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50 justify-center",
-                                isAskSectionActive && "text-foreground bg-accent border-l-4 border-primary"
+                                "w-full flex items-center h-12 px-4 app-focus-inset transition-colors text-muted-foreground hover:text-foreground hover:bg-accent/50 justify-center",
+                                isAskSectionActive && activeRouteClass
                             )}
                         >
-                            <ChatCircleDotsIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-primary")} weight="duotone" />
+                            <ChatCircleDotsIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-selection-ink")} weight="duotone" />
                         </ProtectedNavLink>
                     )}
 
@@ -370,10 +378,11 @@ export function NetfluxSidebar() {
                         <div className="ml-4 space-y-1">
                             <ProtectedNavLink prefetch={false}
                                 href="/ask"
+                                aria-current={isAskMyLibraryActive ? "page" : undefined}
                                 className={cn(
-                                    "flex items-center h-10 px-4 transition-colors rounded-md",
+                                    "flex items-center h-10 px-4 app-focus-inset transition-colors rounded-md",
                                     isAskMyLibraryActive
-                                        ? "text-foreground bg-accent"
+                                        ? "text-selection-ink bg-selection-surface"
                                         : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                                 )}
                             >
@@ -383,10 +392,11 @@ export function NetfluxSidebar() {
 
                             <ProtectedNavLink prefetch={false}
                                 href="/notes?ask=1"
+                                aria-current={isAskTheseNotesActive ? "page" : undefined}
                                 className={cn(
-                                    "flex items-center h-10 px-4 transition-colors rounded-md",
+                                    "flex items-center h-10 px-4 app-focus-inset transition-colors rounded-md",
                                     isAskTheseNotesActive
-                                        ? "text-foreground bg-accent"
+                                        ? "text-selection-ink bg-selection-surface"
                                         : "text-muted-foreground hover:text-foreground hover:bg-accent/50"
                                 )}
                             >

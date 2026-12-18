@@ -150,6 +150,14 @@ function TypeFilterPills({
         <div
             role="group"
             aria-label="Filter saved items by type"
+            onFocus={({ currentTarget: row, target }) => {
+                if (row.scrollWidth <= row.clientWidth) return;
+                // Reveal the whole pill without moving the page or its sticky header.
+                const bounds = row.getBoundingClientRect();
+                const pill = target.getBoundingClientRect();
+                if (pill.right > bounds.right) row.scrollLeft += Math.ceil(pill.right - bounds.right);
+                else if (pill.left < bounds.left) row.scrollLeft -= Math.ceil(bounds.left - pill.left);
+            }}
             className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
             {TYPE_FILTER_OPTIONS.map((option) => {
@@ -162,9 +170,9 @@ function TypeFilterPills({
                         onClick={() => onChange(option.value)}
                         aria-pressed={isSelected}
                         className={cn(
-                            "inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-primary",
+                            "inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors app-focus-inset",
                             isSelected
-                                ? "border-primary/30 bg-primary/15 text-primary"
+                                ? "app-choice"
                                 : "border-white/10 bg-card/35 text-foreground/78 hover:bg-card/55 hover:text-foreground"
                         )}
                     >
@@ -330,7 +338,7 @@ function HighlightListItem({
                     {href ? (
                         <Link
                             href={href}
-                            className="min-w-0 flex-1 rounded-xl px-3 py-2 transition-colors hover:bg-background/35 focus:outline-none focus:ring-2 focus:ring-primary"
+                            className="min-w-0 flex-1 rounded-xl px-3 py-2 transition-colors hover:bg-background/35 app-focus"
                             aria-label={`${itemType} from ${segmentTitle || item.content_item?.title || "saved passage"}`}
                         >
                             <div className="flex items-start gap-3">
@@ -377,7 +385,7 @@ function HighlightListItem({
 
                             {noteText && (
                                 <div className="mt-4 rounded-xl border border-white/8 bg-card/45 px-3.5 py-3">
-                                    <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+                                    <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                         Your note
                                     </p>
                                     <p className="mt-1.5 line-clamp-4 max-w-3xl text-[0.88rem] leading-6 text-foreground/90">
@@ -410,7 +418,7 @@ function HighlightListItem({
                             </p>
                             {noteText && (
                                 <div className="mt-4 rounded-xl border border-white/8 bg-card/45 px-3.5 py-3">
-                                    <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+                                    <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                         Your note
                                     </p>
                                     <p className="mt-1.5 line-clamp-4 max-w-3xl text-[0.88rem] leading-6 text-foreground/90">
@@ -421,11 +429,11 @@ function HighlightListItem({
                         </div>
                     )}
 
-                    <div className="mx-3 mt-2 flex flex-wrap items-center gap-1 border-t border-white/8 pt-2 sm:gap-1.5">
+                    <div className="mx-3 mt-2 flex flex-wrap items-center gap-1 border-t app-divider pt-2 sm:gap-1.5">
                         {href && (
                             <Link
                                 href={href}
-                                className="mr-auto inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium text-foreground/90 transition-colors hover:bg-background/40 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                                className="mr-auto inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium text-foreground/90 transition-colors hover:bg-background/40 hover:text-foreground app-focus"
                             >
                                 {item.source_replaced ? "View source" : "Open passage"}
                                 <ExternalLink aria-hidden="true" className="size-4" />
@@ -435,7 +443,7 @@ function HighlightListItem({
                             <button
                                 type="button"
                                 onClick={() => onEdit(item)}
-                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-card/35 px-2.5 py-1.5 text-[0.72rem] font-medium text-foreground/85 transition-colors hover:bg-card/55 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-card/35 px-2.5 py-1.5 text-[0.72rem] font-medium text-foreground/85 transition-colors hover:bg-card/55 hover:text-foreground app-focus"
                                 aria-label={noteText ? "Edit note" : "Add note"}
                             >
                                 <Edit3 className="size-3.5" />
@@ -450,7 +458,7 @@ function HighlightListItem({
                                     "rounded-md p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60",
                                     isDeleteArmed
                                         ? "bg-destructive/12 text-destructive hover:bg-destructive/18"
-                                        : "text-muted-foreground/80 hover:bg-destructive/10 hover:text-destructive"
+                                        : "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                                 )}
                                 aria-label={isDeleteArmed ? `Confirm delete ${itemType.toLowerCase()}` : `Delete ${itemType.toLowerCase()}`}
                                 title={isDeleteArmed ? `Click again to delete this ${itemType.toLowerCase()}` : `Delete ${itemType.toLowerCase()}`}
@@ -512,7 +520,7 @@ function ReflectionListItem({
                 </div>
             </div>
             <div className="mt-4 rounded-xl border border-white/8 bg-card/45 px-3.5 py-3">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                     Your reflection
                 </p>
                 <p className="mt-1.5 max-w-3xl text-[0.88rem] leading-6 text-foreground/92">{item.reflection_text}</p>
@@ -525,7 +533,7 @@ function ReflectionListItem({
             <div aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-primary" />
             <div className="flex items-start gap-2 p-3 sm:p-4">
                 {href ? (
-                    <Link href={href} className="min-w-0 flex-1 rounded-xl px-3 py-2 transition-colors hover:bg-background/35 focus:outline-none focus:ring-2 focus:ring-primary" aria-label={`Open reflection for ${item.content_item?.title || "this read"}`}>
+                    <Link href={href} className="min-w-0 flex-1 rounded-xl px-3 py-2 transition-colors hover:bg-background/35 app-focus" aria-label={`Open reflection for ${item.content_item?.title || "this read"}`}>
                         {content}
                     </Link>
                 ) : <div className="min-w-0 flex-1 px-3 py-2">{content}</div>}
@@ -533,14 +541,14 @@ function ReflectionListItem({
                     <button
                         type="button"
                         onClick={() => onEdit(item)}
-                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-card/35 px-2.5 py-1.5 text-[0.72rem] font-medium text-foreground/85 transition-colors hover:bg-card/55 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                        className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-card/35 px-2.5 py-1.5 text-[0.72rem] font-medium text-foreground/85 transition-colors hover:bg-card/55 hover:text-foreground app-focus"
                         aria-label="Edit reflection"
                     >
                         <Edit3 className="size-3.5" />
                         <span>Edit</span>
                     </button>
                     {href && (
-                    <Link href={href} className="mt-0.5 rounded-md p-2 text-muted-foreground/80 transition-colors hover:bg-background/40 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary" aria-label="Open reflection in reader">
+                    <Link href={href} className="mt-0.5 rounded-md p-2 text-muted-foreground transition-colors hover:bg-background/40 hover:text-foreground app-focus" aria-label="Open reflection in reader">
                         <ExternalLink className="size-4" />
                     </Link>
                     )}
@@ -552,7 +560,7 @@ function ReflectionListItem({
                             "rounded-md p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60",
                             isDeleteArmed
                                 ? "bg-destructive/12 text-destructive hover:bg-destructive/18"
-                                : "text-muted-foreground/80 hover:bg-destructive/10 hover:text-destructive"
+                                : "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                         )}
                         aria-label={isDeleteArmed ? "Confirm delete reflection" : "Delete reflection"}
                         title={isDeleteArmed ? "Click again to delete this reflection" : "Delete reflection"}
@@ -637,9 +645,9 @@ function NoteEditorOverlay({
                 >
                     <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-white/14 sm:hidden" />
 
-                    <div className="flex items-start justify-between gap-4 border-b border-white/8 px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
+                    <div className="flex items-start justify-between gap-4 border-b app-divider px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
                         <div className="min-w-0">
-                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground/75">
+                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
                                 {isExistingNote ? "Edit note" : "Add note"}
                             </p>
                             <h2
@@ -656,7 +664,7 @@ function NoteEditorOverlay({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground app-focus"
                             aria-label="Close note editor"
                         >
                             <X className="size-4" />
@@ -665,7 +673,7 @@ function NoteEditorOverlay({
 
                     <div className="flex max-h-[78vh] flex-col gap-5 overflow-y-auto px-5 py-5 sm:px-6">
                         <div className={cn("rounded-2xl border bg-card/40 p-4", colorClasses.border)}>
-                            <p className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/72">
+                            <p className="text-[0.7rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                 Highlight
                             </p>
                             <p className="mt-2 text-[0.96rem] leading-7 text-foreground/92 italic">
@@ -675,7 +683,7 @@ function NoteEditorOverlay({
 
                         <div>
                             <div className="flex items-center justify-between gap-3">
-                                <p className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+                                <p className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                     Highlight color
                                 </p>
                                 <span className="text-xs text-muted-foreground">
@@ -690,7 +698,7 @@ function NoteEditorOverlay({
                                         type="button"
                                         onClick={() => onDraftColorChange(color)}
                                         className={cn(
-                                            "flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition-colors focus:outline-none focus:ring-2 focus:ring-primary",
+                                            "flex items-center gap-2 rounded-full border px-3 py-2 text-sm transition-colors app-focus",
                                             draftColor === color
                                                 ? "border-white/20 bg-card/70 text-foreground"
                                                 : "border-white/10 bg-card/35 text-muted-foreground hover:bg-card/50 hover:text-foreground",
@@ -713,7 +721,7 @@ function NoteEditorOverlay({
                             <div className="flex items-center justify-between gap-3">
                                 <label
                                     htmlFor="note-editor-textarea"
-                                    className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80"
+                                    className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground"
                                 >
                                     Your note
                                 </label>
@@ -734,12 +742,12 @@ function NoteEditorOverlay({
                                 value={draftNote}
                                 onChange={(event) => onDraftNoteChange(event.target.value)}
                                 placeholder="Capture what matters about this passage."
-                                className="mt-3 min-h-40 w-full rounded-2xl border border-white/10 bg-card/35 px-4 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground/65 focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                                className="mt-3 min-h-40 w-full rounded-2xl border app-field bg-card/35 px-4 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground app-focus resize-none"
                             />
                         </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-3 border-t border-white/8 bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
+                    <div className="flex items-center justify-between gap-3 border-t app-divider bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
                         <button
                             type="button"
                             onClick={onCancel}
@@ -816,9 +824,9 @@ function ReflectionEditorOverlay({
                     className="relative flex w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-white/10 bg-background/96 shadow-[0_-20px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:rounded-[1.75rem]"
                 >
                     <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-white/14 sm:hidden" />
-                    <div className="flex items-start justify-between gap-4 border-b border-white/8 px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
+                    <div className="flex items-start justify-between gap-4 border-b app-divider px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
                         <div className="min-w-0">
-                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground/75">Edit reflection</p>
+                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-muted-foreground">Edit reflection</p>
                             <h2 id="reflection-editor-title" className="mt-1 line-clamp-1 text-lg font-semibold text-foreground">
                                 {item.content_item?.title || "Saved reflection"}
                             </h2>
@@ -827,7 +835,7 @@ function ReflectionEditorOverlay({
                         <button
                             type="button"
                             onClick={onClose}
-                            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground app-focus"
                             aria-label="Close reflection editor"
                         >
                             <X className="size-4" />
@@ -836,7 +844,7 @@ function ReflectionEditorOverlay({
                     <div className="flex max-h-[78vh] flex-col gap-5 overflow-y-auto px-5 py-5 sm:px-6">
                         <div>
                             <div className="flex items-center justify-between gap-3">
-                                <label htmlFor="reflection-editor-textarea" className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/80">
+                                <label htmlFor="reflection-editor-textarea" className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                     Your reflection
                                 </label>
                                 <span className="text-xs text-muted-foreground">{draftReflection.length} / 1,000</span>
@@ -847,11 +855,11 @@ function ReflectionEditorOverlay({
                                 value={draftReflection}
                                 onChange={(event) => onDraftChange(event.target.value)}
                                 maxLength={1_000}
-                                className="mt-3 min-h-40 w-full resize-none rounded-2xl border border-white/10 bg-card/35 px-4 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground/65 focus:outline-none focus:ring-2 focus:ring-primary"
+                                className="mt-3 min-h-40 w-full resize-none rounded-2xl border app-field bg-card/35 px-4 py-3 text-sm leading-6 text-foreground placeholder:text-muted-foreground app-focus"
                             />
                         </div>
                     </div>
-                    <div className="flex items-center justify-between gap-3 border-t border-white/8 bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
+                    <div className="flex items-center justify-between gap-3 border-t app-divider bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
                         <button type="button" onClick={onClose} className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/10 px-4 py-2 text-sm font-medium text-foreground/84 transition-colors hover:bg-card/50 hover:text-foreground">
                             Cancel
                         </button>
@@ -1520,9 +1528,9 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                             onClick={toggleAskPanel}
                             aria-pressed={isAskOpen}
                             className={cn(
-                                "hidden items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors lg:inline-flex",
+                                "app-focus hidden items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-colors lg:inline-flex",
                                 isAskOpen
-                                    ? "border-primary/30 bg-primary/15 text-primary hover:bg-primary/20"
+                                    ? "app-choice"
                                     : "border-primary/20 bg-primary/10 text-primary hover:bg-primary/15"
                             )}
                         >
@@ -1544,11 +1552,12 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                         <SearchBox
                                             searchIconClassName="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                                             type="text"
-                                            placeholder="Search notes, highlights, sources, sections"
+                                            aria-label="Search notes, highlights, sources, sections"
+                                            placeholder="Search notes"
                                             value={searchQuery}
                                             maxLength={160}
                                             onChange={(event) => setSearchQuery(event.target.value)}
-                                            className="h-10 w-full rounded-xl border border-white/10 bg-card/35 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none focus:ring-2 focus:ring-primary"
+                                            className="h-10 w-full rounded-xl border app-field bg-card/35 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground app-focus"
                                         />
                                     </label>
 
@@ -1568,9 +1577,9 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                                 onClick={toggleAskPanel}
                                                 aria-pressed={isAskOpen}
                                                 className={cn(
-                                                    "inline-flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 font-medium transition-colors",
+                                                    "app-focus inline-flex min-h-11 items-center gap-2 rounded-full border px-3 py-1.5 font-medium transition-colors",
                                                     isAskOpen
-                                                        ? "border-primary/30 bg-primary/15 text-primary hover:bg-primary/20"
+                                                        ? "app-choice"
                                                         : "border-white/10 bg-card/35 text-foreground/85 hover:bg-card/50 hover:text-foreground"
                                                 )}
                                             >
@@ -1612,13 +1621,13 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                     )}
 
                                     {isMobileFiltersExpanded && (
-                                        <div className="flex flex-col gap-2.5 border-t border-white/5 pt-2.5">
+                                        <div className="flex flex-col gap-2.5 border-t app-divider pt-2.5">
                                             <label className="relative">
                                                 <Filter className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                                 <select
                                                     value={selectedItem}
                                                     onChange={(event) => updateSelectedItem(event.target.value)}
-                                                    className="h-10 w-full appearance-none rounded-xl border border-white/10 bg-card/35 pl-9 pr-10 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                                                    className="h-10 w-full appearance-none rounded-xl border app-field bg-card/35 pl-9 pr-10 text-sm text-foreground app-focus"
                                                 >
                                                     <option value="all">All content</option>
                                                     {selectedItem !== DEFAULT_SELECTED_ITEM && !selectedItemTitle && (
@@ -1637,7 +1646,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                                 <select
                                                     value={sortBy}
                                                     onChange={(event) => updateSortBy(event.target.value as SortDirection)}
-                                                    className="h-10 w-full appearance-none rounded-xl border border-white/10 bg-card/35 px-4 pr-10 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                                                    className="h-10 w-full appearance-none rounded-xl border app-field bg-card/35 px-4 pr-10 text-sm text-foreground app-focus"
                                                 >
                                                     <option value="newest">Newest first</option>
                                                     <option value="oldest">Oldest first</option>
@@ -1651,7 +1660,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                                         value={selectedColor}
                                                         onChange={(event) => updateSelectedColor(event.target.value as ColorFilter)}
                                                         aria-label="Filter highlights by color"
-                                                        className="h-10 w-full appearance-none rounded-xl border border-white/10 bg-card/35 px-4 pr-10 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+                                                        className="h-10 w-full appearance-none rounded-xl border app-field bg-card/35 px-4 pr-10 text-sm text-foreground app-focus"
                                                     >
                                                         {COLOR_FILTER_OPTIONS.map((option) => (
                                                             <option key={option.value} value={option.value}>
@@ -1711,12 +1720,13 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                     <SearchBox
                                         searchIconClassName="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                                         type="text"
+                                        aria-label="Search notes, highlights, sources, sections"
                                         placeholder="Search notes, highlights, sources, sections"
                                         value={searchQuery}
                                         maxLength={160}
                                         onChange={(event) => setSearchQuery(event.target.value)}
                                         className={cn(
-                                            "w-full rounded-xl border border-white/10 bg-card/35 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground/70 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary",
+                                            "w-full rounded-xl border app-field bg-card/35 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground transition-all duration-200 app-focus",
                                             isFilterBarCompact ? "h-10" : "h-11"
                                         )}
                                     />
@@ -1737,7 +1747,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                             value={selectedItem}
                                             onChange={(event) => setSelectedItem(event.target.value)}
                                             className={cn(
-                                                "w-full appearance-none rounded-xl border border-white/10 bg-card/35 pl-9 pr-10 text-sm text-foreground transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary",
+                                                "w-full appearance-none rounded-xl border app-field bg-card/35 pl-9 pr-10 text-sm text-foreground transition-all duration-200 app-focus",
                                                 isFilterBarCompact ? "h-9" : "h-10"
                                             )}
                                         >
@@ -1759,7 +1769,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                             value={sortBy}
                                             onChange={(event) => setSortBy(event.target.value as SortDirection)}
                                             className={cn(
-                                                "w-full appearance-none rounded-xl border border-white/10 bg-card/35 px-4 pr-10 text-sm text-foreground transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary",
+                                                "w-full appearance-none rounded-xl border app-field bg-card/35 px-4 pr-10 text-sm text-foreground transition-all duration-200 app-focus",
                                                 isFilterBarCompact ? "h-9" : "h-10"
                                             )}
                                         >
@@ -1776,7 +1786,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                                 onChange={(event) => setSelectedColor(event.target.value as ColorFilter)}
                                                 aria-label="Filter highlights by color"
                                                 className={cn(
-                                                    "w-full appearance-none rounded-xl border border-white/10 bg-card/35 px-4 pr-10 text-sm text-foreground transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-primary",
+                                                    "w-full appearance-none rounded-xl border app-field bg-card/35 px-4 pr-10 text-sm text-foreground transition-all duration-200 app-focus",
                                                     isFilterBarCompact ? "h-9" : "h-10"
                                                 )}
                                             >
@@ -1792,7 +1802,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                 </div>
 
                                 <div className={cn(
-                                    "flex flex-col border-t border-white/5 transition-all duration-200",
+                                    "flex flex-col border-t app-divider transition-all duration-200",
                                     isFilterBarCompact ? "gap-2 pt-2.5" : "gap-3 pt-3"
                                 )}>
                                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">

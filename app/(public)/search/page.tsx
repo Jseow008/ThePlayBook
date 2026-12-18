@@ -117,7 +117,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
 
                 {/* Type Filters */}
                 <div className="mb-6 md:mb-8 lg:mb-5">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                         Type
                     </p>
                     <div className="flex flex-wrap justify-start gap-x-2 sm:gap-y-2">
@@ -137,8 +137,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                                             type: choice,
                                             sort: selectedSort,
                                         })}
-                                        className={`touch-target-44 px-3.5 md:px-4 py-1.5 rounded-full text-sm font-medium transition-all border ${isActive
-                                            ? "bg-primary text-primary-foreground border-primary"
+                                        className={`touch-target-44 px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${isActive
+                                            ? "app-choice"
                                             : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
                                             }`}
                                     >
@@ -151,7 +151,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 </div>
 
                 <div className="mb-6 md:mb-8 lg:mb-5">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                         Topics
                     </p>
                     <div className="sm:hidden">
@@ -174,8 +174,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                                 type: selectedTypeParam,
                                 sort: selectedSort,
                             })}
-                            className={`px-3.5 md:px-4 py-1.5 rounded-full text-sm font-medium transition-all border ${!selectedTopicLabel
-                                ? "bg-primary text-primary-foreground border-primary"
+                            className={`px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${!selectedTopicLabel
+                                ? "app-choice"
                                 : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
                                 }`}
                         >
@@ -198,8 +198,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                                         type: selectedTypeParam,
                                         sort: selectedSort,
                                     })}
-                                    className={`px-3.5 md:px-4 py-1.5 rounded-full text-sm font-medium transition-all border ${isActive
-                                        ? "bg-primary text-primary-foreground border-primary"
+                                    className={`px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${isActive
+                                        ? "app-choice"
                                         : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
                                         }`}
                                 >
@@ -221,8 +221,8 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 </div>
 
                 {!hasContentSearch ? (
-                    <div className="mb-6 border-b border-border pb-3 md:mb-8 lg:mb-5">
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground/80">
+                    <div className="mb-6 border-b app-divider pb-3 md:mb-8 lg:mb-5">
+                        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                             Sort by
                         </p>
                         <div className="flex items-center gap-2">
@@ -236,9 +236,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                                     sort: "recent",
                                 })}
                                 aria-current={selectedSort === "recent" ? "page" : undefined}
-                                className={`focus-ring rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                                className={`app-focus rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                                     selectedSort === "recent"
-                                        ? "bg-primary text-primary-foreground"
+                                        ? "app-choice app-choice-inset"
                                         : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
                                 }`}
                             >
@@ -254,9 +254,9 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                                     sort: "popular",
                                 })}
                                 aria-current={selectedSort === "popular" ? "page" : undefined}
-                                className={`focus-ring rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                                className={`app-focus rounded-full px-4 py-2 text-sm font-medium transition-colors ${
                                     selectedSort === "popular"
-                                        ? "bg-primary text-primary-foreground"
+                                        ? "app-choice app-choice-inset"
                                         : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
                                 }`}
                             >

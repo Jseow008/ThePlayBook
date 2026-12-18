@@ -70,11 +70,11 @@ export function EvidencePage() {
                 : <>
                     {loading && <p role="status" className="mt-4 text-muted-foreground">Checking access and evidence…</p>}
                     {failed && <div role="alert" className="mt-4"><p>We could not check this passage. Please retry.</p>
-                        <button onClick={() => setAttempt((value) => value + 1)} className="mt-3 rounded-md border border-border px-4 py-2 focus-visible:outline focus-visible:outline-2">Retry</button></div>}
+                        <button onClick={() => setAttempt((value) => value + 1)} className="app-action app-focus mt-3 rounded-md border app-divider px-4 py-2 transition-colors">Retry</button></div>}
                     {data && <section className="mt-6 space-y-5" aria-label="Verified evidence">
                         <p role="status" className="text-sm text-muted-foreground">{messages[data.state]}</p>
                         {data.title && <h2 className="text-xl font-semibold [overflow-wrap:anywhere]">{data.title}</h2>}
-                        {data.passages?.map((passage, index) => <section key={index} className="rounded-xl border border-border bg-card p-4 sm:p-6">
+                        {data.passages?.map((passage, index) => <section key={index} className="rounded-xl border app-divider bg-card p-4 sm:p-6">
                             <h3 className="mb-3 text-sm font-medium">{passage.label}</h3>
                             <p className="whitespace-pre-wrap leading-7 [overflow-wrap:anywhere]">{passage.before}
                                 <mark className="bg-primary/15 text-foreground">{passage.text}</mark>{passage.after}</p>

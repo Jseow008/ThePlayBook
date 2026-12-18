@@ -60,7 +60,7 @@ export function MobileHeader({
             data-testid="mobile-header"
             style={{ transform: isVisible ? "translateY(0)" : "translateY(-100%)" }}
             className={cn(
-                "mobile-header-motion lg:hidden fixed top-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-md border-b border-border flex items-center justify-between px-4 transition-transform duration-300 motion-reduce:transition-none",
+                "mobile-header-motion lg:hidden fixed top-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-md border-b app-divider flex items-center justify-between px-4 transition-transform duration-300 motion-reduce:transition-none",
                 compact ? "mobile-header-compact-height" : "mobile-header-height"
             )}
         >
@@ -72,7 +72,11 @@ export function MobileHeader({
                     href="/ask"
                     aria-label="Ask AI"
                     title="Ask AI"
-                    className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border border-border bg-primary/10 px-2.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    aria-current={pathname === "/ask" ? "page" : undefined}
+                    className={cn(
+                        "app-focus flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors",
+                        pathname === "/ask" ? "app-choice" : "border-border bg-primary/10 text-primary hover:bg-primary/15"
+                    )}
                 >
                     <ChatCircleDotsIcon className="size-4" weight="duotone" aria-hidden="true" />
                     <span>Ask AI</span>

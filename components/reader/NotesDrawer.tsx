@@ -220,7 +220,7 @@ export function NotesDrawer({
             <div
                 style={{ touchAction: 'none' }}
                 className={cn(
-                    "notes-drawer-motion-anchor fixed right-4 flex flex-col items-end gap-2 transition-[bottom] duration-300 motion-reduce:transition-none sm:right-6",
+                    "app-shell notes-drawer-motion-anchor fixed right-4 flex flex-col items-end gap-2 transition-[bottom] duration-300 motion-reduce:transition-none sm:right-6",
                     OVERLAY_LAYER_CLASS.shell,
                     // The larger offset clears the audio mini-player when it is visible.
                     isAudioMiniPlayerVisible
@@ -269,13 +269,13 @@ export function NotesDrawer({
                 tabIndex={-1}
                 onTransitionEnd={handlePanelTransitionEnd}
                 className={cn(
-                    "notes-drawer-motion-panel fixed top-0 right-0 bottom-0 flex w-full max-w-sm flex-col border-l border-border/40 bg-background shadow-2xl transition-transform duration-500 ease-spring motion-reduce:transition-none sm:max-w-md",
+                    "app-shell notes-drawer-motion-panel fixed top-0 right-0 bottom-0 flex w-full max-w-sm flex-col border-l app-divider bg-background shadow-2xl transition-transform duration-500 ease-spring motion-reduce:transition-none sm:max-w-md",
                     OVERLAY_LAYER_CLASS.drawer,
                     isOpen ? "translate-x-0" : "translate-x-full"
                 )}
             >
                 {/* Header */}
-                <div className="flex items-center justify-between p-5 border-b border-border/40 bg-card/30">
+                <div className="flex items-center justify-between p-5 border-b app-divider bg-card/30">
                     <h2 id="reader-notes-drawer-title" className="text-lg font-bold flex items-center gap-2">
                         <MessageSquareQuote className="size-5 text-primary" />
                         Highlights & Notes
@@ -295,7 +295,7 @@ export function NotesDrawer({
                     {isLoading ? (
                         <div className="flex flex-col gap-4 animate-pulse">
                             {[1, 2, 3].map((i) => (
-                                <div key={i} className="h-20 rounded-xl bg-secondary/40" />
+                                <div key={i} className="app-skeleton h-20 rounded-xl bg-secondary/40" />
                             ))}
                         </div>
                     ) : hasError ? (
@@ -325,7 +325,7 @@ export function NotesDrawer({
                                     <div
                                         key={item.id}
                                         className={cn(
-                                            "group relative border-b border-border/15 py-1",
+                                            "group relative border-b app-divider py-1",
                                             index === 0 && "pt-0",
                                             index === highlights.length - 1 && "border-b-0 pb-0"
                                         )}
@@ -355,15 +355,15 @@ export function NotesDrawer({
                                             />
 
                                             <div className="min-w-0">
-                                                <div className="flex min-w-0 items-center gap-2 pr-6 text-[0.72rem] leading-5 text-muted-foreground/70">
+                                                <div className="flex min-w-0 items-center gap-2 pr-6 text-[0.72rem] leading-5 text-muted-foreground">
                                                     <span className="min-w-0 truncate font-medium text-foreground/82">
                                                         {sectionTitle}
                                                     </span>
                                                     <span className="shrink-0 text-muted-foreground/30">•</span>
-                                                    <span className="shrink-0 text-muted-foreground/62">{itemLabel}</span>
+                                                    <span className="shrink-0 text-muted-foreground">{itemLabel}</span>
                                                     <span className="shrink-0 text-muted-foreground/30">•</span>
                                                     <span
-                                                        className="shrink-0 text-muted-foreground/56"
+                                                        className="shrink-0 text-muted-foreground"
                                                         title={item.created_at
                                                             ? `Saved ${formatDistanceToNow(new Date(item.created_at), { addSuffix: true })}`
                                                             : undefined}
@@ -382,7 +382,7 @@ export function NotesDrawer({
                                                 </p>
 
                                                 {noteText && (
-                                                    <p className="mt-1 whitespace-pre-wrap text-[0.86rem] leading-5 text-muted-foreground/78">
+                                                    <p className="mt-1 whitespace-pre-wrap text-[0.86rem] leading-5 text-muted-foreground">
                                                         {noteText}
                                                     </p>
                                                 )}
@@ -411,7 +411,7 @@ export function NotesDrawer({
                                                     handleJump(item.id);
                                                 }}
                                                 className={cn(
-                                                    "focus-ring rounded-md p-1.5 text-muted-foreground/38 transition-all hover:bg-secondary/45 hover:text-foreground/85",
+                                                    "app-focus rounded-md p-1.5 text-muted-foreground transition-all hover:bg-secondary/45 hover:text-foreground/85",
                                                     isActive ? "opacity-85" : "opacity-50 group-hover:opacity-85 focus-visible:opacity-85"
                                                 )}
                                                 aria-label={`Jump to ${sectionTitle}`}
@@ -426,7 +426,7 @@ export function NotesDrawer({
                                                     handleDelete(item.id);
                                                 }}
                                                 disabled={deleteHighlight.isPending}
-                                                className="focus-ring rounded-md p-1.5 text-muted-foreground/38 transition-colors hover:bg-destructive/10 hover:text-destructive"
+                                                className="app-focus rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
                                                 aria-label={`Delete ${itemLabel.toLowerCase()} from ${sectionTitle}`}
                                             >
                                                 <Trash2 className="size-3.5" />

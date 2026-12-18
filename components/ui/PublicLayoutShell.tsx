@@ -32,7 +32,7 @@ export function PublicLayoutShell({ children }: { children: React.ReactNode }) {
     return (
         <div
             className={cn(
-                "bg-background",
+                "app-shell bg-background",
                 policy.viewportMode === "immersive"
                     ? "h-[100dvh] overflow-hidden"
                     : "min-h-dvh"

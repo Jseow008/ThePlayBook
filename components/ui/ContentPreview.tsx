@@ -173,11 +173,11 @@ export function ContentPreview({
                         {/* Mobile Metadata Pills */}
                         <div className="order-1 mb-4 flex flex-col items-center gap-2 sm:hidden">
                             <div className="flex flex-wrap items-center justify-center gap-2">
-                                <span className="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50 uppercase tracking-wider">
+                                <span className="app-metadata inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50 uppercase tracking-wider">
                                     {item.type}
                                 </span>
                                 {item.category && (
-                                    <span className="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
+                                    <span className="app-metadata inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
                                         {item.category}
                                     </span>
                                 )}
@@ -190,7 +190,7 @@ export function ContentPreview({
                                 item.audio_url) && (
                                 <div className="flex flex-wrap items-center justify-center gap-2">
                                     {item.duration_seconds && (
-                                        <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
+                                        <span className="app-metadata inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
                                             <Clock className="size-3" />
                                             {Math.round(item.duration_seconds / 60)} min read
                                         </span>
@@ -198,7 +198,7 @@ export function ContentPreview({
                                     {segmentCount !== undefined &&
                                         segmentCount !== null &&
                                         segmentCount > 0 && (
-                                            <span className="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
+                                            <span className="app-metadata inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
                                                 {segmentCount} sections
                                             </span>
                                         )}
@@ -219,16 +219,16 @@ export function ContentPreview({
                         {/* Desktop Metadata Pills */}
                         <div className="order-1 mb-6 hidden flex-col items-start gap-2 sm:flex">
                             <div className="flex flex-wrap items-center justify-start gap-2">
-                                <span className="inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50 uppercase tracking-wider">
+                                <span className="app-metadata inline-flex items-center text-xs font-semibold px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50 uppercase tracking-wider">
                                     {item.type}
                                 </span>
                                 {item.category && (
-                                    <span className="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
+                                    <span className="app-metadata inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
                                         {item.category}
                                     </span>
                                 )}
                                 {item.duration_seconds && (
-                                    <span className="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
+                                    <span className="app-metadata inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
                                         <Clock className="size-3" />
                                         {Math.round(item.duration_seconds / 60)} min read
                                     </span>
@@ -236,7 +236,7 @@ export function ContentPreview({
                                 {segmentCount !== undefined &&
                                     segmentCount !== null &&
                                     segmentCount > 0 && (
-                                        <span className="inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
+                                        <span className="app-metadata inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
                                             {segmentCount} sections
                                         </span>
                                     )}

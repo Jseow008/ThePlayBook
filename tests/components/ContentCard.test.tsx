@@ -411,7 +411,9 @@ describe("ContentCard", () => {
         expect(screen.queryByRole("menu", { name: "Manage Deep Work" })).not.toBeInTheDocument();
 
         fireEvent.click(trigger);
+        expect(screen.getByRole("menuitem")).toHaveFocus();
         fireEvent.keyDown(document, { key: "Escape" });
+        expect(trigger).toHaveFocus();
         expect(screen.queryByRole("menu", { name: "Manage Deep Work" })).not.toBeInTheDocument();
     });
 

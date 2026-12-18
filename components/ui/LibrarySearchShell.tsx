@@ -9,6 +9,8 @@ import { AudioListenLink } from "@/components/ui/AudioListenLink";
 import { LibraryGridSkeleton, LIBRARY_CARD_GRID_CLASS } from "@/components/ui/LibraryLoadingStates";
 import { LibraryNav } from "@/components/ui/LibraryNav";
 import { useBatchContentItems } from "@/hooks/use-content-queries";
+import { MEDIA_QUERIES } from "@/lib/breakpoints";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useReadingProgress } from "@/hooks/useReadingProgress";
 
 export function LibrarySearchShell({ children }: { children: ReactNode }) {
@@ -20,6 +22,7 @@ export function LibrarySearchShell({ children }: { children: ReactNode }) {
 }
 
 function LibrarySearchContent({ children }: { children: ReactNode }) {
+    const wideSearch = useMediaQuery(MEDIA_QUERIES.smUp);
     const searchParams = useSearchParams();
     const query = searchParams.get("q") ?? "";
 
@@ -71,6 +74,7 @@ function LibrarySearchContent({ children }: { children: ReactNode }) {
             )}
             <div className="mx-auto w-full max-w-7xl px-6 pt-5 lg:px-16 lg:pt-8">
                 <div className="relative max-w-md">
+                    <span id="library-search-description" className="sr-only">Search by title or author</span>
                     <SearchBox
                         searchIconClassName="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
                         clear={{
@@ -82,10 +86,11 @@ function LibrarySearchContent({ children }: { children: ReactNode }) {
                         type="text"
                         role="searchbox"
                         aria-label="Search your entire library"
-                        placeholder="Search your library by title or author…"
+                        aria-describedby="library-search-description"
+                        placeholder={wideSearch ? "Search your library by title or author…" : "Title or author"}
                         value={query}
                         onChange={(event) => setQuery(event.target.value)}
-                        className="h-11 w-full rounded-full border border-border/60 bg-secondary/40 pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                        className="h-11 w-full rounded-full border app-field bg-secondary/40 pl-10 pr-11 text-sm text-foreground placeholder:text-muted-foreground app-focus"
                     />
                 </div>
             </div>
@@ -100,7 +105,7 @@ function LibrarySearchContent({ children }: { children: ReactNode }) {
                     {!isLoaded || isLoading ? (
                         <LibraryGridSkeleton />
                     ) : isError ? (
-                        <div className="rounded-2xl border border-border/60 bg-secondary/10 p-6">
+                        <div role="status" className="app-message rounded-2xl border app-divider bg-secondary/10 p-6">
                             <p className="text-muted-foreground">We couldn&apos;t search your library right now.</p>
                             <button type="button" onClick={() => { void refetch(); }} className="mt-3 rounded-full border border-border px-4 py-2 text-sm text-foreground hover:bg-secondary/50">Retry</button>
                         </div>

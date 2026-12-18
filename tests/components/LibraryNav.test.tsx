@@ -29,6 +29,8 @@ describe("LibraryNav", () => {
             expect(screen.getByRole("link", { name: label })).toHaveClass("touch-target-44");
         }
 
+        expect(screen.getByRole("link", { name: "Continue Reading" })).toHaveClass("app-choice", "app-choice-inset");
+        expect(screen.getByRole("link", { name: "Completed" })).not.toHaveClass("app-choice");
         expect(screen.getByRole("link", { name: "Continue Reading" })).toHaveAttribute(
             "aria-current",
             "page"

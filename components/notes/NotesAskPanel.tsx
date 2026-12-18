@@ -164,7 +164,7 @@ function ScopeOverview({
             )}
         >
             <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/85">
+                <p className="text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                     Current scope
                 </p>
                 <span className="rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[0.68rem] font-medium text-foreground/88">
@@ -558,7 +558,7 @@ function VerifiedNotesAskPanel({
             <section className="flex h-full min-h-0 flex-1 flex-col">
                 <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-border/50 bg-card/35 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur-sm">
                     {hasScopeChanged && (
-                        <div className="border-b border-border/40 px-4 pt-4 sm:px-6">
+                        <div className="border-b app-divider px-4 pt-4 sm:px-6">
                             <div className="mx-auto w-full max-w-4xl pb-4">
                                 <ScopeChangedBanner onSync={() => syncToCurrentScope()} compact disabled={Boolean(notesFiltersScope && !currentNotesScope.scope)} />
                             </div>
@@ -581,7 +581,7 @@ function VerifiedNotesAskPanel({
                                                 Use the notes currently in scope to surface patterns, compare themes, retrieve supporting evidence, and spot tensions or contradictions.
                                             </p>
                                             <div className="mt-5">
-                                                <p className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground/80">
+                                                <p className="mb-2 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
                                                     Good places to start
                                                 </p>
                                                 <div className="flex flex-wrap gap-2.5">
@@ -720,7 +720,7 @@ function VerifiedNotesAskPanel({
                             </div>
                             <div className="flex items-center gap-2">
                                 {exportButton}
-                                <span className="hidden text-[0.65rem] text-muted-foreground/75 sm:inline">
+                                <span className="hidden text-[0.65rem] text-muted-foreground sm:inline">
                                     Enter to send · Shift+Enter for newline
                                 </span>
                             </div>
@@ -729,14 +729,14 @@ function VerifiedNotesAskPanel({
                         {!sessionReady && <div className="mb-2"><ChatSessionStatus state={verificationState} onRetry={retryVerification} /></div>}
                         <form
                             onSubmit={onSubmit}
-                            className="relative flex items-end gap-2 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50"
+                            className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"
                         >
                             <textarea
                                 ref={textareaRef}
                                 value={input}
                                 onChange={(event) => setInput(event.target.value)}
                                 placeholder={composerPlaceholder}
-                                className="flex-1 max-h-40 min-h-[52px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground/70 sm:py-3.5 sm:text-[0.95rem]"
+                                className="flex-1 max-h-40 min-h-[52px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground sm:py-3.5 sm:text-[0.95rem]"
                                 rows={1}
                                 onKeyDown={(event) => {
                                     if (event.key === "Enter" && !event.shiftKey) {
@@ -783,7 +783,7 @@ function VerifiedNotesAskPanel({
         >
             <header
                 className={cn(
-                    "shrink-0 border-b border-border/50 px-4 py-4",
+                    "shrink-0 border-b app-divider px-4 py-4",
                     isSidebar && "px-5 py-5"
                 )}
             >
@@ -875,7 +875,7 @@ function VerifiedNotesAskPanel({
 
             {hasScopeChanged && (
                 <div className={cn(
-                    "border-b border-border/40 px-4 py-4",
+                    "border-b app-divider px-4 py-4",
                     isSidebar && "px-5"
                 )}>
                     <ScopeChangedBanner onSync={() => syncToCurrentScope()} compact disabled={Boolean(notesFiltersScope && !currentNotesScope.scope)} />
@@ -1051,7 +1051,7 @@ function VerifiedNotesAskPanel({
             </div>
 
             <div className={cn(
-                "shrink-0 border-t border-border/45 bg-card/30 px-3 pt-3 pb-[max(0.85rem,var(--safe-area-bottom))]",
+                "shrink-0 border-t app-divider bg-card/30 px-3 pt-3 pb-[max(0.85rem,var(--safe-area-bottom))]",
                 isSidebar && "px-4 pt-4"
             )}>
                 {hasScopeChanged && (
@@ -1082,7 +1082,7 @@ function VerifiedNotesAskPanel({
                             Start new chat
                         </button>
                     ) : !isSidebar && !mobile ? (
-                            <span className="text-[0.62rem] text-muted-foreground/75 sm:text-[0.65rem]">
+                            <span className="text-[0.62rem] text-muted-foreground sm:text-[0.65rem]">
                                 Enter to send · Shift+Enter for newline
                             </span>
                     ) : null}
@@ -1091,14 +1091,14 @@ function VerifiedNotesAskPanel({
                 {!sessionReady && <div className="mb-2"><ChatSessionStatus state={verificationState} onRetry={retryVerification} /></div>}
                 <form
                     onSubmit={onSubmit}
-                    className="relative flex items-end gap-2 overflow-hidden rounded-2xl border border-border/60 bg-card shadow-sm transition-all focus-within:border-primary/50 focus-within:ring-1 focus-within:ring-primary/50"
+                    className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"
                 >
                     <textarea
                         ref={textareaRef}
                         value={input}
                         onChange={(event) => setInput(event.target.value)}
                         placeholder={composerPlaceholder}
-                        className="min-h-[54px] max-h-40 w-full flex-1 resize-none bg-transparent px-4 py-3 text-[0.93rem] outline-none placeholder:text-muted-foreground/70"
+                        className="min-h-[54px] max-h-40 w-full flex-1 resize-none bg-transparent px-4 py-3 text-[0.93rem] outline-none placeholder:text-muted-foreground"
                         rows={1}
                         onKeyDown={(event) => {
                             if (event.key === "Enter" && !event.shiftKey) {

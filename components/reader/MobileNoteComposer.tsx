@@ -110,7 +110,7 @@ export function MobileNoteComposer({
                         >
                             {context.title || "Saved passage"}
                         </h2>
-                        <p className="mt-0.5 text-sm text-muted-foreground/78">
+                        <p className="mt-0.5 text-sm reader-supporting text-muted-foreground/78">
                             {sectionTitle}
                         </p>
                     </div>
@@ -118,7 +118,7 @@ export function MobileNoteComposer({
                     <button
                         type="button"
                         onClick={onClose}
-                        className="rounded-full p-2 text-muted-foreground/72 transition-colors hover:bg-secondary/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+                        className="rounded-full p-2 reader-supporting text-muted-foreground/72 transition-colors hover:bg-secondary/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                         aria-label="Close note composer"
                     >
                         <X className="size-4" />
@@ -134,7 +134,7 @@ export function MobileNoteComposer({
 
                     <div className="mt-4">
                         <div className="flex items-center gap-3">
-                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/64">
+                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] reader-supporting text-muted-foreground/64">
                                 Highlight color
                             </p>
                         </div>
@@ -167,7 +167,7 @@ export function MobileNoteComposer({
                         <div className="flex items-center justify-between gap-3">
                             <label
                                 htmlFor="reader-mobile-note-composer-textarea"
-                                className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] text-muted-foreground/64"
+                                className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] reader-supporting text-muted-foreground/64"
                             >
                                 Your note
                             </label>
@@ -188,11 +188,11 @@ export function MobileNoteComposer({
                             value={noteValue}
                             onChange={(event) => onNoteChange(event.target.value)}
                             placeholder="Capture why this passage matters."
-                            className="mt-2.5 min-h-36 w-full resize-none rounded-2xl border border-border/75 bg-background/88 px-4 py-3 text-sm leading-6 text-foreground shadow-inner placeholder:text-muted-foreground/60 focus:border-primary/25 focus:outline-none focus:ring-2 focus:ring-primary/35"
+                            className="note-input mt-2.5 min-h-36 w-full resize-none rounded-2xl border border-border/75 bg-background/88 px-4 py-3 text-sm leading-6 text-foreground shadow-inner placeholder:text-muted-foreground/60 focus:border-primary/25 focus:outline-none focus:ring-2 focus:ring-primary/35"
                         />
                     </div>
 
-                    <div className="mt-4 flex items-center justify-between gap-3 border-t border-border/35 bg-card/95 pb-2 pt-3">
+                    <div className="mt-4 flex items-center justify-between gap-3 border-t reader-divider border-border/35 bg-card/95 pb-2 pt-3">
                         <button
                             type="button"
                             onClick={onCancel ?? onClose}
@@ -209,7 +209,7 @@ export function MobileNoteComposer({
                                 "inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
                                 canSave && !isSaving
                                     ? "border border-primary bg-primary text-primary-foreground shadow-[0_10px_24px_rgba(0,0,0,0.16)] hover:bg-primary/92"
-                                    : "border border-border/70 bg-secondary/60 text-muted-foreground/72 disabled:cursor-not-allowed"
+                                    : "border border-border/70 bg-secondary/60 reader-supporting text-muted-foreground/72 disabled:cursor-not-allowed"
                             )}
                         >
                             {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}

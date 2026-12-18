@@ -228,7 +228,7 @@ export function AppOnboardingTour({
                 </div>
 
                 <div
-                    className="flex-none border-t border-white/10 bg-black/25 px-4 py-4 safe-area-pb-md backdrop-blur-xl sm:px-8 sm:py-4 sm:pb-4"
+                    className="flex-none border-t app-divider bg-black/25 px-4 py-4 safe-area-pb-md backdrop-blur-xl sm:px-8 sm:py-4 sm:pb-4"
                     data-testid="app-onboarding-footer"
                 >
                     <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

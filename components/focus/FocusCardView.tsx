@@ -388,7 +388,7 @@ export const FocusCardView = memo(function FocusCardView({
                                 </h2>
                                 <div className={desktopCompactClasses.metadataSpacing}>
                                     {card.author && (
-                                        <p className="line-clamp-1 text-[0.9rem] font-medium text-muted-foreground/80">
+                                        <p className="line-clamp-1 text-[0.9rem] font-medium text-muted-foreground">
                                             {card.author}
                                         </p>
                                     )}
@@ -416,7 +416,7 @@ export const FocusCardView = memo(function FocusCardView({
                                             }}
                                             className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors touch-manipulation"
                                             savedClassName="border-primary/30 bg-primary/10 text-primary"
-                                            unsavedClassName="border-border/45 bg-secondary/20 text-muted-foreground/80 hover:bg-secondary/40 hover:text-foreground"
+                                            unsavedClassName="border-border/45 bg-secondary/20 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                             iconClassName="size-4"
                                         />
                                         <ContentShareMenu
@@ -426,7 +426,7 @@ export const FocusCardView = memo(function FocusCardView({
                                             source="focus_feed"
                                             contentId={card.id}
                                             contentType={card.type}
-                                            className="focus-ring h-9 w-9 rounded-full border border-border/45 bg-secondary/20 p-0 text-muted-foreground/80 hover:bg-secondary/40 hover:text-foreground"
+                                            className="focus-ring h-9 w-9 rounded-full border border-border/45 bg-secondary/20 p-0 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                         />
                                     </div>
                                 </div>
@@ -441,7 +441,7 @@ export const FocusCardView = memo(function FocusCardView({
 
                         {shouldShowDesktopTakeaways && desktopTakeawayClasses ? (
                             <section className={`flex min-h-0 flex-1 flex-col ${desktopTakeawayClasses.contentSpacing}`}>
-                                <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground/75">
+                                <p className="px-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                     {desktopTakeawaysHeading}
                                 </p>
                                 {desktopVisibleTakeaways.length > 0 ? (
@@ -534,7 +534,7 @@ export const FocusCardView = memo(function FocusCardView({
                             </h2>
                             <div className="space-y-1">
                                 {card.author && (
-                                    <p className={`line-clamp-1 font-medium text-muted-foreground/80 ${isCompactMobileLayout ? "text-[0.95rem] sm:text-base" : "text-[0.9375rem]"}`}>
+                                    <p className={`line-clamp-1 font-medium text-muted-foreground ${isCompactMobileLayout ? "text-[0.95rem] sm:text-base" : "text-[0.9375rem]"}`}>
                                         {card.author}
                                     </p>
                                 )}
@@ -562,7 +562,7 @@ export const FocusCardView = memo(function FocusCardView({
                                         }}
                                         className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors touch-manipulation"
                                         savedClassName="bg-primary/10 text-primary"
-                                        unsavedClassName="text-muted-foreground/75 hover:bg-secondary/40 hover:text-foreground"
+                                        unsavedClassName="text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                         iconClassName="size-4"
                                     />
                                     <ContentShareMenu
@@ -572,7 +572,7 @@ export const FocusCardView = memo(function FocusCardView({
                                         source="focus_feed"
                                         contentId={card.id}
                                         contentType={card.type}
-                                        className="focus-ring h-9 w-9 rounded-full p-0 text-muted-foreground/75 hover:bg-secondary/40 hover:text-foreground"
+                                        className="focus-ring h-9 w-9 rounded-full p-0 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                     />
                                 </div>
                             </div>

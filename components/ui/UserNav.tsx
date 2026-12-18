@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
+import { navigateMenu, useInlineMenu } from "./menu-keyboard";
+import { useEffect, useState } from "react";
 import { LogOut, User as UserIcon, Settings } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
@@ -14,43 +15,12 @@ import { SignInLink } from "@/components/ui/SignInLink";
 
 export function UserNav() {
     const user = useAuthUser();
-    const [isOpen, setIsOpen] = useState(false);
+    const { isOpen, setIsOpen, wrapperRef, triggerRef, onBlur, onTriggerKeyDown } = useInlineMenu();
     const [hasMounted, setHasMounted] = useState(false);
-    const wrapperRef = useRef<HTMLDivElement>(null);
-    const triggerRef = useRef<HTMLButtonElement>(null);
 
     useEffect(() => {
         setHasMounted(true);
     }, []);
-
-    // Close dropdown when clicking outside
-    useEffect(() => {
-        function handleClickOutside(event: MouseEvent) {
-            if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-                setIsOpen(false);
-            }
-        }
-        document.addEventListener("mousedown", handleClickOutside);
-        return () => document.removeEventListener("mousedown", handleClickOutside);
-    }, []);
-
-    // Handle Escape key
-    useEffect(() => {
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === "Escape" && isOpen) {
-                setIsOpen(false);
-                triggerRef.current?.focus();
-            }
-        };
-
-        if (isOpen) {
-            document.addEventListener("keydown", handleKeyDown);
-        }
-
-        return () => {
-            document.removeEventListener("keydown", handleKeyDown);
-        };
-    }, [isOpen]);
 
     const handleSignOut = async () => {
         setIsOpen(false);
@@ -92,13 +62,14 @@ export function UserNav() {
     }
 
     return (
-        <div className="relative" ref={wrapperRef}>
+        <div className="relative" ref={wrapperRef} onBlur={onBlur}>
             <button
                 ref={triggerRef}
                 onClick={() => setIsOpen(!isOpen)}
                 className="touch-target-44 flex items-center gap-2 rounded-full outline-none ring-offset-background transition-all hover:ring-2 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 aria-label="Open user menu"
-                aria-haspopup="true"
+                aria-haspopup="menu"
+                onKeyDown={onTriggerKeyDown}
                 aria-expanded={isOpen}
                 aria-controls="user-menu"
             >
@@ -124,9 +95,11 @@ export function UserNav() {
                 <div
                     id="user-menu"
                     role="menu"
-                    className="absolute right-0 mt-2 w-56 rounded-md border border-border bg-popover p-1 shadow-lg text-popover-foreground z-50 animate-in fade-in zoom-in-95 duration-200"
+                    onKeyDown={navigateMenu}
+                    aria-label="User menu"
+                    className="app-popover absolute right-0 mt-2 w-56 rounded-md border border-border bg-popover p-1 shadow-lg text-popover-foreground z-50 animate-in fade-in zoom-in-95 duration-200"
                 >
-                    <div className="px-2 py-1.5 border-b border-border mb-1">
+                    <div className="px-2 py-1.5 border-b app-divider mb-1">
                         <p className="text-sm font-medium leading-none truncate">
                             {user.user_metadata?.full_name || "User"}
                         </p>
@@ -155,7 +128,7 @@ export function UserNav() {
                         <span>Settings</span>
                     </Link>
 
-                    <div className="h-px bg-border my-1" />
+                    <div className="h-px app-rule my-1" />
 
                     <button
                         role="menuitem"

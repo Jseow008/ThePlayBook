@@ -266,7 +266,7 @@ export function TextSelectionToolbar({ contentItemId, contentRevision }: TextSel
                 }
             }}
             className={cn(
-                "absolute flex flex-col gap-2 -translate-x-1/2 -translate-y-full rounded-xl shadow-2xl bg-zinc-900 border border-white/10 p-1.5 transition-all duration-200 animate-in fade-in zoom-in-95",
+                "app-popover absolute flex flex-col gap-2 -translate-x-1/2 -translate-y-full rounded-xl shadow-2xl bg-zinc-900 border border-white/10 p-1.5 transition-all duration-200 animate-in fade-in zoom-in-95",
                 OVERLAY_LAYER_CLASS.popover,
                 isAddingNote ? "w-64" : "w-auto"
             )}
@@ -287,7 +287,7 @@ export function TextSelectionToolbar({ contentItemId, contentRevision }: TextSel
                         <Highlighter className="size-4 text-highlight-yellow" />
                         Highlight
                     </button>
-                    <div className="w-px h-4 bg-white/20 mx-1" />
+                    <div className="w-px h-4 app-rule mx-1" />
                     <button
                         onClick={() => setIsAddingNote(true)}
                         className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10 rounded-lg transition-colors"
@@ -306,15 +306,16 @@ export function TextSelectionToolbar({ contentItemId, contentRevision }: TextSel
                         readOnly={noteDraft.checking || noteDraft.conflict}
                         value={noteText}
                         onChange={(e) => setNoteText(e.target.value)}
+                        aria-label="Note text"
                         placeholder="Add your note..."
-                        className="w-full bg-black/50 border border-white/10 rounded-lg p-2 text-sm text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-blue-500 resize-none"
+                        className="app-focus app-field w-full bg-black/50 border rounded-lg p-2 text-sm text-white placeholder:text-muted-foreground resize-none"
                         rows={3}
                     />
                     <div className="flex items-center justify-end gap-2">
                         <button
                             disabled={createHighlight.isPending || updateHighlight.isPending}
                             onClick={handleCancelNote}
-                            className="p-1.5 text-white/60 hover:text-white hover:bg-white/10 rounded-lg transition-colors"
+                            className="p-1.5 text-muted-foreground hover:text-white hover:bg-white/10 rounded-lg transition-colors"
                             aria-label="Cancel note"
                         >
                             <X className="size-4" />
@@ -322,7 +323,7 @@ export function TextSelectionToolbar({ contentItemId, contentRevision }: TextSel
                         <button
                             onClick={handleSaveNote}
                             disabled={!noteText.trim() || !noteDraft.ready || createHighlight.isPending || updateHighlight.isPending}
-                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-500 text-white rounded-lg hover:bg-blue-600 disabled:opacity-50 transition-colors"
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-primary text-primary-foreground rounded-lg hover:bg-primary/90 disabled:opacity-50 transition-colors"
                         >
                             <Check className="size-3.5" />
                             Save
@@ -332,7 +333,7 @@ export function TextSelectionToolbar({ contentItemId, contentRevision }: TextSel
             )}
 
             {/* Little caret pointing down at the selection */}
-            <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-zinc-900 border-b border-r border-white/10 rotate-45" />
+            <div className="absolute -bottom-1.5 left-1/2 -translate-x-1/2 w-3 h-3 bg-zinc-900 border-b border-r app-divider rotate-45" />
         </div>,
         document.body
     );
