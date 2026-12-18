@@ -342,13 +342,13 @@ export const FocusCardView = memo(function FocusCardView({
             data-focus-card-index={cardIndex}
             data-testid="focus-feed-card"
             ref={cardRef}
-            className={`${FEED_CARD_HEIGHT_CLASS} relative snap-start overflow-hidden rounded-[2rem] border border-border/60 bg-card/70 px-5 py-4 shadow-sm backdrop-blur sm:px-6 sm:py-5`}
+            className={`focus-card ${FEED_CARD_HEIGHT_CLASS} relative snap-start overflow-hidden rounded-[2rem] border border-border/60 bg-card/70 px-5 py-4 shadow-sm backdrop-blur sm:px-6 sm:py-5`}
         >
             <div ref={cardContentRef} data-testid="focus-card-content" className="flex h-full min-h-0 flex-col">
                 {isFocusDesktop ? (
-                    <div className={`flex h-full min-h-0 flex-col ${desktopCompactClasses.layoutGap}`}>
-                        <div className={`shrink-0 ${desktopCompactClasses.headerSpacing} text-center`}>
-                            <div className="flex justify-center">
+                    <div className={`focus-card-layout flex h-full min-h-0 flex-col ${desktopCompactClasses.layoutGap}`}>
+                        <div className={`focus-card-header shrink-0 ${desktopCompactClasses.headerSpacing} text-center`}>
+                            <div className="focus-card-cover flex justify-center">
                                 <div className="relative">
                                     <div className="pointer-events-none absolute inset-[-1.1rem] rounded-[2rem] bg-primary/8 blur-2xl" aria-hidden="true" />
                                     {card.cover_image_url ? (
@@ -499,8 +499,8 @@ export const FocusCardView = memo(function FocusCardView({
                         </div>
                     </div>
                 ) : (
-                    <div className={isCompactMobileLayout ? "space-y-2.5" : "space-y-3"}>
-                        <div className="flex flex-col items-center text-center">
+                    <div className={`focus-card-layout ${isCompactMobileLayout ? "space-y-2.5" : "space-y-3"}`}>
+                        <div className="focus-card-cover flex flex-col items-center text-center">
                             <div className="relative">
                                 <div className="pointer-events-none absolute inset-[-1.1rem] rounded-[2rem] bg-primary/8 blur-2xl" aria-hidden="true" />
                                 {card.cover_image_url ? (

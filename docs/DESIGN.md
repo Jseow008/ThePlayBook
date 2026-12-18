@@ -84,11 +84,13 @@ Treat these as local CSS conditions. On a layout change, check long titles, miss
 
 Use the shared [Logo component](../components/ui/Logo.tsx) for the Netflux symbol and wordmark. Follow the [logo placement and sizing guide](./BRAND_GUIDELINES.md#4-logo-usage) across the app and landing page.
 
-The [route policy](../lib/route-chrome-policy.ts) determines which controls appear. Standard pages use a desktop sidebar or a mobile header and bottom navigation. Full Preview and Read retain the mobile header without bottom navigation. Preserve the dedicated layouts for immersive routes.
+The [route policy](../lib/route-chrome-policy.ts) determines which controls appear. Standard pages use a desktop sidebar or a mobile header and bottom navigation. On landscape screens below 64rem wide and up to 520px high, move the same five mobile links into a left column. Reserve its width for both the header and page content, respect device safe areas and keep touch targets at least 44px tall. Full Preview and Read retain the mobile header without bottom navigation. Preserve the dedicated layouts for immersive routes.
 
 ### 3.3 Browse Feed
 
 [Browse](../components/ui/HomeFeed.tsx) combines featured content, reading activity, new titles and configurable horizontal shelves. Keep the Featured label as text. The landing preview is a separate interaction from the full Browse flow.
+
+On desktop the hero targets 56vh with a 466px floor and a 680px cap on that target. Allow longer copy to expand the layout so both actions stay reachable. Show available reading time beside Featured from 768px and beside the actions on phones. Keep portrait artwork toward the upper right on phones. Use muted gold for the active carousel indicator and reading progress. Keep Continue reading available on tablets.
 
 ### 3.4 Responsive Content Cards
 
@@ -104,6 +106,8 @@ Content cards use a consistent 2:3 cover/card ratio across public discovery, rea
 | Reader cover | Compact reader hero and reader loading placeholder | `64px` below `sm`, then `112px` | Cover sits beside title and author. Narrow metadata and controls flow immediately below the author in the title column, sharing one compact row where space allows and wrapping safely on smaller screens. Typography and Preview sizing remain independent. |
 
 See [shared card dimensions](../components/ui/content-card-standards.ts) and [Focus cover sizing](../components/focus/focus-feed-layout.ts).
+
+Browse shelves, expanded shelves and Search results share the `discovery-cards` treatment. Align credits to the upper left, below any NEW badge. Keep the bookmark visible on a circular background. Preserve category casing and separate the type on the left from the white clock and duration on the right. Library management controls keep their own layout.
 
 All shared `ContentCard` cover cards (including Browse, Search, Library views,
 Library search, recommendations and recent activity) use width-aware title caps
@@ -121,13 +125,14 @@ Keep fonts, card sizing, backdrop footprints and actions unchanged. Other card
 families retain their own title treatment. Explicit `showMoreTitleLines={false}`
 keeps the legacy three-line rendering.
 
-### 3.5 Search Topics
+### 3.5 Search Filters
 
-Below the existing `sm` breakpoint (640px), Search uses one full-width, 44px
-Topics select containing all curated and additional canonical topics. It shows
-All topics or the current selection. From `sm` upward, the existing topic
-shortcuts and More topics select remain. Type filters, sort, results and recovery
-actions retain their existing presentation and navigation behavior.
+Below 640px, keep all five type choices together and allow wrapping when text is enlarged.
+Place the 44px Topics and Sort by selects side by side with accessible labels.
+Topics includes all canonical options. Give Topics the full row when text search
+uses relevance ordering. Wider screens show topic shortcuts, More topics and
+sort links. Short landscape screens use the compact topic picker. Changing
+sort preserves the selected type, topic and search scope and resets pagination.
 
 ### 3.6 Completed Library Header
 

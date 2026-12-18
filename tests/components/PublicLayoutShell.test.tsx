@@ -39,6 +39,26 @@ describe("PublicLayoutShell", () => {
         pathnameState.value = "/browse";
     });
 
+    it.each(["/browse", "/search", "/library/reading", "/notes", "/focus", "/settings"])(
+        "reserves landscape navigation space on %s",
+        (pathname) => {
+            pathnameState.value = pathname;
+            const { container } = render(<PublicLayoutShell>Content</PublicLayoutShell>);
+            expect(container.firstElementChild).toHaveClass("has-mobile-nav");
+            expect(screen.getAllByTestId("mobile-bottom-nav")).toHaveLength(1);
+        },
+    );
+
+    it.each(["/", "/read/story", "/preview/story", "/ask"])(
+        "keeps the dedicated viewport on %s",
+        (pathname) => {
+            pathnameState.value = pathname;
+            const { container } = render(<PublicLayoutShell>Content</PublicLayoutShell>);
+            expect(container.querySelector(".has-mobile-nav")).toBeNull();
+            expect(screen.queryByTestId("mobile-bottom-nav")).toBeNull();
+        },
+    );
+
     it("renders landing as a standalone page without app chrome", () => {
         pathnameState.value = "/";
 

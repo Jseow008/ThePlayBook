@@ -107,6 +107,25 @@ test.describe('responsive public routes', () => {
             const target = route.target(page);
             await expectResponsiveRouteHealth(page, target);
 
+            const viewport = page.viewportSize();
+            if (route.chrome !== 'standalone' && viewport && viewport.width < 1024
+                && viewport.width > viewport.height && viewport.height <= 520) {
+                const nav = page.getByTestId('mobile-bottom-nav');
+                await expect(nav).toBeVisible();
+                const links = nav.getByRole('link');
+                await expect(links).toHaveCount(5);
+                const rail = await nav.boundingBox();
+                const content = await page.locator('.app-shell > main').boundingBox();
+                if (!rail || !content) throw new Error('Missing mobile navigation or content');
+                expect(rail.x + rail.width).toBeLessThanOrEqual(content.x + 1);
+                for (const link of await links.all()) {
+                    const box = await link.boundingBox();
+                    if (!box) throw new Error('Missing navigation link');
+                    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+                    expect(box.x + box.width).toBeLessThanOrEqual(content.x + 1);
+                }
+            }
+
             if (route.chrome === 'standalone') {
                 await expect(page.getByTestId('mobile-header')).toHaveCount(0);
                 await expect(page.getByTestId('mobile-bottom-nav')).toHaveCount(0);

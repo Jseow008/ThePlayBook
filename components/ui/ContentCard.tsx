@@ -5,6 +5,7 @@ import { memo, useCallback, useEffect, useRef, useState, useSyncExternalStore } 
 import Link from "next/link";
 import {
     BookOpen,
+    Clock,
     Headphones,
     FileText,
     Info,
@@ -378,7 +379,7 @@ function BaseContentCard({
                                 onToggleBookmark?.();
                             }}
                             stopPropagation
-                            className="content-card-motion-action focus-ring touch-target-44 inline-flex size-9 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none"
+                            className="card-save content-card-motion-action focus-ring touch-target-44 inline-flex size-9 items-center justify-center rounded-full transition-colors duration-300 motion-reduce:transition-none"
                             savedClassName="text-primary opacity-100 hover:bg-primary/15"
                             unsavedClassName="content-card-hover-action text-white/70 opacity-100 hover:bg-black/35 hover:text-white"
                             savedIconClassName="size-5"
@@ -425,6 +426,8 @@ function BaseContentCard({
                     </p>
                     <div className={cn(
                         "absolute inset-x-5 flex justify-center md:inset-x-8",
+                        !showReflectionButton && !onRemove && "card-byline",
+                        renderNewBadge && "card-byline-below-badge",
                         showReflectionButton ? "top-14 md:top-16" : "top-5 md:top-10"
                     )}>
                         <p ref={authorRef} className={cn(AUTHOR_TYPOGRAPHY, "content-card-author-credit")}>
@@ -485,7 +488,7 @@ function BaseContentCard({
                             {item.category ? (
                                 <p
                                     className={cn(
-                                        "line-clamp-1 font-medium uppercase leading-relaxed tracking-[0.1em] text-white/70 drop-shadow-md md:text-[10px] md:tracking-widest",
+                                        "card-topic line-clamp-1 font-medium uppercase leading-relaxed tracking-[0.1em] text-white/70 drop-shadow-md md:text-[10px] md:tracking-widest",
                                         "text-[9px]"
                                     )}
                                 >
@@ -494,14 +497,15 @@ function BaseContentCard({
                             ) : null}
                             <p
                                 className={cn(
-                                    "flex w-full flex-wrap items-center gap-x-1 gap-y-0.5 font-medium uppercase leading-relaxed tracking-[0.1em] text-white/62 drop-shadow-md md:gap-x-1.5 md:text-[10px] md:tracking-widest",
+                                    "card-details flex w-full flex-wrap items-center gap-x-1 gap-y-0.5 font-medium uppercase leading-relaxed tracking-[0.1em] text-white/62 drop-shadow-md md:gap-x-1.5 md:text-[10px] md:tracking-widest",
                                     "text-[9px]"
                                 )}
                             >
                                 <span>{item.type}</span>
                                 {item.duration_seconds ? (
-                                    <span className="flex items-center gap-1.5 whitespace-nowrap">
+                                    <span className="card-duration flex items-center gap-1.5 whitespace-nowrap">
                                         <span className="opacity-40">•</span>
+                                        <Clock className="hidden size-3" aria-hidden="true" />
                                         <span>
                                             {Math.round(item.duration_seconds / 60) < 60
                                                 ? `${Math.round(item.duration_seconds / 60)} min`
@@ -513,7 +517,7 @@ function BaseContentCard({
                                     </span>
                                 ) : null}
                                 {hasAudioSummary ? (
-                                    <span className={cn("flex items-center gap-1.5 whitespace-nowrap", hasMobileAudioShortcut && "max-md:hidden")}>
+                                    <span className={cn("card-audio flex items-center gap-1.5 whitespace-nowrap", hasMobileAudioShortcut && "max-md:hidden")}>
                                         <span className="opacity-40">•</span>
                                         <Headphones className="size-3 text-white/70" aria-hidden="true" />
                                         <span className="sr-only">Audio summary available</span>

@@ -64,14 +64,14 @@ export function BrowseReadingPanel() {
     const showResumeCard = Boolean(resumeItem) || (resumeIds.length > 0 && (resumePending || resumeIsPlaceholder || resumeError || progressPending || progressError));
 
     return (
-        <div className="px-4 md:hidden lg:block lg:px-16" data-testid="browse-reading-panel">
+        <div className="px-4 md:px-6 lg:px-16" data-testid="browse-reading-panel">
             <div className={cn(
                 "grid gap-2",
-                showResumeCard && "lg:min-h-32 lg:items-center lg:rounded-2xl lg:border lg:border-border lg:bg-card/70 lg:shadow-[0_10px_30px_rgba(0,0,0,0.15)]",
+                showResumeCard && "lg:items-center lg:rounded-2xl lg:border lg:border-border lg:bg-card/70 lg:shadow-[0_10px_30px_rgba(0,0,0,0.15)]",
             )}>
                 {showResumeCard ? (
-                    <section aria-labelledby="browse-resume-title" className="min-h-32 rounded-2xl border border-border bg-card/70 p-3 shadow-[0_10px_30px_rgba(0,0,0,0.15)] lg:min-h-0 lg:border-0 lg:bg-transparent lg:p-4 lg:shadow-none">
-                        <div className={cn("flex items-center gap-2", resumeItem ? "justify-end" : "justify-between")}>
+                    <section aria-labelledby="browse-resume-title" className="relative rounded-2xl border border-border bg-card/70 p-3 shadow-[0_10px_30px_rgba(0,0,0,0.15)] lg:min-h-0 lg:border-0 lg:bg-transparent lg:p-4 lg:shadow-none">
+                        <div className={cn("flex items-center gap-2", resumeItem ? "absolute right-3 top-3 justify-end" : "justify-between")}>
                             <h2 id="browse-resume-title" className={resumeItem ? "sr-only" : "font-display text-base font-semibold text-foreground lg:text-lg"}>Continue reading</h2>
                             {resumeItem ? (
                                 <Link href={buildReadPath(resumeItem)} aria-label={`Continue reading ${resumeItem.title}`} className="focus-ring touch-target-44 inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground lg:hidden">
@@ -85,7 +85,7 @@ export function BrowseReadingPanel() {
                                 {!rateLimited && <button type="button" onClick={retryHydration} className="focus-ring touch-target-44 rounded-sm font-medium text-foreground hover:underline">Retry</button>}
                             </div>
                         ) : resumeItem ? (
-                            <div className="flex min-w-0 items-start gap-3 lg:items-center lg:gap-4">
+                            <div className="flex min-w-0 items-center gap-3 lg:gap-4">
                                 <div className="relative aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-md bg-secondary lg:w-11">
                                     {resumeItem.cover_image_url ? (
                                         <ResilientImage
@@ -100,14 +100,14 @@ export function BrowseReadingPanel() {
                                     ) : <BookOpen className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <p className="line-clamp-2 break-words font-display text-sm font-semibold leading-5 text-foreground lg:text-base lg:leading-normal xl:text-lg" title={resumeItem.title}>{resumeItem.title}</p>
+                                    <p className="line-clamp-2 break-words pr-7 min-[360px]:pr-32 lg:pr-0 font-display text-sm font-semibold leading-5 text-foreground lg:text-base lg:leading-normal xl:text-lg" title={resumeItem.title}>{resumeItem.title}</p>
                                     {hydrationStatus === "hydrating" && (
                                         <p role="status" className="text-xs text-muted-foreground">Checking latest progress…</p>
                                     )}
                                     {progressPercent !== null ? (
                                         <>
                                             <div role="progressbar" aria-label={`Reading progress for ${resumeItem.title}`} aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
-                                                <div className="h-full rounded-full bg-primary/75" style={{ width: `${progressPercent}%` }} />
+                                                <div className="h-full rounded-full bg-selection-ink" style={{ width: `${progressPercent}%` }} />
                                             </div>
                                             <p className="mt-1 text-xs text-muted-foreground">{progressPercent}% complete{progressError ? " · Last known progress" : ""}</p>
                                         </>
