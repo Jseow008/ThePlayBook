@@ -15,10 +15,8 @@ import { cn } from "@/lib/utils";
 import { useReadingProgress } from "@/hooks/useReadingProgress";
 
 /**
- * Mobile Bottom Navigation
- * 
- * Provides quick access to main sections on mobile devices.
- * Inspired by streaming app mobile navigation patterns.
+ * Keep one set of destinations and focus targets in both orientations.
+ * Short landscape screens place this navigation beside the content.
  */
 
 const navItems = [
@@ -44,25 +42,25 @@ export function MobileBottomNav({ compact = false }: { compact?: boolean }) {
     return (
         <nav
             data-testid="mobile-bottom-nav"
-            className="fixed inset-x-0 z-50 px-3 safe-area-bottom-sm lg:hidden"
+            className="mobile-nav fixed inset-x-0 z-50 px-3 safe-area-bottom-sm lg:hidden"
         >
             <div
                 aria-hidden="true"
-                className="pointer-events-none fixed inset-x-0 bottom-0 h-[max(0.75rem,var(--safe-area-bottom))] bg-background"
+                className="mobile-nav-base pointer-events-none fixed inset-x-0 bottom-0 h-[max(0.75rem,var(--safe-area-bottom))] bg-background"
             />
             <div className={cn(
-                "relative z-10 mx-auto flex w-full max-w-md items-center justify-center",
+                "mobile-nav-frame relative z-10 mx-auto flex w-full max-w-md items-center justify-center",
                 compact ? "mobile-bottom-nav-compact-height" : "mobile-bottom-nav-height"
             )}>
                 <div className={cn(
-                    "grid w-full grid-cols-5 items-center gap-1 rounded-full border border-white/15 bg-zinc-950/70 p-1 shadow-[0_18px_42px_-24px_rgba(0,0,0,0.9)] backdrop-blur-2xl",
+                    "mobile-nav-links grid w-full grid-cols-5 items-center gap-1 rounded-full border border-white/15 bg-zinc-950/70 p-1 shadow-[0_18px_42px_-24px_rgba(0,0,0,0.9)] backdrop-blur-2xl",
                     compact ? "h-16" : "h-[4.25rem]"
                 )}>
                     {navItems.map((item) => {
                         const NavLink = item.href === "/notes" ? ProtectedNavLink : Link;
                         const isLibrary = item.href === "/library/my-list";
                         const isCurrentLibrary = isLibrary && isLibraryActive;
-                        const isActive = isCurrentLibrary || pathname === item.href;
+                        const isActive = isCurrentLibrary || pathname === item.href || pathname.startsWith(`${item.href}/`);
 
                         return (
                             <NavLink prefetch={false}

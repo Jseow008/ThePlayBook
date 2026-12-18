@@ -708,9 +708,23 @@ describe("SearchPage", () => {
         },
     );
 
+    it.each([
+        ["recent", "popular", "&sort=popular"],
+        ["popular", "recent", ""],
+    ])("changes mobile sort from %s to %s without losing scope or filters", async (sort, next, suffix) => {
+        const prefix = "/search?inside=1&category=Business&type=book";
+        window.history.replaceState(null, "", prefix + "&sort=" + sort + "&page=2");
+        await renderSearchPage({ inside: "1", category: "Business", type: "book", sort, page: "2" });
+        const control = screen.getByRole("combobox", { name: "Sort by" });
+        expect(control).toHaveValue(sort);
+        fireEvent.change(control, { target: { value: next } });
+        expect(routerPushMock).toHaveBeenLastCalledWith(prefix + suffix);
+    });
+
     it("preserves query and type when the narrow selector changes or clears the topic", async () => {
         window.history.replaceState(null, "", "/search?q=focus&type=podcast&category=Business");
         await renderSearchPage({ q: "focus", type: "podcast", category: "Business" });
+        expect(screen.queryByRole("combobox", { name: "Sort by" })).not.toBeInTheDocument();
 
         fireEvent.change(screen.getByRole("combobox", { name: "Topics" }), {
             target: { value: "Christianity" },

@@ -22,6 +22,7 @@ import { headers } from "next/headers";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { SearchFilterLink } from "@/components/ui/SearchFilterLink";
 import { Suspense } from "react";
+import { SearchSortSelect } from "@/components/ui/SearchSortSelect";
 import { SearchTopicSelect } from "@/components/ui/SearchTopicSelect";
 import {
     CANONICAL_CONTENT_CATEGORIES,
@@ -94,9 +95,13 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
         ? await resolveCatalogSearchCategories(selectedTopicLabel)
         : [];
 
+    const sortContext = { inside, category: selectedTopicLabel, type: selectedTypeParam };
+    const recentHref = buildSearchHref({ ...sortContext, sort: "recent" });
+    const popularHref = buildSearchHref({ ...sortContext, sort: "popular" });
+
     return (
         <div className="min-h-screen bg-background pb-5 md:pb-6 lg:pb-16">
-            <div className="max-w-7xl mx-auto px-6 lg:px-16 py-5 md:py-8">
+            <div className="catalog-search max-w-7xl mx-auto px-4 sm:px-6 lg:px-16 py-5 md:py-8">
 
                 <div className="flex flex-col gap-2 mb-3 md:mb-4 mt-1 md:mt-3">
                     <h1 className="text-3xl font-bold text-foreground font-display tracking-tight leading-tight">
@@ -105,7 +110,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 </div>
 
                 {/* Smart Search Input */}
-                <div className="max-w-4xl w-full mb-4 md:mb-5 relative z-20">
+                <div className="catalog-query w-full mb-1 sm:mb-3 lg:mb-6 relative z-20">
                     <SearchInput
                         inside={inside}
                         initialQuery={query || ""}
@@ -116,11 +121,11 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                 </div>
 
                 {/* Type Filters */}
-                <div className="mb-6 md:mb-8 lg:mb-5">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                <div className="catalog-filter min-w-0 sm:flex sm:items-center sm:gap-2.5">
+                    <p className="sr-only sm:not-sr-only sm:w-[72px] sm:shrink-0 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                         Type
                     </p>
-                    <div className="flex flex-wrap justify-start gap-x-2 sm:gap-y-2">
+                    <div className="catalog-types flex flex-wrap justify-start gap-x-1 sm:flex-1 sm:gap-2">
                         {[undefined, ...SEARCHABLE_TYPES].map((choice) => {
                             const isActive = selectedType === choice;
 
@@ -137,7 +142,7 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                                             type: choice,
                                             sort: selectedSort,
                                         })}
-                                        className={`touch-target-44 px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${isActive
+                                        className={`touch-target-44 min-w-11 px-2.5 py-1.5 text-center sm:px-4 sm:py-2.5 app-focus rounded-full text-sm font-medium transition-colors border ${isActive
                                             ? "app-choice"
                                             : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
                                             }`}
@@ -150,121 +155,114 @@ export default async function SearchPage({ searchParams }: SearchPageProps) {
                     </div>
                 </div>
 
-                <div className="mb-6 md:mb-8 lg:mb-5">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                        Topics
-                    </p>
-                    <div className="sm:hidden">
-                        <SearchTopicSelect
-                            query={query}
-                            type={selectedTypeParam}
-                            sort={selectedSort}
-                            value={selectedTopicLabel ?? ""}
-                            options={[...CANONICAL_CONTENT_CATEGORIES]}
-                            variant="all-topics"
-                        />
-                    </div>
-                    <div className="hidden flex-wrap justify-start gap-2 sm:flex">
-                        <SearchFilterLink
-                            filterParam="category"
-                            aria-current={!selectedTopicLabel ? "true" : undefined}
-                            href={buildSearchHref({
-                                inside,
-                                query,
-                                type: selectedTypeParam,
-                                sort: selectedSort,
-                            })}
-                            className={`px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${!selectedTopicLabel
-                                ? "app-choice"
-                                : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
-                                }`}
-                        >
-                            All topics
-                        </SearchFilterLink>
-
-                        {CURATED_SEARCH_TOPICS.map((topic) => {
-                            const isActive = selectedTopicLabel === topic;
-
-                            return (
-                                <SearchFilterLink
-                                    key={topic}
-                                    filterParam="category"
-                                    filterValue={topic}
-                                    aria-current={isActive ? "true" : undefined}
-                                    href={buildSearchHref({
-                                        inside,
-                                        query,
-                                        category: topic,
-                                        type: selectedTypeParam,
-                                        sort: selectedSort,
-                                    })}
-                                    className={`px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${isActive
-                                        ? "app-choice"
-                                        : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
-                                        }`}
-                                >
-                                    {topic}
-                                </SearchFilterLink>
-                            );
-                        })}
-
-                        <SearchTopicSelect
-                            query={query}
-                            type={selectedTypeParam}
-                            sort={selectedSort}
-                            value={selectedTopicLabel && !CURATED_SEARCH_TOPICS.includes(selectedTopicLabel)
-                                ? selectedTopicLabel
-                                : ""}
-                            options={MORE_SEARCH_TOPICS}
-                        />
-                    </div>
-                </div>
-
-                {!hasContentSearch ? (
-                    <div className="mb-6 border-b app-divider pb-3 md:mb-8 lg:mb-5">
-                        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
-                            Sort by
+                <div className={`catalog-options app-divider mt-2 grid gap-2.5 border-b pb-4 mb-4 sm:mt-3.5 sm:gap-4 ${hasContentSearch ? "" : "max-sm:grid-cols-[minmax(0,1fr)_minmax(118px,38%)]"}`}>
+                    <div className="catalog-filter min-w-0 sm:flex sm:items-baseline sm:gap-2.5">
+                        <p className="sr-only sm:not-sr-only sm:w-[72px] sm:shrink-0 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                            Topics
                         </p>
-                        <div className="flex items-center gap-2">
+                        <div className="catalog-topic-picker sm:hidden">
+                            <SearchTopicSelect
+                                query={query}
+                                type={selectedTypeParam}
+                                sort={selectedSort}
+                                value={selectedTopicLabel ?? ""}
+                                options={[...CANONICAL_CONTENT_CATEGORIES]}
+                                variant="all-topics"
+                            />
+                        </div>
+                        <div className="catalog-topics hidden min-w-0 flex-wrap justify-start gap-2 sm:flex">
                             <SearchFilterLink
-                                filterParam="sort"
-                                filterValue="recent"
+                                filterParam="category"
+                                aria-current={!selectedTopicLabel ? "true" : undefined}
                                 href={buildSearchHref({
                                     inside,
-                                    category: selectedTopicLabel,
+                                    query,
                                     type: selectedTypeParam,
-                                    sort: "recent",
+                                    sort: selectedSort,
                                 })}
-                                aria-current={selectedSort === "recent" ? "page" : undefined}
-                                className={`app-focus rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                                    selectedSort === "recent"
-                                        ? "app-choice app-choice-inset"
-                                        : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
-                                }`}
+                                className={`px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${!selectedTopicLabel
+                                    ? "app-choice"
+                                    : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
+                                    }`}
                             >
-                                Newest
+                                All topics
                             </SearchFilterLink>
-                            <SearchFilterLink
-                                filterParam="sort"
-                                filterValue="popular"
-                                href={buildSearchHref({
-                                    inside,
-                                    category: selectedTopicLabel,
-                                    type: selectedTypeParam,
-                                    sort: "popular",
-                                })}
-                                aria-current={selectedSort === "popular" ? "page" : undefined}
-                                className={`app-focus rounded-full px-4 py-2 text-sm font-medium transition-colors ${
-                                    selectedSort === "popular"
-                                        ? "app-choice app-choice-inset"
-                                        : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
-                                }`}
-                            >
-                                Popular
-                            </SearchFilterLink>
+
+                            {CURATED_SEARCH_TOPICS.map((topic) => {
+                                const isActive = selectedTopicLabel === topic;
+
+                                return (
+                                    <SearchFilterLink
+                                        key={topic}
+                                        filterParam="category"
+                                        filterValue={topic}
+                                        aria-current={isActive ? "true" : undefined}
+                                        href={buildSearchHref({
+                                            inside,
+                                            query,
+                                            category: topic,
+                                            type: selectedTypeParam,
+                                            sort: selectedSort,
+                                        })}
+                                        className={`px-3.5 md:px-4 py-1.5 app-focus rounded-full text-sm font-medium transition-colors border ${isActive
+                                            ? "app-choice"
+                                            : "bg-secondary/30 text-muted-foreground border-transparent hover:bg-secondary/50 hover:text-foreground"
+                                            }`}
+                                    >
+                                        {topic}
+                                    </SearchFilterLink>
+                                );
+                            })}
+
+                            <SearchTopicSelect
+                                query={query}
+                                type={selectedTypeParam}
+                                sort={selectedSort}
+                                value={selectedTopicLabel && !CURATED_SEARCH_TOPICS.includes(selectedTopicLabel)
+                                    ? selectedTopicLabel
+                                    : ""}
+                                options={MORE_SEARCH_TOPICS}
+                            />
                         </div>
                     </div>
-                ) : null}
+
+                    {!hasContentSearch ? (
+                        <div className="catalog-filter min-w-0 sm:flex sm:items-center sm:gap-2.5">
+                            <p className="sr-only sm:not-sr-only sm:w-[72px] sm:shrink-0 text-[11px] font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+                                Sort by
+                            </p>
+                            <SearchSortSelect value={selectedSort} recentHref={recentHref} popularHref={popularHref} />
+                            <div className="hidden flex-1 items-center gap-2 sm:flex">
+                                <SearchFilterLink
+                                    filterParam="sort"
+                                    filterValue="recent"
+                                    href={recentHref}
+                                    aria-current={selectedSort === "recent" ? "page" : undefined}
+                                    className={`app-focus rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                                        selectedSort === "recent"
+                                            ? "app-choice app-choice-inset"
+                                            : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+                                    }`}
+                                >
+                                    Newest
+                                </SearchFilterLink>
+                                <SearchFilterLink
+                                    filterParam="sort"
+                                    filterValue="popular"
+                                    href={popularHref}
+                                    aria-current={selectedSort === "popular" ? "page" : undefined}
+                                    className={`app-focus rounded-full px-4 py-2 text-sm font-medium transition-colors ${
+                                        selectedSort === "popular"
+                                            ? "app-choice app-choice-inset"
+                                            : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
+                                    }`}
+                                >
+                                    Popular
+                                </SearchFilterLink>
+                            </div>
+                        </div>
+                    ) : null}
+                </div>
 
                 {/* Results */}
                 {searchResponse ? (

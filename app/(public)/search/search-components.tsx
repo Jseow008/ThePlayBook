@@ -111,7 +111,7 @@ export async function RecentCatalog({
                 searchKey={buildSearchHref({ inside, category: categoryLabel, type, sort: "recent", page })}
                 trackLegacyEvents={false}
             />
-            <div className="mb-6 flex items-center gap-2">
+            <div className="mb-3.5 flex items-center gap-2">
                 <Clock3 className="size-5 text-primary" />
                 <h2 className="text-lg font-semibold text-foreground">All Content</h2>
                 {!result.failed ? <span className="text-sm text-muted-foreground">({totalItems})</span> : null}
@@ -180,7 +180,7 @@ export async function PopularCatalog({
                 <p role="alert" className="py-12 text-center text-muted-foreground">Search is temporarily unavailable. Refresh the page to try again.</p>
             ) : items.length > 0 ? (
                 <div className="animate-in fade-in duration-500">
-                    <div className="flex items-center gap-2 mb-6">
+                    <div className="flex items-center gap-2 mb-3.5">
                         <TrendingUp className="size-5 text-primary" />
                         <h2 className="text-lg font-semibold text-foreground">{formatPopularLabel(type)}</h2>
                     </div>
@@ -248,7 +248,7 @@ function getSearchPassage(result: CatalogSearchResult | null) {
 
 export function ContentGrid({ items }: { items: Array<ContentItem | CatalogSearchResult> }) {
     return (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 md:gap-6 lg:grid-cols-4 xl:grid-cols-4">
+        <div className="discovery-cards grid grid-cols-2 gap-3 sm:gap-4 sm:grid-cols-3 md:grid-cols-4 md:gap-6 lg:grid-cols-4 xl:grid-cols-4">
             {items.map((item, index) => {
                 const searchResult = "snippet" in item ? item : null;
                 return (
@@ -538,7 +538,7 @@ function SearchCursorPagination({
 
 export function ResultsSkeleton() {
     return (
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-4 md:gap-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-4 xl:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
             {[...Array(12)].map((_, i) => (
                 <div key={i} className="aspect-[2/3] app-skeleton bg-secondary/50 rounded-md animate-pulse" />
             ))}

@@ -86,6 +86,8 @@ describe("BrowseReadingPanel", () => {
         );
         expect(screen.getByRole("progressbar", { name: /reading progress for deep work/i }))
             .toHaveAttribute("aria-valuenow", "60");
+        expect(screen.getByTestId("browse-reading-panel")).not.toHaveClass("md:hidden");
+        expect(screen.getByRole("progressbar").firstElementChild).toHaveClass("bg-selection-ink");
         expect(screen.getByRole("region", { name: "Continue reading" })).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "Continue reading" })).toBeInTheDocument();
         expect(screen.queryByRole("region", { name: "Your reading" })).not.toBeInTheDocument();

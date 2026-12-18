@@ -33,6 +33,7 @@ export function PublicLayoutShell({ children }: { children: React.ReactNode }) {
         <div
             className={cn(
                 "app-shell bg-background",
+                showMobileBottomNav && "has-mobile-nav",
                 policy.viewportMode === "immersive"
                     ? "h-[100dvh] overflow-hidden"
                     : "min-h-dvh"

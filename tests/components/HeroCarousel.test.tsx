@@ -304,6 +304,16 @@ describe("HeroCarousel", () => {
         );
     });
 
+    it("uses the displayed title’s reading time and omits unknown durations", () => {
+        const { rerender } = render(<HeroCarousel items={[items[0]]} />);
+        const times = screen.getAllByText("10 min read");
+        expect(times).toHaveLength(2);
+        expect(times[0]).toHaveClass("hidden", "md:inline-flex");
+        expect(times[1]).toHaveClass("md:hidden");
+        rerender(<HeroCarousel items={[{ ...items[0], duration_seconds: 0 }]} />);
+        expect(screen.queryByText(/min read/)).not.toBeInTheDocument();
+    });
+
     it("shows the mobile description without hiding it on smaller screens", () => {
         render(<HeroCarousel items={items} />);
 

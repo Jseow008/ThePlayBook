@@ -44,7 +44,7 @@ export function HomeFeed({
                 )}>
                     <BrowseReadingPanel />
                     {/* Standard Feed View */}
-                    <div className="space-y-8 md:space-y-10 lg:space-y-14 animate-in fade-in duration-500">
+                    <div className="discovery-cards space-y-8 md:space-y-10 lg:space-y-14 animate-in fade-in duration-500">
                         {/* New / Latest Additions */}
                         <ContentLane
                             title={

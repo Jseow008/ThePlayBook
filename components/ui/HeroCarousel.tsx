@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { FocusEvent } from "react";
 import Link from "next/link";
-import { Info, BookOpen } from "lucide-react";
+import { Info, BookOpen, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildReadPath } from "@/lib/content-paths";
 import type { ContentItem } from "@/types/database";
@@ -209,7 +209,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                                         fallback={<div className="h-full w-full bg-card" />}
                                     />
                                 </div>
-                                <div className="absolute inset-y-0 right-0 w-full overflow-hidden md:w-[82%] lg:w-[74%] xl:w-[68%]">
+                                <div className="browse-portrait absolute inset-y-0 right-0 overflow-hidden">
                                     <ResilientImage
                                         src={imageSrc}
                                         alt={item.title}
@@ -217,7 +217,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                                         priority={activeIndex === 0 && !isPrevious}
                                         fetchPriority={activeIndex === 0 && !isPrevious ? "high" : "auto"}
                                         surface="hero-carousel"
-                                        sizes="(max-width: 768px) 100vw, (max-width: 1280px) 82vw, 68vw"
+                                        sizes="(max-width: 767px) min(63vw, 260px), (max-width: 1023px) 65vw, 54vw"
                                         className="object-cover object-[50%_30%]"
                                         fallback={<div className="h-full w-full bg-card" />}
                                     />
@@ -316,10 +316,17 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
     const quickMode = contentItem.quick_mode_json as { hook?: string; big_idea?: string } | null;
     const description = quickMode?.hook || quickMode?.big_idea || `Experience this ${APP_NAME} content today.`;
 
+    const readingTime = contentItem.duration_seconds && contentItem.duration_seconds > 0 ? (
+        <>
+            <Clock aria-hidden="true" className="size-3.5 md:size-4" />
+            {Math.max(1, Math.round(contentItem.duration_seconds / 60))} min read
+        </>
+    ) : null;
+
     return (
         <div
             ref={heroShellRef}
-            className="relative browse-hero-shell w-full overflow-hidden bg-background"
+            className="relative browse-hero-shell w-full overflow-clip bg-background"
             onFocusCapture={handleFocus}
             onBlurCapture={handleBlur}
         >
@@ -330,19 +337,24 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
             </div>
 
             {/* Content Layer */}
-            <div className="pointer-events-none absolute inset-0 z-30 flex items-end md:items-center browse-hero-content-frame">
+            <div className="pointer-events-none relative z-30 flex items-end md:items-center browse-hero-content-frame">
                 <div
                     className="pointer-events-none browse-hero-content w-full px-4 pb-12 md:px-6 md:pb-0 lg:px-16"
                     data-testid="hero-carousel-content"
                 >
-                    <div className="max-w-6xl space-y-3 md:space-y-6 lg:space-y-7">
+                    <div className="browse-hero-copy grid min-w-0 gap-2 min-[360px]:gap-2.5 md:gap-4">
                         <div
                             className={cn(
                                 "flex h-7 items-center text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground transition-opacity duration-[1100ms] delay-150 md:h-8 md:text-sm md:tracking-[0.2em]",
                                 contentVisible ? "opacity-100" : "opacity-0"
                             )}
                         >
-                            FEATURED
+                            <span>FEATURED</span>
+                            {readingTime && (
+                                <span className="ml-3.5 hidden items-center gap-1.5 border-l border-white/30 pl-3.5 font-medium normal-case tracking-normal text-white/90 md:inline-flex">
+                                    {readingTime}
+                                </span>
+                            )}
                         </div>
 
                         {/* Title */}
@@ -358,7 +370,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                         {/* Content Metadata */}
                         <div
                             className={cn(
-                                "flex flex-wrap items-center gap-2 transition-opacity duration-[1100ms] delay-100 md:gap-3",
+                                "browse-hero-meta flex flex-wrap items-center gap-2 transition-opacity duration-[1100ms] delay-100 lg:gap-3",
                                 contentVisible ? "opacity-100" : "opacity-0"
                             )}
                         >
@@ -384,7 +396,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                         {/* Description */}
                         <p
                             className={cn(
-                                "line-clamp-3 max-w-lg text-[0.95rem] font-medium leading-relaxed text-white/90 drop-shadow-md transition-all duration-[1100ms] delay-200 md:line-clamp-none md:max-w-xl md:text-lg lg:text-xl",
+                                "line-clamp-3 max-w-lg text-[0.95rem] font-medium leading-relaxed text-white/90 drop-shadow-md transition-all duration-[1100ms] delay-200 md:max-w-[27em] md:text-lg lg:text-xl",
                                 contentVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
                             )}
                         >
@@ -394,7 +406,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                         {/* Action Buttons */}
                         <div
                             className={cn(
-                                "flex flex-nowrap items-center gap-2 pt-1 transition-all duration-[1100ms] delay-300 md:flex-wrap md:gap-4 md:pt-3 lg:pt-4",
+                                "browse-hero-actions flex flex-wrap items-center gap-2 pt-1 transition-all duration-[1100ms] delay-300 md:gap-2.5 md:pt-1.5 lg:gap-4",
                                 contentVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
                             )}
                         >
@@ -416,6 +428,11 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                                 <span className="md:hidden">Preview</span>
                                 <span className="hidden md:inline">Preview Takeaways</span>
                             </Link>
+                            {readingTime && (
+                                <span className="ml-0.5 inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium text-white min-[360px]:ml-2 min-[360px]:text-[13px] md:hidden">
+                                    {readingTime}
+                                </span>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -441,7 +458,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                             className={cn(
                                 "h-1.5 rounded-full transition-all duration-500 ease-in-out",
                                 index === activeIndex
-                                    ? "w-16 bg-white opacity-100 shadow-[0_0_12px_rgba(255,255,255,0.6)]"
+                                    ? "w-16 bg-selection-ink opacity-100"
                                     : "w-8 bg-white/40 opacity-50 group-hover:w-10 group-hover:bg-white/70 group-hover:opacity-100"
                             )}
                         />

@@ -94,6 +94,13 @@ describe("app navigation", () => {
         expect(screen.getByRole("link", { name: "Browse" })).not.toHaveClass("bg-selection-surface");
     });
 
+    it.each([MobileBottomNav, NetfluxSidebar])("keeps Browse selected on a shelf", (Navigation) => {
+        pathnameState.value = "/browse/shelf/new";
+        render(<Navigation />);
+        expect(screen.getByRole("link", { name: "Browse" })).toHaveAttribute("aria-current", "page");
+        expect(screen.getByRole("link", { name: "Search" })).not.toHaveAttribute("aria-current");
+    });
+
     it.each([MobileBottomNav, NetfluxSidebar])("preserves the guest Search when opening Notes", (Navigation) => {
         pathnameState.value = "/search";
         searchParamsState.value = "q=God&type=book&cursor=a%2Bb";

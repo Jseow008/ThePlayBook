@@ -19,6 +19,28 @@ test.describe('/search', () => {
         await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(9, 9, 11)');
     });
 
+    test('retains the topic and format when changing sort and navigating back', async ({ page }) => {
+        await page.goto('/search?category=Business&type=book');
+        const sort = page.getByRole('combobox', { name: 'Sort by' });
+        const compact = (page.viewportSize()?.width ?? 1280) < 640;
+        if (compact) {
+            await expect(sort).toHaveValue('recent');
+            await sort.selectOption('popular');
+        } else {
+            await expect(sort).toBeHidden();
+            await page.getByRole('link', { name: 'Popular', exact: true }).click();
+        }
+        await expect(page).toHaveURL(url => url.searchParams.get('sort') === 'popular'
+            && url.searchParams.get('type') === 'book'
+            && url.searchParams.get('category') === 'Business');
+        if (compact) await expect(sort).toHaveValue('popular');
+        await page.goBack();
+        await expect(page).toHaveURL(url => !url.searchParams.has('sort')
+            && url.searchParams.get('type') === 'book'
+            && url.searchParams.get('category') === 'Business');
+        if (compact) await expect(sort).toHaveValue('recent');
+    });
+
     test('does not auto-open recent searches on load, but shows them on focus', async ({ page }) => {
         await page.addInitScript(() => {
             window.localStorage.setItem('netflux_recent_searches', JSON.stringify(['Deep Work', 'Atomic Habits']));
