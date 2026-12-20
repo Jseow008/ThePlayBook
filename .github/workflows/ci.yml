@@ -193,6 +193,7 @@ jobs:
             fi
           fi
         env:
+          SMOKE_READ_PATH: /read/11111111-1111-4111-8111-111111111111
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BROWSER_SPECS: ${{ steps.scope.outputs.browser_specs }}
           SCOPE_OUTCOME: ${{ steps.scope.outcome }}
@@ -209,4 +210,5 @@ jobs:
           path: |
             playwright-report/
             playwright-report-compiled/
+            browser-profiles/
           retention-days: 14

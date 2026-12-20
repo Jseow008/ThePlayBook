@@ -10,7 +10,11 @@ export default defineConfig({
     forbidOnly: true,
     retries: process.env.CI ? 1 : 0,
     workers: 1,
-    reporter: [['line'], ['html', { outputFolder: 'playwright-report-compiled', open: 'never' }]],
+    reporter: [
+        ['line'],
+        ['html', { outputFolder: 'playwright-report-compiled', open: 'never' }],
+        ...(process.env.GITHUB_STEP_SUMMARY ? [['./scripts/ci-browser-profile.mjs', { compiled: true }] as [string, { compiled: boolean }]] : []),
+    ],
     use: { baseURL, ignoreHTTPSErrors: true, trace: 'retain-on-failure' },
     projects: [
         {
