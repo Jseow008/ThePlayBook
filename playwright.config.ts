@@ -8,7 +8,7 @@ export default defineConfig({
     forbidOnly: !!process.env.CI,
     retries: process.env.CI ? 2 : 0,
     workers: process.env.CI ? 1 : undefined,
-    reporter: 'html',
+    reporter: process.env.GITHUB_STEP_SUMMARY ? [['html'], ['./scripts/ci-browser-profile.mjs']] : 'html',
     use: {
         baseURL,
         trace: 'on-first-retry',

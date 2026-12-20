@@ -62,7 +62,7 @@ it('keeps required job identities and an unconditional full nightly matrix', () 
   expect(nightly.on).toHaveProperty('workflow_dispatch');
   const browser = steps.find(({ name }) => name === 'Full responsive E2E');
   expect(browser.if).toBeUndefined();
-  expect(browser.run).toBe('npx playwright test --reporter=html,json');
+  expect(browser.run).toBe('npx playwright test --reporter=html,json,./scripts/ci-browser-profile.mjs');
   expect(steps.find(({ name }) => name === 'Report executed and skipped coverage').if).toBe('always()');
 });
 

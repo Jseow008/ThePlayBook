@@ -57,6 +57,12 @@ VALUES (
   0,
   'A Reliable First Section',
   E'## A Reliable First Section\n\nThis deterministic segment verifies the public browse, preview, and reader flow without relying on production data.'
+), (
+  '22222222-2222-4222-8222-222222222223',
+  '11111111-1111-4111-8111-111111111111',
+  1,
+  'A Second Section for Keyboard Navigation',
+  E'## A Second Section for Keyboard Navigation\n\nThe Continue action should move focus here with or without reduced motion.'
 )
 ON CONFLICT (id) DO UPDATE
 SET

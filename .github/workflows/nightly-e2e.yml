@@ -118,8 +118,9 @@ jobs:
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
       - name: Full responsive E2E
-        run: npx playwright test --reporter=html,json
+        run: npx playwright test --reporter=html,json,./scripts/ci-browser-profile.mjs
         env:
+          SMOKE_READ_PATH: /read/11111111-1111-4111-8111-111111111111
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/nightly.json
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
           NEXT_PUBLIC_POSTHOG_HOST: /flux
@@ -137,5 +138,6 @@ jobs:
           path: |
             playwright-report/
             playwright-report-compiled/
+            browser-profiles/
             test-results/nightly.json
           retention-days: 14
