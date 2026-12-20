@@ -1546,3 +1546,9 @@ mark[data-highlight-spotlight="true"] {
   background-color: #ffe58a;
   color: #201900;
 }
+
+[data-segment-id] ::selection {
+  background: color-mix(in srgb, var(--selection-ink) 32%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--selection-ink);
+}

@@ -48,6 +48,11 @@ export function ContentPreview({
     const { readerTheme, fontFamily, fontSize, lineHeight } = useReaderSettings();
     const copyClasses = `reader-font-${fontFamily} reader-size-${fontSize} reader-spacing-${lineHeight}`;
     const progress = getProgress(item.id);
+    const completedCount = new Set(progress?.completed ?? []).size;
+    const progressMatches = !progress?.totalSegments || progress.totalSegments === segmentCount;
+    const sectionLabel = segmentCount && progressMatches && (progress?.isCompleted || (completedCount > 0 && completedCount <= segmentCount))
+        ? `${progress?.isCompleted ? segmentCount : completedCount} of ${segmentCount} sections completed`
+        : `${segmentCount} sections`;
     const readCtaLabel = progress?.isCompleted
         ? "Read Again"
         : progress
@@ -199,7 +204,7 @@ export function ContentPreview({
                                         segmentCount !== null &&
                                         segmentCount > 0 && (
                                             <span className="app-metadata inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
-                                                {segmentCount} sections
+                                                {sectionLabel}
                                             </span>
                                         )}
                                     {item.audio_url && (
@@ -237,7 +242,7 @@ export function ContentPreview({
                                     segmentCount !== null &&
                                     segmentCount > 0 && (
                                         <span className="app-metadata inline-flex items-center text-xs font-medium px-2.5 py-1 rounded-full bg-secondary/60 text-muted-foreground border border-border/50">
-                                            {segmentCount} sections
+                                            {sectionLabel}
                                         </span>
                                     )}
                                 {item.audio_url && (

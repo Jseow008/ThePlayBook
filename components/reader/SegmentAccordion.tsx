@@ -1,6 +1,7 @@
 "use client";
 
 import { memo, useMemo, useState, useRef, useCallback, useEffect, type MouseEvent as ReactMouseEvent } from "react";
+import { tappedSentence } from "./selection-utils";
 import { ChevronRight, CheckCircle2 } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -456,6 +457,41 @@ export function SegmentAccordion({
         return () => window.removeEventListener("keydown", handleKeyDown);
     }, [currentExpandedId, segments, handleToggle]);
 
+    // Feed the same native selection used by drag and long-press into the
+    // existing Reader controls. Tapping prose never writes a highlight.
+    const pendingTap = useRef<number | undefined>(undefined);
+    const touchStart = useRef<{ x: number; y: number; time: number } | null>(null);
+    useEffect(() => {
+        const cancel = () => window.clearTimeout(pendingTap.current);
+        document.addEventListener("pointerdown", cancel);
+        document.addEventListener("keydown", cancel);
+        window.addEventListener("scroll", cancel, { passive: true });
+        return () => {
+            cancel();
+            document.removeEventListener("pointerdown", cancel);
+            document.removeEventListener("keydown", cancel);
+            window.removeEventListener("scroll", cancel);
+        };
+    }, [currentExpandedId]);
+
+    const selectSentence = (event: ReactMouseEvent<HTMLElement>) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start || event.defaultPrevented || event.detail > 1 || event.button !== 0 ||
+            event.ctrlKey || event.metaKey || event.shiftKey || event.altKey ||
+            Date.now() - start.time > 480 || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 7 ||
+            !window.getSelection()?.isCollapsed) return;
+        const range = tappedSentence(event.nativeEvent);
+        if (!range) return;
+        // Leave time for double-click word selection.
+        pendingTap.current = window.setTimeout(() => {
+            const selection = window.getSelection();
+            if (!selection?.isCollapsed || !range.startContainer.isConnected || range.collapsed) return;
+            selection.removeAllRanges();
+            selection.addRange(range);
+        }, 215);
+    };
+
     const activateHighlight = useCallback(
         (event: ReactMouseEvent<HTMLElement>) => {
             const target = (event.target as HTMLElement).closest<HTMLElement>("mark[data-id]");
@@ -640,7 +676,14 @@ export function SegmentAccordion({
                                             data-segment-id={segment.id}
                                             onMouseMove={isReaderInteractionDesktop ? previewHighlight : undefined}
                                             onMouseLeave={isReaderInteractionDesktop ? endHighlightPreview : undefined}
-                                            onClick={activateHighlight}
+                                            onPointerDown={event => {
+                                                touchStart.current = { x: event.clientX, y: event.clientY, time: Date.now() };
+                                            }}
+                                            onPointerCancel={() => { touchStart.current = null; }}
+                                            onClick={event => {
+                                                activateHighlight(event);
+                                                selectSentence(event);
+                                            }}
                                             className={cn(
                                             "reading-copy reading-copy-prose reading-copy-strong prose max-w-none relative -ml-[3.25rem] w-[calc(100%_+_3.25rem)] transition-all motion-reduce:transition-none duration-300 sm:ml-0 sm:w-auto",
                                             `reader-size-${fontSize}`,

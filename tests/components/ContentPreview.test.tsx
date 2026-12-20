@@ -80,6 +80,20 @@ describe('ContentPreview', () => {
         isSpinning: false,
     };
 
+    it("shows unique completed sections without estimating audio time", () => {
+        mockGetProgress.mockReturnValue({ completed: ["a", "b", "a"], totalSegments: 5 });
+        render(<ContentPreview {...defaultProps} />);
+        expect(screen.getAllByText("2 of 5 sections completed")).toHaveLength(2);
+        expect(screen.queryByText(/min listen/)).not.toBeInTheDocument();
+    });
+
+    it("falls back to the section count when saved progress belongs to a different length", () => {
+        mockGetProgress.mockReturnValue({ completed: ["a"], totalSegments: 3 });
+        render(<ContentPreview {...defaultProps} />);
+        expect(screen.getAllByText("5 sections")).toHaveLength(2);
+        expect(screen.queryByText(/sections completed/)).not.toBeInTheDocument();
+    });
+
     beforeEach(() => {
         vi.clearAllMocks();
         mockGetProgress.mockReturnValue(null);

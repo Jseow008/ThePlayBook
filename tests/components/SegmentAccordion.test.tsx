@@ -60,6 +60,41 @@ describe.each([false, true])('SegmentAccordion (reducedMotion=%s)', (reducedMoti
 
     afterEach(() => vi.unstubAllGlobals());
 
+    it.each([true, false])('selects a tapped sentence without saving it or overriding a drag (desktop=%s)', async (desktop) => {
+        mockedUseMediaQuery.mockReturnValue(desktop);
+        const { container } = render(<SegmentAccordion {...defaultProps} expandedSegmentId="seg-2" />);
+        const p = container.querySelector('[data-segment-id="seg-2"] p')!;
+        const selection = window.getSelection()!;
+        selection.removeAllRanges();
+        vi.useFakeTimers();
+        try {
+            Object.defineProperty(document, "caretPositionFromPoint", { configurable: true,
+                value: () => ({ offsetNode: p.firstChild, offset: 2 }) });
+            Object.defineProperty(Range.prototype, "getClientRects", { configurable: true,
+                value: () => [{ left: 0, top: 0, right: 200, bottom: 28 }] });
+            const tap = () => {
+                fireEvent.pointerDown(p, { clientX: 10, clientY: 10 });
+                fireEvent.click(p, { clientX: 10, clientY: 10, detail: 1 });
+            };
+            tap();
+            await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+            expect(selection.toString()).toBe("Alpha Beta Gamma");
+            expect(defaultProps.onHighlightActivate).not.toHaveBeenCalled();
+            selection.removeAllRanges();
+            tap();
+            const range = document.createRange();
+            range.selectNodeContents(p.querySelector("strong")!);
+            selection.addRange(range);
+            await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+            expect(selection.toString()).toBe("Beta");
+        } finally {
+            selection.removeAllRanges();
+            Reflect.deleteProperty(document, "caretPositionFromPoint");
+            Reflect.deleteProperty(Range.prototype, "getClientRects");
+            vi.useRealTimers();
+        }
+    });
+
     it.each([true, false])('keeps Follow and focus while only reduced mode skips the transition wait (desktop=%s)', async (desktop) => {
         vi.useFakeTimers();
         try {
