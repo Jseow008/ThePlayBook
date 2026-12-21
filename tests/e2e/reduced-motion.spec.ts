@@ -47,9 +47,8 @@ async function resolvePublicReadPath(page: Page) {
 async function expectNoAnimatedTransition(locator: Locator, property: 'animationDuration' | 'transitionDuration' = 'transitionDuration') {
     await expect(locator).toBeVisible();
 
-    const duration = await locator.evaluate((element, cssProperty) => window.getComputedStyle(element)[cssProperty], property);
-
-    expect(duration, `${property} should be disabled under prefers-reduced-motion`).toMatch(/^(0s|0ms)(,\s*(0s|0ms))*$/);
+    const cssProperty = property === 'transitionDuration' ? 'transition-duration' : 'animation-duration';
+    await expect(locator).toHaveCSS(cssProperty, /^(0s|0ms)(,\s*(0s|0ms))*$/);
 }
 
 async function expectNoTransform(locator: Locator) {
@@ -184,11 +183,16 @@ test.describe('reader section motion and keyboard navigation', () => {
                 test.skip(true, 'Keyboard Continue needs a fixture with two sections.');
                 return;
             }
+            // Section headings are server-rendered. The Notes opener mounts
+            // only after the Reader can handle the first click.
+            await expect(page.getByRole('button', { name: 'Open notes drawer' })).toBeVisible({ timeout: 20_000 });
             const first = sections.nth(0);
             const second = sections.nth(1);
             const firstHeading = first.locator('button[aria-expanded]').first();
             if (await firstHeading.getAttribute('aria-expanded') !== 'true') await firstHeading.click();
+            await expect(firstHeading).toHaveAttribute('aria-expanded', 'true');
             const panel = first.locator('[data-reader-segment-panel]');
+            await expect(panel).toHaveAttribute('aria-hidden', 'false');
             const transition = await panel.evaluate(element => ({
                 property: getComputedStyle(element).transitionProperty,
                 duration: getComputedStyle(element).transitionDuration,
@@ -200,6 +204,7 @@ test.describe('reader section motion and keyboard navigation', () => {
             } else expect(transition.duration).toContain('0.3s');
 
             const continueButton = first.getByRole('button', { name: /^(Continue|Mark complete and continue)$/ });
+            await expect(continueButton).toBeVisible();
             await continueButton.focus();
             await continueButton.press('Enter');
             const nextHeading = second.locator('button[aria-expanded]').first();
