@@ -47,9 +47,8 @@ async function resolvePublicReadPath(page: Page) {
 async function expectNoAnimatedTransition(locator: Locator, property: 'animationDuration' | 'transitionDuration' = 'transitionDuration') {
     await expect(locator).toBeVisible();
 
-    const duration = await locator.evaluate((element, cssProperty) => window.getComputedStyle(element)[cssProperty], property);
-
-    expect(duration, `${property} should be disabled under prefers-reduced-motion`).toMatch(/^(0s|0ms)(,\s*(0s|0ms))*$/);
+    const cssProperty = property === 'transitionDuration' ? 'transition-duration' : 'animation-duration';
+    await expect(locator).toHaveCSS(cssProperty, /^(0s|0ms)(,\s*(0s|0ms))*$/);
 }
 
 async function expectNoTransform(locator: Locator) {
@@ -136,9 +135,25 @@ test.describe('reduced motion browser behavior', () => {
         await expectNoTransform(opener);
         await expectNoAnimatedTransition(opener);
 
+        const drawer = page.getByTestId('reader-notes-drawer');
+        const viewport = page.viewportSize();
+        if (viewport && viewport.width < 1024) {
+            const start = await opener.boundingBox();
+            if (!start) throw new Error('Notes button is missing');
+            const y = start.y + start.height / 2;
+            await page.mouse.move(start.x + start.width / 2, y);
+            await page.mouse.down();
+            await page.mouse.move(viewport.width / 4, y, { steps: 6 });
+            await page.mouse.up();
+            await expect(drawer).toHaveAttribute('data-state', 'closed');
+            await expect.poll(async () => (await opener.boundingBox())?.x).toBeLessThan(viewport.width / 4);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await expect(opener).toBeVisible();
+            await expect.poll(async () => (await opener.boundingBox())?.x).toBeLessThan(viewport.width / 4);
+        }
+
         await opener.click();
 
-        const drawer = page.getByTestId('reader-notes-drawer');
         await expect(drawer).toHaveAttribute('data-state', 'open', { timeout: 20_000 });
         await expectNoAnimatedTransition(drawer);
 
@@ -168,11 +183,16 @@ test.describe('reader section motion and keyboard navigation', () => {
                 test.skip(true, 'Keyboard Continue needs a fixture with two sections.');
                 return;
             }
+            // Section headings are server-rendered. The Notes opener mounts
+            // only after the Reader can handle the first click.
+            await expect(page.getByRole('button', { name: 'Open notes drawer' })).toBeVisible({ timeout: 20_000 });
             const first = sections.nth(0);
             const second = sections.nth(1);
             const firstHeading = first.locator('button[aria-expanded]').first();
             if (await firstHeading.getAttribute('aria-expanded') !== 'true') await firstHeading.click();
+            await expect(firstHeading).toHaveAttribute('aria-expanded', 'true');
             const panel = first.locator('[data-reader-segment-panel]');
+            await expect(panel).toHaveAttribute('aria-hidden', 'false');
             const transition = await panel.evaluate(element => ({
                 property: getComputedStyle(element).transitionProperty,
                 duration: getComputedStyle(element).transitionDuration,
@@ -184,6 +204,7 @@ test.describe('reader section motion and keyboard navigation', () => {
             } else expect(transition.duration).toContain('0.3s');
 
             const continueButton = first.getByRole('button', { name: /^(Continue|Mark complete and continue)$/ });
+            await expect(continueButton).toBeVisible();
             await continueButton.focus();
             await continueButton.press('Enter');
             const nextHeading = second.locator('button[aria-expanded]').first();

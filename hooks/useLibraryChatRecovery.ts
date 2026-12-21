@@ -5,9 +5,9 @@ import type { UIMessage } from 'ai';
 import { newLibraryChatSession, readLibraryChatSession, writeLibraryChatSession,
     type LibraryChatSession } from '@/lib/library-chat-session';
 
-/** One active Library conversation per verified account/session in this tab. */
-export function useLibraryChatRecovery(owner: string, isCurrent: (owner: string) => boolean) {
-    const [initial] = useState(() => readLibraryChatSession(owner) ?? newLibraryChatSession());
+/** Recover one chat per account, session and optional reader scope in this tab. */
+export function useLibraryChatRecovery(owner: string, isCurrent: (owner: string) => boolean, storageKey = owner) {
+    const [initial] = useState(() => readLibraryChatSession(storageKey) ?? newLibraryChatSession());
     const latest = useRef(initial);
     const [session, setSession] = useState(initial);
     const [durable, setDurable] = useState(true);
@@ -16,11 +16,11 @@ export function useLibraryChatRecovery(owner: string, isCurrent: (owner: string)
         setSession(next);
         // Same-session checks may briefly suspend writes. Never persist under an
         // unverified identity; the effect flushes only if this owner is verified again.
-        if (isCurrent(owner)) setDurable(writeLibraryChatSession(owner, next));
-    }, [isCurrent, owner]);
+        if (isCurrent(owner)) setDurable(writeLibraryChatSession(storageKey, next));
+    }, [isCurrent, owner, storageKey]);
     useEffect(() => {
-        if (isCurrent(owner)) setDurable(writeLibraryChatSession(owner, latest.current));
-    }, [isCurrent, owner]);
+        if (isCurrent(owner)) setDurable(writeLibraryChatSession(storageKey, latest.current));
+    }, [isCurrent, owner, storageKey]);
     useEffect(() => {
         if (durable || (!session.draft && !session.messages.length)) return;
         const protect = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ''; };
@@ -43,6 +43,11 @@ export function useLibraryChatRecovery(owner: string, isCurrent: (owner: string)
         if (latest.current.pendingQuestionId !== questionId) return;
         persist({ ...latest.current, messages, pendingQuestionId: null, failure: null });
     };
+    const selectReply = (reference: LibraryChatSession["reference"]) => {
+        // A saved exchange starts a clean conversation. Keep any unsent question.
+        persist(reference ? { ...newLibraryChatSession(), draft: latest.current.draft, reference }
+            : { ...latest.current, reference: undefined });
+    };
     const reset = () => persist(newLibraryChatSession());
-    return { session, durable, changeDraft, begin, fail, complete, reset };
+    return { session, durable, changeDraft, begin, fail, complete, reset, selectReply };
 }

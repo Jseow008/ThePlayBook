@@ -1,7 +1,9 @@
 "use client";
 
+import { AskAIIcon } from "@/components/ui/AskAIIcon";
+
 import { useEffect, type RefObject } from "react";
-import { Check, Highlighter, NotebookPen, MessagesSquare, X } from "lucide-react";
+import { Check, Highlighter, NotebookPen, X } from "lucide-react";
 import styles from "./LandingPage.module.css";
 
 const tips = {
@@ -60,7 +62,7 @@ export function useGuideIntro(root: RefObject<HTMLElement | null>, guide: Guide,
   return intro;
 }
 
-const icons = { highlight: Highlighter, note: NotebookPen, "Ask AI": MessagesSquare };
+const icons = { highlight: Highlighter, note: NotebookPen, "Ask AI": AskAIIcon };
 
 // The tip is outside the selectable text so it never changes reader offsets.
 export function GuideTip({ feature, step, dismiss }: {

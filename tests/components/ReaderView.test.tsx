@@ -1420,7 +1420,7 @@ describe('ReaderView', () => {
         try {
             vi.mocked(useMediaQuery).mockReturnValue(desktop);
             vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({ matches: reducedMotion }));
-            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ top: 400 } as DOMRect);
+            vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 400, 200, 24));
             highlightsState.value = [{ id: 'motion-target', user_id: 'owner', content_item_id: mockContent.id,
                 segment_id: 'seg-1', highlighted_text: 'Body 1', note_body: 'Unchanged thought', color: 'yellow',
                 anchor_start: 0, anchor_end: 6, created_at: '2026-11-07T00:00:00Z', updated_at: null,
@@ -1440,7 +1440,11 @@ describe('ReaderView', () => {
         } finally { vi.useRealTimers(); }
     });
 
-    it.each([{ desktop: false, expectedTop: 200 }, { desktop: true, expectedTop: 360 }])('waits for expansion and keeps the intended drawer target on desktop=$desktop', async ({ desktop, expectedTop }) => {
+    it.each([
+        { desktop: false, markTop: 320, expectedTop: 200 },
+        { desktop: true, markTop: 520, expectedTop: 360 },
+        { desktop: true, markTop: 1660, expectedTop: 1540 },
+    ])('waits for expansion and keeps the intended drawer target on desktop=$desktop at $markTop', async ({ desktop, markTop, expectedTop }) => {
         vi.mocked(useMediaQuery).mockReturnValue(desktop);
         highlightsState.value = [
             {
@@ -1512,9 +1516,9 @@ describe('ReaderView', () => {
         expect(mark).not.toBeNull();
         mark!.getBoundingClientRect = vi.fn(() => ({
             x: 0,
-            y: 320,
-            top: 320,
-            bottom: 340,
+            y: markTop,
+            top: markTop,
+            bottom: markTop + 20,
             left: 0,
             right: 180,
             width: 180,

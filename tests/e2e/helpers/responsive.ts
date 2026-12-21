@@ -346,20 +346,33 @@ export async function expectMobileHeaderVisibilityAtScrollPositions(
         return;
     }
 
+    // UserNav replaces its placeholder after the header's effects have run.
+    const accountControl = header.getByRole('link', { name: 'Sign In', exact: true })
+        .or(header.getByRole('button', { name: 'Open user menu', exact: true }));
+    await expect(accountControl).toBeVisible({ timeout: 20_000 });
     const canScrollEnoughToHideHeader = await page.evaluate(
         () => document.documentElement.scrollHeight > window.innerHeight + 80
     );
 
     if (canScrollEnoughToHideHeader) {
+        // Route health tabs into the header. The focused link must remain
+        // visible even when the scroll handler requests auto-hide.
+        const headerLink = header.getByRole('link', { name: 'Browse Netflux', exact: true });
+        await headerLink.focus();
+        await expect(headerLink).toBeFocused();
         const scrollYAfterMove = await page.evaluate(() => {
-            window.scrollTo(0, Math.min(600, document.documentElement.scrollHeight));
+            window.scrollTo({ top: 600, behavior: 'instant' });
             return window.scrollY;
         });
 
-        if (scrollYAfterMove > 50) {
-            await expect(header).toBeAttached();
-            await expect(header).toHaveCSS('transform', HIDDEN_HEADER_TRANSFORM);
-        }
+        expect(scrollYAfterMove).toBeGreaterThan(50);
+        await expect(header).toHaveAttribute('style', /translateY\(-100%\)/);
+        await expect(headerLink).toBeFocused();
+        await expect(header).toHaveCSS('transform', VISIBLE_HEADER_TRANSFORM);
+        await expectLocatorWithinViewport(headerLink);
+
+        await headerLink.blur();
+        await expect(header).toHaveCSS('transform', HIDDEN_HEADER_TRANSFORM);
     }
 
     await page.evaluate(() => window.scrollTo(0, 0));

@@ -1,5 +1,8 @@
 "use client";
 
+import { useAuthSessionIdentity } from "@/hooks/useAuthUser";
+import { useInsights } from "@/hooks/useInsights";
+import { InsightCard, InsightPaging } from "@/components/ai/InsightCards";
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
 import { SavedNoteCopyButton } from "@/components/notes/SavedNoteCopyButton";
@@ -50,7 +53,7 @@ import { createNotesChatScope, serializeNotesChatScope } from "@/lib/notes-chat-
 import { VIEWPORT_QUERIES } from "@/lib/breakpoints";
 import { OVERLAY_LAYER_CLASS } from "@/lib/overlay-layers";
 
-type ItemTypeFilter = "all" | "note" | "highlight" | "reflection";
+type ItemTypeFilter = "all" | "note" | "highlight" | "reflection" | "insight";
 type SortDirection = "newest" | "oldest";
 type ColorFilter = "all" | "yellow" | "blue" | "green" | "red" | "purple";
 
@@ -82,6 +85,8 @@ function notesFilterParams(currentQuery: string, filters: {
     sortBy: SortDirection;
 }) {
     const params = new URLSearchParams(currentQuery);
+    if (filters.selectedType !== "insight" || filters.searchQuery || filters.selectedItem !== "all") params.delete("insightId");
+    if (filters.selectedType === "insight") params.delete("ask");
     const values = {
         q: filters.searchQuery.trim(),
         item: filters.selectedItem === DEFAULT_SELECTED_ITEM ? "" : filters.selectedItem,
@@ -108,6 +113,7 @@ const TYPE_FILTER_OPTIONS: Array<{ value: ItemTypeFilter; label: string }> = [
     { value: "note", label: "Notes" },
     { value: "highlight", label: "Highlights" },
     { value: "reflection", label: "Reflections" },
+    { value: "insight", label: "AI insights" },
 ];
 
 const NotesAskPanel = dynamic(
@@ -132,7 +138,7 @@ const NotesAskPanel = dynamic(
 );
 
 function getValidTypeFilter(value: string | null): ItemTypeFilter {
-    return value === "note" || value === "highlight" || value === "reflection" ? value : DEFAULT_SELECTED_TYPE;
+    return value === "note" || value === "highlight" || value === "reflection" || value === "insight" ? value : DEFAULT_SELECTED_TYPE;
 }
 
 function getValidSortDirection(value: string | null): SortDirection {
@@ -146,18 +152,31 @@ function TypeFilterPills({
     value: ItemTypeFilter;
     onChange: (value: ItemTypeFilter) => void;
 }) {
+    const rowRef = useRef<HTMLDivElement>(null);
+    function reveal(row: HTMLElement, pill: Element) {
+        if (row.scrollWidth <= row.clientWidth) return;
+        // Avoid scrolling the page or moving the sticky header.
+        const bounds = row.getBoundingClientRect();
+        const target = pill.getBoundingClientRect();
+        if (target.right > bounds.right) row.scrollLeft += Math.ceil(target.right - bounds.right);
+        else if (target.left < bounds.left) row.scrollLeft -= Math.ceil(bounds.left - target.left);
+    }
+    useEffect(() => {
+        const row = rowRef.current;
+        const pill = row?.querySelector('[aria-pressed="true"]');
+        if (!row || !pill) return;
+        const update = () => reveal(row, pill);
+        update();
+        window.addEventListener("resize", update);
+        return () => window.removeEventListener("resize", update);
+    }, [value]);
+
     return (
         <div
+            ref={rowRef}
             role="group"
             aria-label="Filter saved items by type"
-            onFocus={({ currentTarget: row, target }) => {
-                if (row.scrollWidth <= row.clientWidth) return;
-                // Reveal the whole pill without moving the page or its sticky header.
-                const bounds = row.getBoundingClientRect();
-                const pill = target.getBoundingClientRect();
-                if (pill.right > bounds.right) row.scrollLeft += Math.ceil(pill.right - bounds.right);
-                else if (pill.left < bounds.left) row.scrollLeft -= Math.ceil(bounds.left - pill.left);
-            }}
+            onFocus={({ currentTarget, target }) => reveal(currentTarget, target)}
             className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
             {TYPE_FILTER_OPTIONS.map((option) => {
@@ -216,7 +235,7 @@ function buildScopeSummary({
     }
 
     if (selectedType !== "all") {
-        parts.push(selectedType === "note" ? "notes only" : selectedType === "reflection" ? "reflections only" : "highlights only");
+        parts.push(selectedType === "insight" ? "AI insights only" : selectedType === "note" ? "notes only" : selectedType === "reflection" ? "reflections only" : "highlights only");
     }
 
     if (selectedColor !== "all") {
@@ -918,7 +937,15 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
     const updateHighlight = useUpdateHighlight();
     const deleteReflection = useDeleteReflection();
     const updateReflection = useUpdateReflection();
-    const showHighlights = selectedType !== "reflection";
+    const { user, sessionEpoch } = useAuthSessionIdentity();
+    const insightsOnly = selectedType === "insight";
+    const showInsights = insightsOnly || (selectedType === "all" && selectedColor === "all");
+    const focusInsight = insightsOnly && !debouncedSearchQuery && selectedItem === "all" ? searchParams.get("insightId") : null;
+    const insights = useInsights(showInsights ? user?.id : undefined, {
+        content: selectedItem === "all" ? undefined : selectedItem, q: debouncedSearchQuery.trim(),
+        id: focusInsight || undefined, direction: sortBy,
+    }, sessionEpoch);
+    const showHighlights = !insightsOnly && selectedType !== "reflection";
     const hasReflectionCompatibleFilters = !searchQuery.trim()
         && selectedColor === DEFAULT_SELECTED_COLOR
         && sortBy === DEFAULT_SORT;
@@ -1047,14 +1074,14 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
         const nextSearchQuery = searchParams.get("q") ?? "";
         const nextSelectedItem = searchParams.get("item") ?? DEFAULT_SELECTED_ITEM;
         const nextSelectedType = getValidTypeFilter(searchParams.get("type"));
-        const nextSelectedColor = nextSelectedType === "reflection"
+        const nextSelectedColor = nextSelectedType === "reflection" || nextSelectedType === "insight"
             ? DEFAULT_SELECTED_COLOR
             : getValidColorFilter(searchParams.get("color"));
         const nextSortBy = getValidSortDirection(searchParams.get("sort"));
         const nextAskValue = searchParams.get("ask");
         setNotesContextId(searchParams.get("notesContext"));
         const shouldSyncAskOpen = nextAskValue !== null || !shouldRespectInitialAskOpenRef.current;
-        const nextAskOpen = nextAskValue === "1";
+        const nextAskOpen = nextAskValue === "1" && nextSelectedType !== "insight";
 
         setSearchQuery((current) => (current === nextSearchQuery ? current : nextSearchQuery));
         setDebouncedSearchQuery((current) => (current === nextSearchQuery ? current : nextSearchQuery));
@@ -1100,7 +1127,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
     const uniqueItems = useMemo(() => {
         const map = new Map<string, { id: string; title: string }>();
         highlights.forEach((highlight) => {
-            if (highlight.content_item) {
+            if (highlight.content_item?.id) {
                 map.set(highlight.content_item.id, {
                     id: highlight.content_item.id,
                     title: highlight.content_item.title,
@@ -1108,15 +1135,18 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
             }
         });
         reflections.forEach((reflection) => {
-            if (reflection.content_item) {
+            if (reflection.content_item?.id) {
                 map.set(reflection.content_item.id, {
                     id: reflection.content_item.id,
                     title: reflection.content_item.title,
                 });
             }
         });
+        for (const { source } of insights.rows) {
+            if ("contentId" in source) map.set(source.contentId, { id: source.contentId, title: source.title });
+        }
         return Array.from(map.values());
-    }, [highlights, reflections]);
+    }, [highlights, reflections, insights.rows]);
 
     // Highlight filters are applied by the account-bound API before paging.
     // Do not re-filter loaded pages locally: that would present partial results
@@ -1267,7 +1297,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
         if (selectedType !== DEFAULT_SELECTED_TYPE) {
             chips.push({
                 key: "type",
-                label: selectedType === "note" ? "Notes only" : selectedType === "reflection" ? "Reflections only" : "Highlights only",
+                label: selectedType === "insight" ? "AI insights only" : selectedType === "note" ? "Notes only" : selectedType === "reflection" ? "Reflections only" : "Highlights only",
                 onRemove: () => setSelectedType(DEFAULT_SELECTED_TYPE),
             });
         }
@@ -1292,8 +1322,8 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
     }, [searchQuery, selectedItem, selectedItemTitle, selectedType, selectedColor, sortBy]);
     const activeFilterCount = activeFilterChips.length;
 
-    const filteredEntryCount = filteredHighlights.length + filteredReflections.length;
-    const loadedEntryCount = highlights.length + reflections.length;
+    const filteredEntryCount = filteredHighlights.length + filteredReflections.length + insights.rows.length;
+    const loadedEntryCount = (showHighlights ? highlights.length : 0) + (showReflections ? reflections.length : 0) + insights.rows.length;
     const resultLabel = `${filteredEntryCount} ${filteredEntryCount === 1 ? "result" : "results"}`;
 
     const notesChatScope = useMemo<NotesChatScope>(() => createNotesChatScope({
@@ -1498,7 +1528,8 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
 
     const updateSelectedType = (value: ItemTypeFilter) => {
         setSelectedType(value);
-        if (value === "reflection") {
+        if (value === "insight") setIsAskOpen(false);
+        if (value === "reflection" || value === "insight") {
             setSelectedColor(DEFAULT_SELECTED_COLOR);
         }
     };
@@ -1518,11 +1549,11 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                 Notes
                             </h1>
                             <p className="text-sm text-muted-foreground max-w-2xl">
-                                Review highlights across your library, filter what matters, and jump back to the exact saved passage.
+                                Find your notes, highlights, reflections and saved AI replies. Revisit a passage or continue a discussion.
                             </p>
                         </div>
 
-                        <button
+                        {!insightsOnly && <button
                             ref={askToggleButtonRef}
                             type="button"
                             onClick={toggleAskPanel}
@@ -1536,7 +1567,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                         >
                             {isAskOpen ? <X className="size-4" /> : <BotMessageSquare className="size-4" />}
                             {isAskOpen ? "Close notes AI" : "Ask these notes"}
-                        </button>
+                        </button>}
                     </div>
                 </div>
 
@@ -1545,7 +1576,10 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                     isAskOpen && "lg:grid-cols-[minmax(0,1fr)_24rem] xl:grid-cols-[minmax(0,1fr)_25rem]"
                 )}>
                     <div className={cn("min-w-0", !isAskOpen && "lg:mx-auto lg:max-w-4xl lg:w-full")}>
-                        <div className="sticky top-0 z-10 -mx-4 -mt-4 bg-background px-4 pt-4 pb-8 lg:hidden">
+                        <div className={cn(
+                            "-mx-4 -mt-4 bg-background px-4 pt-4 pb-8 lg:hidden",
+                            !focusInsight && "[@media(min-height:501px)]:sticky top-0 z-10",
+                        )}>
                             <div className="rounded-2xl border border-white/10 bg-background/92 p-3 shadow-[0_18px_36px_-30px_rgba(0,0,0,0.7)] backdrop-blur-sm">
                                 <div className="flex flex-col gap-2.5">
                                     <label className="relative">
@@ -1568,11 +1602,11 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                             <span className="rounded-full border border-white/10 bg-card/35 px-2.5 py-1 text-foreground/88">
                                                 {resultLabel}
                                             </span>
-                                            <span>from {loadedEntryCount} loaded entries</span>
+                                            <span>from {loadedEntryCount} loaded {loadedEntryCount === 1 ? "entry" : "entries"}</span>
                                         </div>
 
                                         <div className="flex items-center gap-2">
-                                            <button
+                                            {!insightsOnly && <button
                                                 type="button"
                                                 onClick={toggleAskPanel}
                                                 aria-pressed={isAskOpen}
@@ -1585,7 +1619,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                             >
                                                 {isAskOpen ? <X className="size-3.5" /> : <BotMessageSquare className="size-3.5" />}
                                                 Ask
-                                            </button>
+                                            </button>}
 
                                             <button
                                                 type="button"
@@ -1654,7 +1688,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                                 <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                             </label>
 
-                                            {selectedType !== "reflection" && (
+                                            {showHighlights && (
                                                 <label className="relative">
                                                     <select
                                                         value={selectedColor}
@@ -1708,7 +1742,10 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                             </div>
                         </div>
 
-                        <div className="sticky top-0 z-10 -mx-4 -mt-4 hidden bg-background px-4 pt-4 pb-8 lg:block">
+                        <div className={cn(
+                            "-mx-4 -mt-4 hidden bg-background px-4 pt-4 pb-8 lg:block",
+                            !focusInsight && "[@media(min-height:501px)]:sticky top-0 z-10",
+                        )}>
                             <div className={cn(
                                 "rounded-2xl border border-white/10 bg-background/90 backdrop-blur-sm transition-all duration-200",
                                 isFilterBarCompact
@@ -1737,7 +1774,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                 <div className={cn(
                                     "grid sm:grid-cols-2 transition-all duration-200",
                                     isFilterBarCompact ? "gap-2.5" : "gap-3",
-                                    selectedType === "reflection"
+                                    !showHighlights
                                         ? (isAskOpen ? "xl:grid-cols-2" : "lg:grid-cols-2")
                                         : (isAskOpen ? "xl:grid-cols-3" : "lg:grid-cols-3")
                                 )}>
@@ -1779,7 +1816,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                         <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                     </label>
 
-                                    {selectedType !== "reflection" && (
+                                    {showHighlights && (
                                         <label className="relative">
                                             <select
                                                 value={selectedColor}
@@ -1810,7 +1847,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                             <span className="rounded-full border border-white/10 bg-card/35 px-2.5 py-1 text-foreground/88">
                                                 {resultLabel}
                                             </span>
-                                            <span>from {loadedEntryCount} loaded entries</span>
+                                            <span>from {loadedEntryCount} loaded {loadedEntryCount === 1 ? "entry" : "entries"}</span>
                                         </div>
 
                                         {hasActiveControls && (
@@ -1852,6 +1889,15 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                         </div>
                         </div>
 
+                        {showInsights && <div className="space-y-3">
+                            {focusInsight && <Link className="app-focus inline-flex min-h-11 items-center text-sm text-selection-ink" href="/notes?type=insight">View all AI insights</Link>}
+                            {insightsOnly && <p className="text-xs text-muted-foreground">Saved AI replies are excluded from Ask These Notes.</p>}
+                            {insights.rows.length > 0 && <section className="space-y-3" aria-label="Saved AI insights">
+                                {selectedType === "all" && <h2 className="text-lg font-semibold">AI insights</h2>}
+                                {insights.rows.map(item => <InsightCard key={item.id} item={item} account={user?.id ?? ""}/>)}
+                            </section>}
+                            <InsightPaging page={insights}/>
+                        </div>}
                         {notesLoading && !retryingNotes ? (
                             <div role="status" aria-label="Loading notes" className="space-y-3">
                                 {[1, 2, 3].map((item) => (
@@ -1882,14 +1928,16 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                 <h3 className="text-lg font-medium text-foreground">Reflection search is not available yet</h3>
                                 <p className="mx-auto mt-2 max-w-md">Highlights and notes are searched across your library. Reflections are kept outside this focused delivery.</p>
                             </div>
-                        ) : filteredEntryCount === 0 ? (
+                        ) : filteredEntryCount === 0 && (insights.loading || (insights.failed && insightsOnly)) ? null : filteredEntryCount === 0 ? (
                             <div className="rounded-2xl border border-dashed border-white/10 bg-card/20 px-6 py-16 text-center text-muted-foreground">
                                 <BookOpen className="size-12 mx-auto mb-4 opacity-25" />
-                                <h3 className="mb-2 text-lg font-medium text-foreground">No notes found</h3>
+                                <h3 className="mb-2 text-lg font-medium text-foreground">{insightsOnly ? "No AI insights found" : "No notes found"}</h3>
                                 <p className="mx-auto max-w-md">
-                                    {hasFilters
-                                        ? "No saved ideas match your current filters."
-                                        : "You have not saved any notes, highlights, or reflections yet. Start reading and capture what matters."}
+                                    {focusInsight ? "This saved reply is no longer available."
+                                        : insightsOnly && !debouncedSearchQuery && selectedItem === "all"
+                                        ? "Choose Save to Notes below an AI reply to keep it here."
+                                        : hasFilters ? "No saved ideas match your current filters."
+                                        : "You have not saved any notes, highlights, reflections or AI insights yet. Start reading and capture what matters."}
                                 </p>
                                 {hasActiveControls && (
                                     <button
@@ -1980,7 +2028,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                             )}
                             </>
                         )}
-                        {hasNextPage && selectedType !== "reflection" && (
+                        {hasNextPage && showHighlights && (
                             <div className="mt-6 flex justify-center">
                                 <button
                                     type="button"
@@ -1995,7 +2043,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                         )}
                     </div>
 
-                    {isAskOpen && (
+                    {isAskOpen && !insightsOnly && (
                         <aside className="hidden lg:block lg:self-start">
                             <div className="sticky top-6">
                                 <NotesAskPanel

@@ -76,9 +76,10 @@ describe('Author Chat API', () => {
         order: (...args: unknown[]) => ({ abortSignal: () => order(...args) }),
     };
 
+    const insightQuery = { ...sourceQuery, maybeSingle: vi.fn() };
     const mockSupabaseClient = {
         auth: { getUser: mockAuthUser },
-        from: vi.fn((table: string) => table === "content_item" ? sourceQuery : queryBuilder),
+        from: vi.fn((table: string) => table === "user_ai_insights" ? insightQuery : table === "content_item" ? sourceQuery : queryBuilder),
     };
 
     const validBody = {
@@ -87,6 +88,60 @@ describe('Author Chat API', () => {
         contentTitle: 'Test Source',
         messages: [{ role: 'user', content: 'Hello there' }],
     };
+
+    const passage = { segmentId: "123e4567-e89b-12d3-a456-426614174001", text: "Take a break.", anchorStart: 6, anchorEnd: 19 };
+    const askPassage = (quote: typeof passage) => POST(new NextRequest("http://localhost/api/chat/author", {
+        method: "POST", headers: { "x-evidence-protocol": "ui" },
+        body: JSON.stringify({ ...validBody, passage: quote, messages: [{ role: "user", content: "Explain this passage in simple terms." }] }),
+    }));
+
+    it("uses only a matching saved exchange as context on explicit send", async () => {
+        const savedReplyId = "123e4567-e89b-12d3-a456-426614174002";
+        const send = () => POST(new NextRequest("http://localhost/api/chat/author", {
+            method: "POST", headers: { "x-evidence-protocol": "ui" },
+            body: JSON.stringify({ ...validBody, passage, savedReplyId,
+                messages: [{ role: "user", content: "Explain this passage in simple terms." }] }),
+        }));
+        expect((await send()).status).toBe(401);
+        mockAuthUser.mockResolvedValue({ data: { user: { id: "owner" } } });
+        const origin = { kind: "passage", contentId: validBody.contentId, title: "Book", author: "Author", passage };
+        const row = { source: origin, question: "What did I read?", answer: "Earlier example", personal_note: "Private thought" };
+        insightQuery.maybeSingle.mockResolvedValueOnce({ data: { ...row, source: { ...origin, passage: {
+            ...passage, anchorStart: 7, anchorEnd: 20,
+        } } } });
+        expect((await send()).status).toBe(409);
+        insightQuery.maybeSingle.mockResolvedValueOnce({ data: { ...row, answer: "a".repeat(20_000) } });
+        expect((await send()).status).toBe(400);
+        expect(streamText).not.toHaveBeenCalled();
+        insightQuery.maybeSingle.mockResolvedValueOnce({ data: row });
+        order.mockReturnValue({ data: [{ id: passage.segmentId, markdown_body: "Wait. **Take a break.**", order_index: 0 }], error: null });
+        expect((await send()).status).toBe(200);
+        expect(insightQuery.eq).toHaveBeenCalledWith("user_id", "owner");
+        const request = vi.mocked(streamText).mock.calls[0][0];
+        expect(JSON.stringify(request)).toContain("Earlier example");
+        expect(JSON.stringify(request)).not.toContain("Private thought");
+        expect(request.system).not.toContain("Earlier example");
+        expect(checkAuthorEvidence).toHaveBeenCalledWith(expect.objectContaining({ contextText: passage.text }));
+    });
+
+    it("verifies rendered offsets and keeps unrelated material out of passage answers", async () => {
+        order.mockReturnValue({ data: [{ id: passage.segmentId, markdown_body: "Wait. **Take a break.** Private remainder.", order_index: 0 }], error: null });
+        const result = await askPassage(passage);
+        expect(result.status).toBe(200);
+        expect(eq).toHaveBeenCalledWith("id", passage.segmentId);
+        expect(checkAuthorEvidence).toHaveBeenCalledWith(expect.objectContaining({ contextText: passage.text, neutralNarration: true }));
+        const request = vi.mocked(streamText).mock.calls[0][0];
+        expect(request.system).toContain(passage.text);
+        expect(JSON.stringify(request)).not.toMatch(/Private remainder|Test Author/);
+    });
+
+    it("rejects a stale or fabricated passage before model or quota work", async () => {
+        order.mockReturnValue({ data: [{ id: passage.segmentId, markdown_body: "A replacement passage.", order_index: 0 }], error: null });
+        expect((await askPassage(passage)).status).toBe(409);
+        expect(admitAiUsage).not.toHaveBeenCalled();
+        expect(checkAuthorEvidence).not.toHaveBeenCalled();
+        expect(streamText).not.toHaveBeenCalled();
+    });
 
     beforeEach(() => {
         vi.clearAllMocks();

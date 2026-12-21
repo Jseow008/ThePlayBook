@@ -129,7 +129,19 @@ BEGIN
         -- to published, available destinations.
         -- Private summary requests remove the retired public-board read policy.
         -- Contributor credits add one read policy for published content.
-        ) <> 65
+        -- Saved AI insights add one owner-only policy for active sessions.
+        ) <> 66
+
+        UNION ALL
+
+        SELECT 'missing_active_insight_owner_policy'
+        WHERE NOT EXISTS (
+            SELECT 1 FROM pg_policies
+            WHERE schemaname = 'public' AND tablename = 'user_ai_insights'
+              AND cmd = 'ALL' AND roles = ARRAY['authenticated']::name[]
+              AND qual LIKE '%active_insight_owner()%'
+              AND with_check LIKE '%active_insight_owner()%'
+        )
 
         UNION ALL
 

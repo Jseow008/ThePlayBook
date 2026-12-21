@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveInsight, useSavedReplies } from "@/components/ai/SaveInsight";
+import { InsightFollowUp } from "@/components/ai/InsightFollowUp";
 import { NotesReplayResponseGuard } from "@/lib/notes-replay-guard";
 import { EvidenceCitations } from "@/components/evidence/EvidenceCitations";
 import { getMessageCitations, isExactQuotation, type CitationLink } from "@/lib/evidence-citation";
@@ -516,6 +518,7 @@ function VerifiedNotesAskPanel({
             exactQuotation: isExactQuotation(message),
         content: getMessageText(message),
     }));
+    const findSaved = useSavedReplies(ownerKey, "notes", sessionReady && completedMessages.some(turn => turn.role === "assistant"));
     const lastDisplayMessage = displayMessages[displayMessages.length - 1];
     const {
         containerRef: messagesContainerRef,
@@ -602,7 +605,7 @@ function VerifiedNotesAskPanel({
                                     </section>
                                 )}
 
-                                {displayMessages.map((message) => {
+                                {displayMessages.map((message, index) => {
                                     const showFollowUps =
                                         !isStreaming && !error
                                         && message.role === "assistant"
@@ -653,6 +656,10 @@ function VerifiedNotesAskPanel({
                                                 )}
                                             </div>
 
+                                            {sessionReady && activeScope.scope && message.role === "assistant" && completedMessages.some(turn => turn.id === message.id) && (
+                                                <SaveInsight ownerKey={ownerKey} known={findSaved(displayMessages[index - 1], message)} message={message} question={displayMessages[index - 1]}
+                                                    source={{ kind: "notes", scope: activeScope.scope, summary: activeScope.summary }}/>
+                                            )}
                                             {showFollowUps && (
                                                 <div className="ml-11 flex flex-wrap gap-2">
                                                     {FOLLOW_UP_ACTIONS.map((action) => (
@@ -727,6 +734,8 @@ function VerifiedNotesAskPanel({
                         </div>
 
                         {!sessionReady && <div className="mb-2"><ChatSessionStatus state={verificationState} onRetry={retryVerification} /></div>}
+                        {sessionReady && activeScope.scope && !isStreaming && <InsightFollowUp ownerKey={ownerKey}
+                            source={{ kind: "notes", scope: activeScope.scope, summary: activeScope.summary }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
                         <form
                             onSubmit={onSubmit}
                             className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"
@@ -941,7 +950,7 @@ function VerifiedNotesAskPanel({
                         </section>
                     )}
 
-                    {displayMessages.map((message) => {
+                    {displayMessages.map((message, index) => {
                         const showFollowUps =
                             !isStreaming && !error
                             && message.role === "assistant"
@@ -990,6 +999,10 @@ function VerifiedNotesAskPanel({
                                     )}
                                 </div>
 
+                                {sessionReady && activeScope.scope && message.role === "assistant" && completedMessages.some(turn => turn.id === message.id) && (
+                                    <SaveInsight ownerKey={ownerKey} known={findSaved(displayMessages[index - 1], message)} message={message} question={displayMessages[index - 1]}
+                                        source={{ kind: "notes", scope: activeScope.scope, summary: activeScope.summary }}/>
+                                )}
                                 {showFollowUps && (
                                     <div className="ml-11 flex flex-wrap gap-2">
                                         {FOLLOW_UP_ACTIONS.map((action) => (
@@ -1089,6 +1102,8 @@ function VerifiedNotesAskPanel({
                 </div>
 
                 {!sessionReady && <div className="mb-2"><ChatSessionStatus state={verificationState} onRetry={retryVerification} /></div>}
+                {sessionReady && activeScope.scope && !isStreaming && <InsightFollowUp ownerKey={ownerKey}
+                    source={{ kind: "notes", scope: activeScope.scope, summary: activeScope.summary }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
                 <form
                     onSubmit={onSubmit}
                     className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"

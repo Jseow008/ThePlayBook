@@ -1,5 +1,7 @@
 "use client";
 
+import { AskAIIcon } from "@/components/ui/AskAIIcon";
+
 import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -9,7 +11,6 @@ import {
     BookmarkSimpleIcon,
     BooksIcon,
     BookOpenTextIcon,
-    ChatCircleDotsIcon,
     CheckCircleIcon,
     CrosshairIcon,
     HouseIcon,
@@ -349,7 +350,7 @@ export function NetfluxSidebar() {
                                 isAskSectionActive && activeRouteClass
                             )}
                         >
-                            <ChatCircleDotsIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-selection-ink")} weight="duotone" />
+                            <AskAIIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-selection-ink")} />
                             <span className="text-sm font-medium whitespace-nowrap flex-1 text-left">
                                 Ask
                             </span>
@@ -370,7 +371,7 @@ export function NetfluxSidebar() {
                                 isAskSectionActive && activeRouteClass
                             )}
                         >
-                            <ChatCircleDotsIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-selection-ink")} weight="duotone" />
+                            <AskAIIcon className={cn("size-5 flex-shrink-0", isAskSectionActive && "text-selection-ink")} />
                         </ProtectedNavLink>
                     )}
 

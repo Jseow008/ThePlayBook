@@ -65,6 +65,18 @@ describe("MobileHeader", () => {
         expect(container.firstChild).toHaveStyle({ transform: "translateY(0)" });
     });
 
+    it("reveals the reader controls on keyboard focus after scrolling down", () => {
+        pathnameState.value = "/read/test-item-1";
+        const slot = document.createElement("button");
+        const attach = (node: HTMLDivElement | null) => node?.append(slot);
+        render(<MobileHeader readerSlotRef={attach} />);
+        window.scrollY = 120;
+        fireEvent.scroll(window);
+        expect(screen.getByRole("banner")).toHaveStyle({ transform: "translateY(-100%)" });
+        fireEvent.focus(slot);
+        expect(screen.getByRole("banner")).toHaveStyle({ transform: "translateY(0)" });
+    });
+
     it("keeps rendering on read routes", () => {
         pathnameState.value = "/read/test-item-1";
 

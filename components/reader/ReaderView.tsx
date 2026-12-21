@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback, type ReactNode } from "react";
+import { useInsights } from "@/hooks/useInsights";
 import { useSearchParams } from "next/navigation";
 import { ArrowLeft, ArrowRight, MessageCircleQuestion, List } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import { useReaderSettings } from "@/hooks/useReaderSettings";
 import { ContentFeedback } from "@/components/ui/ContentFeedback";
 
 const CompletionCard = dynamic(() => import("./CompletionCard").then((mod) => mod.CompletionCard));
+import type { ReaderPassage } from "./selection-utils";
 import { TextSelectionToolbar } from "./TextSelectionToolbar";
 const NotesDrawer = dynamic(() => import("./NotesDrawer").then((mod) => mod.NotesDrawer));
 import { useHighlights, useHighlight } from "@/hooks/useHighlights";
@@ -25,7 +27,6 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { VIEWPORT_QUERIES } from "@/lib/breakpoints";
 import { buildCanonicalReadPath } from "@/lib/content-paths";
 import { HighlightPopover } from "./HighlightPopover";
-import { MobileSelectionActions } from "./MobileSelectionActions";
 import { findCompletedSegmentIdsForPlaybackTime, findSegmentIdForPlaybackTime } from "@/lib/reader-audio-sync";
 import { captureAnalyticsEvent } from "@/lib/analytics";
 import { consumeConfirmedFocusRead } from "@/lib/focus-read-attribution";
@@ -110,6 +111,11 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
     useEffect(() => { setPopoverPortalHost(document.body); }, []);
     const popoverCloseTimeoutRef = useRef<number | null>(null);
     const [showAuthorChat, setShowAuthorChat] = useState(false);
+    const [chatPassage, setChatPassage] = useState<ReaderPassage | null>(null);
+    const askPassage = (passage: ReaderPassage) => {
+        setChatPassage(passage);
+        setShowAuthorChat(true);
+    };
     const [audioCurrentTimeSec, setAudioCurrentTimeSec] = useState(0);
     const [audioDurationSec, setAudioDurationSec] = useState(0);
     const [initialAudioTimeSec, setInitialAudioTimeSec] = useState(0);
@@ -151,7 +157,15 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
     const isReaderInteractionDesktop = useMediaQuery(VIEWPORT_QUERIES.readerInteractionDesktop);
     const searchParams = useSearchParams();
     const passageId = searchParams.get("passage");
-    const passageMatch = searchParams.get("match")?.slice(0, 280) ?? "";
+    const insightId = searchParams.get("insightId");
+    const insightAccount = storageScope?.startsWith("user:") ? storageScope.slice(5) : undefined;
+    const linked = useInsights(insightId ? insightAccount : undefined, { content: content.id, id: insightId ?? undefined });
+    const insight = linked.rows[0];
+    const linkedPassage = insight?.source.kind === "passage" && insight.source.passage.segmentId === passageId
+        ? insight.source.passage : null;
+    const passageMatch = linkedPassage?.text ?? searchParams.get("match")?.slice(0, 280) ?? "";
+    const discussInsight = !!insight && searchParams.get("discuss") === "1"
+        && (insight.source.kind === "author" || !!linkedPassage);
     const isOverviewPassage = passageId === "overview" && Boolean(quickMode?.big_idea);
     const destinationId = searchParams.get("highlightId");
     const destination = useHighlight(destinationId, content.id);
@@ -729,6 +743,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
 
     useEffect(() => {
         setShowAuthorChat(false);
+        setChatPassage(null);
     }, [content.id, isBookCompleted]);
 
     // Save progress on changes (debounced)
@@ -972,7 +987,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             const body = document.querySelector<HTMLElement>(isOverviewPassage
                 ? "[data-reader-overview]"
                 : `[data-segment-id="${escapeAttributeSelector(passageId)}"]`);
-            const range = body && findSearchPassageRange(body, passageMatch);
+            const range = body && findSearchPassageRange(body, passageMatch, linkedPassage?.anchorStart);
             if (!range) {
                 if (isOverviewPassage) body?.scrollIntoView({ block: "center" });
                 else scrollSegmentTopIntoView(passageId);
@@ -989,7 +1004,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             window.clearTimeout(timer);
             window.CSS?.highlights?.delete("search-passage");
         };
-    }, [destinationId, isOverviewPassage, passageId, passageMatch, readingProgressLoaded, scrollSegmentTopIntoView, waitForSegmentExpansion, segmentIdSet, storageScope]);
+    }, [destinationId, isOverviewPassage, passageId, passageMatch, linkedPassage?.anchorStart, readingProgressLoaded, scrollSegmentTopIntoView, waitForSegmentExpansion, segmentIdSet, storageScope]);
 
     const handleHighlightJump = useCallback(async (
         highlightId: string,
@@ -1015,10 +1030,16 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
         }
 
         if (options.isCurrent?.() === false) return false;
-        const didScrollToSegment = options.target === "segment" && targetSegmentId
-            ? scrollSegmentTopIntoView(targetSegmentId)
-            : false;
         const marks = await waitForHighlightMarks(highlightId, targetSegmentId);
+        if (options.isCurrent?.() === false) return false;
+        // Keep the heading for nearby desktop highlights, but never land a
+        // reader at the top of a long section with the target below the fold.
+        const segment = options.target === "segment" && targetSegmentId
+            ? document.querySelector<HTMLElement>(`[data-reader-segment-id="${escapeAttributeSelector(targetSegmentId)}"]`)
+            : null;
+        const fits = segment && marks.length > 0 &&
+            marks[marks.length - 1].getBoundingClientRect().bottom - segment.getBoundingClientRect().top < window.innerHeight - 156;
+        const didScrollToSegment = fits && targetSegmentId && scrollSegmentTopIntoView(targetSegmentId);
 
         if (options.preserveVisible) {
             // Let drawer scroll-lock cleanup and focus restoration finish before measuring.
@@ -1275,6 +1296,8 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
                         <Link href="/notes" className="ml-3 underline">Open Notes</Link>
                     </div>
                 )}
+                {insightId && readingProgressLoaded && !linked.loading && !insight &&
+                    <p role="status" className="mb-4 text-sm">This saved insight is unavailable. Check your account or return to Notes.</p>}
                 {destinationId && destination.requiresSignIn && <p role="status" className="mb-4 text-sm">Sign in to open this saved passage. <Link href={`/login?next=${encodeURIComponent(`/read/${content.id}?highlightId=${destinationId}`)}`} className="underline">Sign in</Link></p>}
                 {destinationId && !destination.requiresSignIn && destination.isPending && <p role="status" className="mb-4 text-sm text-muted-foreground">Locating saved passage…</p>}
 
@@ -1373,16 +1396,20 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             </div>
 
             {/* Floating elements — rendered OUTSIDE the content wrapper so position:fixed works correctly */}
-            {isReaderInteractionDesktop && <TextSelectionToolbar contentItemId={content.id} contentRevision={content.reading_revision} />}
-            {!isReaderInteractionDesktop && (
-                <MobileSelectionActions
-                    contentRevision={content.reading_revision}
-                    contentItemId={content.id}
-                    contentTitle={content.title}
-                    sections={sectionMeta}
-                />
-            )}
+            <TextSelectionToolbar
+                key={`selection:${content.id}`}
+                mobile={!isReaderInteractionDesktop}
+                readerTheme={readerTheme}
+                onAsk={askPassage}
+                contentRevision={content.reading_revision}
+                contentItemId={content.id}
+                contentTitle={content.title}
+                sections={sectionMeta}
+            />
             <NotesDrawer
+                key={`notes:${content.id}`}
+                contentId={content.id}
+                contentTitle={content.title}
                 isOpen={isNotesDrawerOpen}
                 onOpenChange={setIsNotesDrawerOpen}
                 highlights={highlights}
@@ -1392,7 +1419,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
                 activeHighlightId={activeHighlightId}
                 isAudioMiniPlayerVisible={isAudioMiniPlayerVisible}
                 onHighlightJump={async (highlightId) => {
-                    await handleHighlightJump(highlightId, {
+                    return handleHighlightJump(highlightId, {
                         target: isReaderInteractionDesktop ? "segment" : "highlight",
                         preserveVisible: !isReaderInteractionDesktop,
                     });
@@ -1421,15 +1448,27 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
                     }}
                 />
             )}
-            {showAuthorChat && (
+            {(showAuthorChat || discussInsight) && (
                 <AuthorChat
+                    contentRevision={content.reading_revision}
+                    initialInsight={discussInsight ? insight : undefined}
+                    passage={discussInsight ? linkedPassage : chatPassage}
                     contentId={content.id}
                     authorName={authorName}
                     chatSpeaker={content.chatSpeaker}
                     contentTitle={content.title}
                     hasCompletedReading={isBookCompleted}
                     readerTheme={readerTheme}
-                    onClose={() => setShowAuthorChat(false)}
+                    onClose={() => {
+                        setShowAuthorChat(false);
+                        setChatPassage(null);
+                        if (discussInsight) {
+                            const url = new URL(window.location.href);
+                            url.searchParams.delete("discuss");
+                            // Next copies its router state and updates useSearchParams on external writes.
+                            window.history.replaceState(null, "", url);
+                        }
+                    }}
                 />
             )}
             {(searchParams.get(REFLECTION_RESUME_PARAM) === "1" || searchParams.get("reflection") === "1") && (

@@ -156,7 +156,8 @@ export function useOverlayInteractions({
         pushOverlay(token);
         const activeElement = document.activeElement;
         previousActiveElementRef.current = isHTMLElement(activeElement) ? activeElement : null;
-        const restoreFocusElement = restoreFocusRef?.current ?? null;
+        const getOpener = () => restoreFocusRef?.current;
+        const restoreFocusElement = getOpener();
 
         const focusFrame = window.requestAnimationFrame(() => {
             if (!isTopOverlay(token)) {
@@ -180,7 +181,10 @@ export function useOverlayInteractions({
                 return;
             }
 
-            const restoreTarget = restoreFocusElement ?? previousActiveElementRef.current;
+            // A responsive layout may remount the opener in another container.
+            const restoreTarget = restoreFocusElement?.isConnected
+                ? restoreFocusElement
+                : getOpener() ?? previousActiveElementRef.current;
             if (restoreTarget?.isConnected) {
                 window.requestAnimationFrame(() => restoreTarget.focus(preventRestoreFocusScroll ? { preventScroll: true } : undefined));
             }

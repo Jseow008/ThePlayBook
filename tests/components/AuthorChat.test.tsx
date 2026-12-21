@@ -1,7 +1,12 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { AuthorChat } from "@/components/reader/AuthorChat";
+import { useVerifiedChatSession } from "@/hooks/useVerifiedChatSession";
 import { useChat } from "@ai-sdk/react";
 import { vi } from "vitest";
+
+vi.mock("@/hooks/useVerifiedChatSession", () => ({
+    useVerifiedChatSession: vi.fn(),
+}));
 
 vi.mock("@ai-sdk/react", () => ({
     useChat: vi.fn(),
@@ -48,6 +53,11 @@ describe("AuthorChat", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
+        sessionStorage.clear();
+        vi.mocked(useVerifiedChatSession).mockReturnValue({
+            ownerKey: null, verificationState: "signed-out", resolved: true,
+            isCurrent: () => false, retryVerification: vi.fn(),
+        });
         mockInteractionMedia({ desktop: false });
         (useChat as any).mockReturnValue({
             messages: [],
@@ -59,6 +69,48 @@ describe("AuthorChat", () => {
 
     afterEach(() => {
         vi.unstubAllGlobals();
+    });
+
+    it("recovers a draft only for the same passage and revision, and clears it on New chat", () => {
+        const passage = { segmentId: "123", anchorStart: 0, anchorEnd: 6, text: "Focus." };
+        const chat = (start: number, revision: number) => <AuthorChat {...defaultProps}
+            contentRevision={String(revision)} passage={{ ...passage, anchorStart: start, anchorEnd: start + 6 }}/>;
+        const view = render(chat(0, 1));
+        const input = () => screen.getByRole("textbox", { name: "Ask about this passage" });
+        fireEvent.change(input(), { target: { value: "How do I apply this?" } });
+        view.rerender(chat(12, 1));
+        expect(input()).toHaveValue("");
+        view.rerender(chat(0, 2));
+        expect(input()).toHaveValue("");
+        view.unmount();
+        render(chat(0, 1));
+        expect(input()).toHaveValue("How do I apply this?");
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(input()).toHaveValue("");
+    });
+
+    it("fits a recovered multiline question on mount and after rotation", () => {
+        const chat = <AuthorChat {...defaultProps} contentRevision="1" />;
+        const view = render(chat);
+        const draft = "What if I only have 20 minutes?\nWhere should I start?";
+        fireEvent.change(screen.getByRole("textbox"), { target: { value: draft } });
+        view.unmount();
+
+        const height = vi.spyOn(HTMLTextAreaElement.prototype, "scrollHeight", "get").mockReturnValue(76);
+        try {
+            render(chat);
+            const input = screen.getByRole("textbox");
+            expect(input).toHaveValue(draft);
+            expect(input).toHaveStyle({ height: "76px" });
+            height.mockReturnValue(210);
+            fireEvent.resize(window);
+            expect(input).toHaveStyle({ height: "160px" });
+            height.mockReturnValue(100);
+            fireEvent.resize(window);
+            expect(input).toHaveStyle({ height: "100px" });
+        } finally {
+            height.mockRestore();
+        }
     });
 
     it("labels a panel as a discussion in place of the byline persona", () => {
@@ -174,6 +226,78 @@ describe("AuthorChat", () => {
         });
     });
 
+    it("allows a saved reply preview to grow past the starter panel until dismissed", async () => {
+        const ownerKey = JSON.stringify(["account", "session"]);
+        vi.mocked(useVerifiedChatSession).mockReturnValue({
+            ownerKey, verificationState: "verified", resolved: true,
+            isCurrent: key => key === ownerKey, retryVerification: vi.fn(),
+        });
+        vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: [], count: 0 })));
+        const passage = { segmentId: "seg", text: "Rest helps.", anchorStart: 0, anchorEnd: 11 };
+        render(<AuthorChat {...defaultProps} passage={passage} initialInsight={{
+            id: "saved", version: 1, question: "Why?", answer: "Try taking a break.",
+            source: { kind: "passage", contentId: "123", title: "Test Source", author: "Test Author", passage },
+            reply_key: '["q","a"]', citations: [], personal_note: "Private", created_at: "2026-12-20T14:00:00Z",
+        }} />);
+        const panel = screen.getByRole("dialog");
+        expect(panel).toHaveClass("h-auto", "max-h-[var(--passage-viewport)]");
+        expect(await screen.findByRole("button", { name: "Continue with this reply" })).toBeVisible();
+        expect(screen.queryByText("Private")).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Ask a new question" }));
+        expect(panel).toHaveClass("max-h-[min(34rem,var(--passage-viewport))]");
+    });
+
+    it("fits the opening passage panel to its contents and expands for a conversation", () => {
+        const passage = { segmentId: "seg", text: "Rest helps.", anchorStart: 0, anchorEnd: 11 };
+        const { rerender } = render(<AuthorChat {...defaultProps} passage={passage} />);
+        const dialog = screen.getByRole("dialog", { name: "Ask AI about this passage" });
+        expect(dialog).toHaveClass("h-auto", "max-h-[min(34rem,var(--passage-viewport))]", "transition-opacity");
+        expect(dialog.style.getPropertyValue("--passage-viewport")).toBe("100dvh");
+        expect(screen.getByRole("main")).toHaveClass("overflow-y-auto", "flex-initial");
+
+        vi.mocked(useChat).mockReturnValue({
+            messages: [{ id: "q", role: "user", parts: [{ type: "text", text: "How does it help?" }] }],
+            sendMessage: vi.fn(), status: "ready",
+        } as unknown as ReturnType<typeof useChat>);
+        rerender(<AuthorChat {...defaultProps} passage={passage} />);
+        expect(screen.getByText("How does it help?")).toBeVisible();
+        expect(dialog).toHaveClass("h-[46rem]", "max-h-[var(--passage-viewport)]");
+        expect(screen.getByRole("main")).toHaveClass("flex-1");
+        expect(screen.queryByText("What would you like to know?")).not.toBeInTheDocument();
+    });
+
+    it("keeps a long passage above the keyboard and the question editable", async () => {
+        vi.stubGlobal("innerHeight", 844);
+        vi.stubGlobal("visualViewport", {
+            height: 340, offsetTop: 20, scale: 1,
+            addEventListener: vi.fn(), removeEventListener: vi.fn(),
+        });
+        const text = "A longer passage. ".repeat(24).trim();
+        const passage = { segmentId: "seg", text, anchorStart: 0, anchorEnd: text.length };
+        render(<AuthorChat {...defaultProps} passage={passage} />);
+        const dialog = screen.getByRole("dialog");
+        await waitFor(() => expect(dialog).toHaveStyle({ bottom: "484px" }));
+        expect(dialog.style.getPropertyValue("--passage-viewport")).toBe("min(100dvh, 340px)");
+        expect(screen.getByRole("blockquote")).toHaveClass("overflow-auto");
+        expect(screen.getByRole("textbox")).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    });
+
+    it("keeps passage suggestions editable and waits for Send", async () => {
+        const sendMessage = vi.fn();
+        vi.mocked(useChat).mockReturnValue({ messages: [], sendMessage, status: "ready" } as unknown as ReturnType<typeof useChat>);
+        const passage = { segmentId: "seg", text: "Rest helps.", anchorStart: 0, anchorEnd: 11 };
+        render(<AuthorChat {...defaultProps} passage={passage} />);
+        expect(screen.getByText(passage.text)).toBeInTheDocument();
+        fireEvent.click(screen.getByText("How could I apply this idea?"));
+        const field = screen.getByRole("textbox", { name: "Ask about this passage" });
+        expect(field).toHaveValue("How could I apply this idea?");
+        fireEvent.keyDown(field, { key: "Enter" });
+        expect(sendMessage).not.toHaveBeenCalled();
+        fireEvent.click(screen.getByRole("button", { name: "Send" }));
+        await waitFor(() => expect(sendMessage).toHaveBeenCalledTimes(1));
+    });
+
     it("renders the empty state with author details and starter prompts", () => {
         render(<AuthorChat {...defaultProps} />);
 
@@ -221,7 +345,7 @@ describe("AuthorChat", () => {
 
         fireEvent.submit(form!);
 
-        expect(mockSendMessage).toHaveBeenCalledWith({ text: "Hello there" });
+        expect(mockSendMessage).toHaveBeenCalledWith({ id: expect.any(String), role: "user", parts: [{ type: "text", text: "Hello there" }] });
     });
 
     it("sends the selected starter prompt", () => {
@@ -237,7 +361,7 @@ describe("AuthorChat", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "What would a skeptic say?" }));
 
-        expect(mockSendMessage).toHaveBeenCalledWith({ text: "What would a skeptic say?" });
+        expect(mockSendMessage).toHaveBeenCalledWith({ id: expect.any(String), role: "user", parts: [{ type: "text", text: "What would a skeptic say?" }] });
     });
 
     it("shows the transcript after chat starts instead of the intro panel", () => {
@@ -370,9 +494,7 @@ describe("AuthorChat", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Give me an example" }));
 
-        expect(mockSendMessage).toHaveBeenCalledWith({
-            text: "Give me a concrete real-world example of your last point.",
-        });
+        expect(mockSendMessage).toHaveBeenCalledWith({ id: expect.any(String), role: "user", parts: [{ type: "text", text: "Give me a concrete real-world example of your last point." }] });
     });
 
     it("hides follow-up actions while a response is streaming", () => {

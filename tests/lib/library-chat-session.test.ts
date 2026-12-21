@@ -19,3 +19,12 @@ it('does not attach a failed-turn status to another question or a completed answ
     writeLibraryChatSession(owner, { ...base, messages: [...base.messages, { id: 'answer', role: 'assistant', parts: [{ type: 'text', text: 'Complete answer' }] }] });
     expect(readLibraryChatSession(owner)?.failure).toBeNull();
 });
+it('clears all reader scopes for a signed-out owner without erasing a different session', () => {
+    const owner = JSON.stringify(['a', 'session-one']);
+    const other = JSON.stringify(['a', 'session-two']) + ':reader:source';
+    const keys = [owner, owner + ':reader:source', owner + ':reader:passage'];
+    for (const key of [...keys, other]) writeLibraryChatSession(key, { ...newLibraryChatSession(), draft: key });
+    clearLibraryChatSessions(owner);
+    for (const key of keys) expect(readLibraryChatSession(key)).toBeNull();
+    expect(readLibraryChatSession(other)?.draft).toBe(other);
+});

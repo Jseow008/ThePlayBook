@@ -6,20 +6,29 @@ import { PERSONAL_EVIDENCE_SELECTOR_LUNA_MODEL_CONFIG, buildPersonalEvidenceSele
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 const read = (p: string) => readFileSync(p, "utf8");
 
-// #443 / #444 reviewed source changes, separate from the 13 Dec hosted run.
-// Keep the artifact immutable. A further edit, even to one of these three files,
-// must fail the check until the evidence is reviewed again.
+// Source reviews after 13 Dec are separate from the immutable hosted run.
+// Pin every changed file. Any further edit requires another review.
 const reviewedSources = new Map([
-    // Structured data uses the editorial date. Reader props are unchanged.
-    ["app/(public)/read/[id]/[[...slug]]/page.tsx", "985875b9c408a7e8304c16ceca11273235e242c8264b54f5cf1f017f4d0d220a"],
+    // #443 / #444 editorial date and #452 content-keyed version notice.
+    ["app/(public)/read/[id]/[[...slug]]/page.tsx", "0c3edff32130998524f271cdab28c43b5b750686ab3d41bcd3fae390990b8dde"],
     // Derive duration and retain deleted section IDs without changing speaker credits.
     ["app/admin/content/[id]/edit/page.tsx", "bb800100a82c1d78a66210fcabc605695d6d03868f062ccfcfa2c3590c19981c"],
     // Editorial field, reader cache version and share image metadata.
     ["lib/server/public-content.ts", "907bb0d19f5ee106bff47925a0d61a434b0ebd4345a255b7a9d81281dbaa3674"],
+    // #452 Reader review only. The 13 Dec run predates the passage prompt
+    // and explicit saved-exchange context. Live qualification remains deferred.
+    // tests/api/author-chat.test.ts covers excerpt validation, owner and source
+    // matching, private note exclusion and the ordinary author request path.
+    ["app/api/chat/author/route.ts", "dbe9d67060fd44fd90f63e68c7f954577455b2519daf9543f8af1a8f5b9fc829"],
+    // The Reader opens a source-scoped preview. Only an explicit follow-up
+    // attaches a saved reply ID. Recovery includes the reading revision.
+    ["components/reader/AuthorChat.tsx", "213fa2e484ef9f8d2cfef8f403a60d2fa8642a547f3813dd734b7417acb2dffa"],
+    ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
+    ["components/reader/ReaderView.tsx", "0b37b2bbc416bb70bbfc1d4e9ea70ed4f7f58892f09e340a65963b7c325f35f9"],
 ]);
 
 describe("Luna recorded decisions remain bound to evaluated requests and adapter", () => {
-    it("preserves the December 13 hosted evidence and checks the reviewed editorial changes separately", () => {
+    it("preserves the December 13 hosted evidence and checks later editorial and Reader changes separately", () => {
         const raw = read("docs/evidence/luna-none-library-answer-hosted-20261213.json");
         expect(sha(raw)).toBe("fbb38d1adf895894542205efa0c5cb2789c652b5acfd1ff16af83d88cf3b6b2f");
         const evidence = JSON.parse(raw);

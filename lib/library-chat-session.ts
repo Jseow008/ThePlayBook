@@ -8,11 +8,13 @@ const MessageSchema = z.object({
 }).passthrough();
 const FailureSchema = z.object({ questionId: z.string().min(1), message: z.string().min(1) });
 const SessionSchema = z.object({
+    reference: z.object({ id: z.guid(), question: z.string().max(20000), answer: z.string().max(40000) }).optional(),
     ownerKey: z.string().min(1), chatId: z.string().uuid(),
     messages: z.array(MessageSchema), draft: z.string(),
     failure: FailureSchema.nullable(), pendingQuestionId: z.string().nullable(),
 });
 export interface LibraryChatSession {
+    reference?: { id: string; question: string; answer: string };
     chatId: string;
     messages: UIMessage[];
     draft: string;
@@ -63,13 +65,14 @@ export function writeLibraryChatSession(owner: string, value: LibraryChatSession
 }
 
 export function clearLibraryChatSessions(owner?: string): void {
-    if (owner) fallback.delete(keyFor(owner));
-    else fallback.clear();
+    const matches = (key: string) => owner
+        ? key === keyFor(owner) || key.startsWith(keyFor(owner + ":reader:"))
+        : key.startsWith(PREFIX);
+    for (const key of fallback.keys()) if (matches(key)) fallback.delete(key);
     if (typeof window === 'undefined') return;
     try {
-        if (owner) window.sessionStorage.removeItem(keyFor(owner));
-        else for (const key of Object.keys(window.sessionStorage)) {
-            if (key.startsWith(PREFIX)) window.sessionStorage.removeItem(key);
+        for (const key of Object.keys(window.sessionStorage)) {
+            if (matches(key)) window.sessionStorage.removeItem(key);
         }
     } catch { /* Verified owner/session checks still reject another identity. */ }
 }

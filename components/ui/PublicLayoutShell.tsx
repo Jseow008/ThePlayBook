@@ -1,6 +1,7 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
+import { ReaderHeaderSlot } from "@/components/ui/ReaderHeaderSlot";
 import { usePathname } from "next/navigation";
 import { NetfluxSidebar } from "@/components/ui/NetfluxSidebar";
 import { UserNav } from "@/components/ui/UserNav";
@@ -21,6 +22,7 @@ import { cn } from "@/lib/utils";
 export function PublicLayoutShell({ children }: { children: React.ReactNode }) {
     const pathname = usePathname();
     const policy = getRouteChromePolicy(pathname);
+    const [readerSlot, setReaderSlot] = useState<HTMLDivElement | null>(null);
     const showMobileHeader = policy.mobileHeader !== "none";
     const showMobileBottomNav = policy.mobileBottomNav !== "none";
 
@@ -59,7 +61,10 @@ export function PublicLayoutShell({ children }: { children: React.ReactNode }) {
             {/* Mobile Header */}
             {showMobileHeader && (
                 <Suspense fallback={null}>
-                    <MobileHeader compact={policy.mobileHeader === "compact"} />
+                    <MobileHeader
+                        compact={policy.mobileHeader === "compact"}
+                        readerSlotRef={policy.viewportMode === "reader" ? setReaderSlot : undefined}
+                    />
                 </Suspense>
             )}
 
@@ -83,7 +88,7 @@ export function PublicLayoutShell({ children }: { children: React.ReactNode }) {
                         )}
                     />
                 )}
-                {children}
+                <ReaderHeaderSlot.Provider value={readerSlot}>{children}</ReaderHeaderSlot.Provider>
             </main>
 
             {/* Mobile Bottom Navigation */}

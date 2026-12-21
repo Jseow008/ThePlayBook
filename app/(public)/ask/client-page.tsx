@@ -1,5 +1,7 @@
 "use client";
 
+import { SaveInsight, useSavedReplies } from "@/components/ai/SaveInsight";
+import { InsightFollowUp } from "@/components/ai/InsightFollowUp";
 import { EvidenceCitations } from "@/components/evidence/EvidenceCitations";
 import { getMessageCitations, isExactQuotation, type CitationLink } from "@/lib/evidence-citation";
 import { useMemo, useRef, useEffect, type FormEvent } from "react";
@@ -237,6 +239,7 @@ function VerifiedAskClientPage({
             content: getMessageText(message as { parts?: Array<{ type: string; text?: string }>; content?: unknown }),
         }))
         .filter((message) => message.role === "user" || message.content.trim().length > 0);
+    const findSaved = useSavedReplies(ownerKey, "library", resolvedScope === "library" && completedMessages.some(turn => turn.role === "assistant"));
     const lastDisplayMessage = displayMessages[displayMessages.length - 1];
     const {
         containerRef: messagesContainerRef,
@@ -414,7 +417,7 @@ function VerifiedAskClientPage({
                                                 </section>
                                             )}
 
-                                            {displayMessages.map((message) => {
+                                            {displayMessages.map((message, index) => {
                                                 const followUpActions = message.followups === null ? FOLLOW_UP_ACTIONS
                                                     : message.followups.questions.map(question => ({ label: question, prompt: question }));
                                                 const isLatestAnswer = message.role === "assistant" && message.id === latestAssistantMessageId;
@@ -466,6 +469,10 @@ function VerifiedAskClientPage({
                                                             )}
                                                         </div>
 
+                                                        {message.role === "assistant" && completedMessages.some(turn => turn.id === message.id) && (
+                                                            <SaveInsight ownerKey={ownerKey} known={findSaved(displayMessages[index - 1], message)} message={message} question={displayMessages[index - 1]}
+                                                                source={{ kind: "library" }}/>
+                                                        )}
                                                         {showFollowUpActions && (
                                                             <div className="ml-11 flex flex-wrap gap-2">
                                                                 {followUpActions.map((action) => (
@@ -539,6 +546,8 @@ function VerifiedAskClientPage({
                                         </div>
                                     </div>
 
+                                    {!isStreaming && <InsightFollowUp ownerKey={ownerKey}
+                                        source={{ kind: "library" }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
                                     <form
                                         onSubmit={onSubmit}
                                         className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"

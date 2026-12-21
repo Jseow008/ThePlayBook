@@ -1,18 +1,21 @@
 "use client";
 
+import { AskAIIcon } from "@/components/ui/AskAIIcon";
+
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { ProtectedNavLink } from "@/components/ui/ProtectedNavLink";
-import { ChatCircleDotsIcon } from "@phosphor-icons/react";
 import { UserNav } from "@/components/ui/UserNav";
 import { Logo } from "@/components/ui/Logo";
 import { cn } from "@/lib/utils";
 
 export function MobileHeader({
     compact = false,
+    readerSlotRef,
 }: {
     compact?: boolean;
+    readerSlotRef?: (element: HTMLDivElement | null) => void;
 }) {
     const pathname = usePathname();
     const [isVisible, setIsVisible] = useState(true);
@@ -58,6 +61,7 @@ export function MobileHeader({
     return (
         <header
             data-testid="mobile-header"
+            onFocusCapture={() => setIsVisible(true)}
             style={{ transform: isVisible ? "translateY(0)" : "translateY(-100%)" }}
             className={cn(
                 "mobile-header-motion lg:hidden fixed top-0 left-0 right-0 z-40 bg-background/95 backdrop-blur-md border-b app-divider flex items-center justify-between px-4 transition-transform duration-300 motion-reduce:transition-none",
@@ -67,7 +71,8 @@ export function MobileHeader({
             <Link prefetch={false} href="/browse" aria-label="Browse Netflux" className="touch-target-44 inline-flex items-center">
                 <Logo height={compact ? 24 : 28} priority />
             </Link>
-            <div className="flex items-center gap-3">
+            <div className={cn("flex items-center", readerSlotRef ? "gap-1.5" : "gap-3")}>
+                {readerSlotRef && <div className="empty:hidden" ref={readerSlotRef} />}
                 <ProtectedNavLink prefetch={false}
                     href="/ask"
                     aria-label="Ask AI"
@@ -78,7 +83,7 @@ export function MobileHeader({
                         pathname === "/ask" ? "app-choice" : "border-border bg-primary/10 text-primary hover:bg-primary/15"
                     )}
                 >
-                    <ChatCircleDotsIcon className="size-4" weight="duotone" aria-hidden="true" />
+                    <AskAIIcon className="size-4" aria-hidden="true" />
                     <span>Ask AI</span>
                 </ProtectedNavLink>
                 <UserNav />

@@ -15,7 +15,11 @@ if (!useLocal && !disposableDbUrl) {
 }
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-const sql = readFileSync(join(root, "scripts", "database-rls-policy-check.sql"), "utf8");
+// Each suite rolls back its own fixtures. Both use the disposable-only guard above.
+const sql = [
+  "scripts/database-rls-policy-check.sql",
+  "tests/database/ai-insights.sql",
+].map((file) => readFileSync(join(root, file), "utf8")).join("\n");
 
 const listedContainers = spawnSync(
   "docker",
