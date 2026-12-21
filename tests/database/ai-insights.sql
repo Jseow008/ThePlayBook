@@ -50,11 +50,16 @@ begin
     delete from public.user_ai_insights where id=saved;
     if found then raise exception 'Another user deleted the reply'; end if;
     reset role;
+    perform set_config('request.jwt.claims', '{}', true);
     delete from auth.sessions where id=login;
     perform set_config('request.jwt.claims', json_build_object('sub',owner_id,'session_id',login,'role','authenticated')::text,true);
     set local role authenticated;
     if exists(select from public.user_ai_insights where id=saved) then raise exception 'Revoked session could read'; end if;
     reset role;
+    -- RESET ROLE leaves request claims intact. Account deletion runs as the
+    -- administrator without a reader identity, including in cascade triggers.
+    perform set_config('request.jwt.claims', '{}', true);
+    if auth.uid() is not null then raise exception 'Reader identity leaked into cleanup'; end if;
     if not exists(select from public.user_ai_insights where id=saved) then raise exception 'Expected saved reply'; end if;
     delete from auth.users where id=owner_id;
     if exists(select from public.user_ai_insights where id=saved) then raise exception 'Missing account deletion cascade'; end if;
