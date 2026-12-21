@@ -11,8 +11,18 @@ declare
 begin
     insert into auth.users(id) values(owner_id), (second_id);
     insert into auth.sessions(id,user_id) values(login,owner_id), (second_login,second_id);
-    if has_table_privilege('anon', 'public.user_ai_insights', 'SELECT') then
-        raise exception 'Insights readable without authentication';
+    if has_table_privilege('anon', 'public.user_ai_insights', 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+       or has_any_column_privilege('anon', 'public.user_ai_insights', 'SELECT,INSERT,UPDATE,REFERENCES') then
+        raise exception 'Unexpected anonymous access to saved replies';
+    end if;
+    if has_table_privilege('authenticated', 'public.user_ai_insights', 'INSERT,UPDATE,TRUNCATE,REFERENCES,TRIGGER')
+       or exists (
+           select from pg_attribute where attrelid='public.user_ai_insights'::regclass and attnum>0 and not attisdropped
+           and (has_column_privilege('authenticated',attrelid,attnum,'UPDATE') <> (attname = 'personal_note')
+                or has_column_privilege('authenticated',attrelid,attnum,'INSERT') <>
+                   (attname in ('user_id','reply_key','content_item_id','source','question','answer','citations')))
+       ) then
+        raise exception 'Unexpected write grants on saved replies';
     end if;
     perform set_config('request.jwt.claims', json_build_object('sub',owner_id,'session_id',login,'role','authenticated')::text,true);
     set local role authenticated;

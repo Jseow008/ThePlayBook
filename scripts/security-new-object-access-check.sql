@@ -34,6 +34,8 @@ DECLARE
             ('reading_activity', 'authenticated'),
             ('segment', 'anon'),
             ('segment', 'authenticated'),
+            -- Saved replies require a current owner session. The disposable role matrix checks the operation and column grants.
+            ('user_ai_insights', 'authenticated'),
             ('user_highlights', 'anon'),
             ('user_highlights', 'authenticated'),
             ('user_library', 'anon'),
