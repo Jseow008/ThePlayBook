@@ -21,7 +21,7 @@ export default async function ProfilePage() {
         <div className="min-h-screen bg-background text-foreground pb-8 lg:pb-24">
             <div className="max-w-3xl mx-auto px-5 sm:px-6 py-8 sm:py-12">
 
-                <main className="space-y-6">
+                <div className="space-y-6">
                     {/* 1. Profile Identity Header */}
                     <section>
                         <ProfileHeader user={user} />
@@ -48,7 +48,7 @@ export default async function ProfilePage() {
                         </div>
                         <RecentActivity />
                     </section>
-                </main>
+                </div>
             </div>
         </div>
     );

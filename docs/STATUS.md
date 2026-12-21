@@ -1,3 +1,11 @@
+## 2026-12-21 | Phase 7.1 to 7.3 local visual review
+
+Worktree netflux-phase7, branch codex/phase7-responsive-review, based on main 130697fc. Local changes cover short-screen Focus and Requests, narrow Notes filters and passage actions, Ask helper text, Reader return placement, target sizes, accessible names and six duplicate main landmarks. The prior Sign In measurement described the visible element. Small screens already had a 44 px pseudo-element, and the control now has a 44 px layout box.
+
+Type checking, lint on changed TSX files and git diff --check passed. Vitest recorded 3,211 passes and 328 skips in 339 files. Standalone Chromium could not register a Mach port. The in-app browser used an isolated local copy with sample data for 60 paired comparisons across ten screen sizes from 320 × 568 to 1920 × 1080. Replaced loading and transition frames and verified no page-width overflow in the updated captures. Confirmed tab order, More menu Escape and deletion reset, and passage return with both Notes placements. The landscape form now fits at 844 × 390. Captures and the offline review remain outside the repository.
+
+Next step is design acceptance before preparing a release candidate. Physical device, assistive technology, signed-in P1 journeys and live AI checks remain outside this local review. No provider, database, GitHub or production changes.
+
 ## 2026-12-15 | Landing introduction v6
 
 /tmp/netflux-home-20261212 on codex/landing-film-v6 from #439. Original 59-second v6 MP4 with retimed optional captions and existing lightweight poster. Verified byte identity, full audio and video decode, typecheck and two hero tests. Next step is required PR checks and squash auto-merge.

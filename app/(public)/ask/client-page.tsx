@@ -322,7 +322,7 @@ function VerifiedAskClientPage({
                     <div className="flex min-w-0 items-center gap-3">
                         <Link
                             href={backHref}
-                            className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/60 transition-colors hover:bg-muted"
+                            className="touch-target-44 flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/60 transition-colors hover:bg-muted"
                             aria-label={backLabel}
                         >
                             <ArrowLeft className="size-4 text-muted-foreground" />
@@ -350,7 +350,7 @@ function VerifiedAskClientPage({
                         <Link
                             href={mobileLibraryHref}
                             className={cn(
-                                "app-focus-inset rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-colors sm:text-sm",
+                                "touch-target-44 app-focus-inset rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-colors sm:text-sm",
                                 isLibraryScope
                                     ? "app-choice app-choice-inset"
                                     : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -362,7 +362,7 @@ function VerifiedAskClientPage({
                         <Link
                             href={mobileNotesHref}
                             className={cn(
-                                "app-focus-inset rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-colors sm:text-sm",
+                                "touch-target-44 app-focus-inset rounded-full px-4 py-1.5 text-[0.9rem] font-medium whitespace-nowrap transition-colors sm:text-sm",
                                 !isLibraryScope
                                     ? "app-choice app-choice-inset"
                                     : "text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -376,7 +376,7 @@ function VerifiedAskClientPage({
             )}
 
             {isLibraryScope ? (
-                <main className="min-h-0 flex-1 overflow-hidden">
+                <div className="min-h-0 flex-1 overflow-hidden">
                     <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-4 pt-4 safe-area-pb-md sm:px-6 sm:pt-6">
                         <section className="flex h-full min-h-0 flex-1 flex-col">
                             <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-border/50 bg-card/35 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur-sm">
@@ -557,7 +557,7 @@ function VerifiedAskClientPage({
                                             value={input}
                                             onChange={(e) => setInput(e.target.value)}
                                             placeholder={libraryComposerPlaceholder}
-                                            className="flex-1 max-h-40 min-h-[52px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground sm:py-3.5 sm:text-[0.95rem]"
+                                            className="flex-1 max-h-40 min-h-[52px] max-[375px]:min-h-[68px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground sm:py-3.5 sm:text-[0.95rem]"
                                             rows={1}
                                             onKeyDown={(e) => {
                                                 if (e.key === "Enter" && !e.shiftKey) {
@@ -571,7 +571,7 @@ function VerifiedAskClientPage({
                                             <button
                                                 type="submit"
                                                 disabled={!input.trim() || isStreaming}
-                                                className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                                className="touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                                 aria-label="Send message"
                                             >
                                                 {isStreaming ? (
@@ -582,7 +582,7 @@ function VerifiedAskClientPage({
                                             </button>
                                         </div>
                                     </form>
-                                    <p className="mt-2 text-center text-[0.6rem] text-muted-foreground opacity-60">
+                                    <p className="mt-2 text-center text-xs text-muted-foreground">
                                         Library-scoped assistant · Grounded in your library metadata, reading history, and saved passages when relevant.
                                     </p>
                                     {!recovery.durable && (input || messages.length > 0) && (
@@ -594,9 +594,9 @@ function VerifiedAskClientPage({
                             </div>
                         </section>
                     </div>
-                </main>
+                </div>
             ) : (
-                <main className="min-h-0 flex-1 overflow-hidden">
+                <div className="min-h-0 flex-1 overflow-hidden">
                     <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-4 pt-4 safe-area-pb-md sm:px-6 sm:pt-6">
                             <NotesAskPanel
                                 currentScope={notesChatScope}
@@ -605,7 +605,7 @@ function VerifiedAskClientPage({
                             />
 
                     </div>
-                </main>
+                </div>
             )}
         </div>
     );

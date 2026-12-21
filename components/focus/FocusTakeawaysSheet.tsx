@@ -205,7 +205,7 @@ export function FocusTakeawaysSheet({
                             href={buildReadPath(card)}
                             onClick={() => onReadSummary?.(card)}
                             className="focus-ring inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-primary px-4 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                            aria-label={`Read ${card.title}`}
+                            aria-label={`Read Summary of ${card.title}`}
                         >
                             <BookOpen className="size-4" />
                             Read Summary
