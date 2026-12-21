@@ -1,5 +1,5 @@
 // Use DOM text offsets so a phrase can span inline emphasis or a saved highlight.
-export function findSearchPassageRange(body: HTMLElement, phrase: string): Range | null {
+export function findSearchPassageRange(body: HTMLElement, phrase: string, anchorStart?: number): Range | null {
     if (!phrase) return null;
     const walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     const nodes: Text[] = [];
@@ -9,7 +9,11 @@ export function findSearchPassageRange(body: HTMLElement, phrase: string): Range
         nodes.push(node);
         text += node.data;
     }
-    const start = text.indexOf(phrase);
+    // When a sentence repeats, a saved offset identifies the intended occurrence.
+    // If the text moved, fall back only when there is exactly one possible match.
+    const anchored = anchorStart !== undefined && text.startsWith(phrase, anchorStart);
+    const start = anchored ? anchorStart : text.indexOf(phrase);
+    if (!anchored && anchorStart !== undefined && start !== text.lastIndexOf(phrase)) return null;
     if (start < 0) return null;
     const end = start + phrase.length;
     const range = document.createRange();

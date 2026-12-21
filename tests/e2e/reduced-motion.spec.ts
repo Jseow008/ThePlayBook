@@ -136,9 +136,25 @@ test.describe('reduced motion browser behavior', () => {
         await expectNoTransform(opener);
         await expectNoAnimatedTransition(opener);
 
+        const drawer = page.getByTestId('reader-notes-drawer');
+        const viewport = page.viewportSize();
+        if (viewport && viewport.width < 1024) {
+            const start = await opener.boundingBox();
+            if (!start) throw new Error('Notes button is missing');
+            const y = start.y + start.height / 2;
+            await page.mouse.move(start.x + start.width / 2, y);
+            await page.mouse.down();
+            await page.mouse.move(viewport.width / 4, y, { steps: 6 });
+            await page.mouse.up();
+            await expect(drawer).toHaveAttribute('data-state', 'closed');
+            await expect.poll(async () => (await opener.boundingBox())?.x).toBeLessThan(viewport.width / 4);
+            await page.reload({ waitUntil: 'domcontentloaded' });
+            await expect(opener).toBeVisible();
+            await expect.poll(async () => (await opener.boundingBox())?.x).toBeLessThan(viewport.width / 4);
+        }
+
         await opener.click();
 
-        const drawer = page.getByTestId('reader-notes-drawer');
         await expect(drawer).toHaveAttribute('data-state', 'open', { timeout: 20_000 });
         await expectNoAnimatedTransition(drawer);
 

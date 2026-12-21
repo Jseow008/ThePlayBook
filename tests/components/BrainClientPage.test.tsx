@@ -77,6 +77,10 @@ function setQuerySnapshot(value: string) {
     window.history.replaceState(window.history.state, "", value ? `/notes?${value}` : "/notes");
 }
 
+vi.mock("@/hooks/useInsights", () => ({
+    useInsights: () => ({ rows: [], count: 0, loading: false, failed: false }),
+}));
+
 vi.mock("@/hooks/useHighlights", () => ({
     useInfiniteHighlights: (...args: unknown[]) => {
         useInfiniteHighlightsMock(...args);
@@ -754,6 +758,17 @@ describe("BrainClientPage", () => {
         expect(screen.queryByTestId("notes-ask-panel")).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Ask these notes" }));
         expect(notesAskPanelMock.mock.calls.at(-1)![0].contextId).toBe(panelLifecycle.context);
+    });
+
+    it("keeps saved AI replies out of the notes evidence sidebar", async () => {
+        setQuerySnapshot("ask=1");
+        render(<BrainClientPage initialPage={initialPage} initialAskOpen />);
+        await screen.findByTestId("notes-ask-panel");
+        fireEvent.click(screen.getAllByRole("button", { name: "AI insights" })[0]);
+        expect(screen.queryByTestId("notes-ask-panel")).not.toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "Ask these notes" })).not.toBeInTheDocument();
+        expect(screen.getByText("No AI insights found")).toBeVisible();
+        expect(window.location.search).toBe("?type=insight");
     });
 
     it("accepts external filter/context navigation without restoring the previous open URL", async () => {

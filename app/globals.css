@@ -109,6 +109,11 @@
    Applied via class on the reader wrapper element only
    -------------------------------------------------------------------------- */
 
+.reader-light,
+.reader-sepia {
+  --selection-ink: #795317;
+}
+
 .reader-light {
   --background: 0 0% 98%;
   --foreground: 240 10% 3.9%;
@@ -1112,6 +1117,40 @@ mark[data-highlight-spotlight="true"] {
   height: var(--mobile-header-height);
 }
 
+/* Keep the focused control visible during a scroll or drawer focus return. */
+.mobile-header-motion:focus-within {
+  transition-duration: 0s;
+  transform: translateY(0) !important;
+}
+
+/* Reserve the full Reader header even when it slides out of view. */
+.notes-button-bounds {
+  top: calc(var(--mobile-header-height) + var(--safe-area-top) + 0.75rem);
+  right: calc(0.75rem + env(safe-area-inset-right, 0px));
+  bottom: calc(1.5rem + max(var(--safe-area-bottom), var(--notes-viewport-bottom, 0px)));
+  left: calc(0.75rem + env(safe-area-inset-left, 0px));
+  min-height: 3rem;
+}
+
+/* Keep the 48 px tap target while the visible circle sits in the prose gutter. */
+@media (width < 800px) {
+  .notes-button-bounds {
+    left: env(safe-area-inset-left, 0px);
+    right: env(safe-area-inset-right, 0px);
+  }
+}
+
+/* Clear the two-row audio dock and its single-row tablet layout. */
+.notes-button-bounds[data-audio-docked="true"] {
+  bottom: calc(7.75rem + max(0.75rem, var(--safe-area-bottom), var(--notes-viewport-bottom, 0px)));
+}
+
+@media (min-width: 640px) {
+  .notes-button-bounds[data-audio-docked="true"] {
+    bottom: calc(6rem + max(var(--safe-area-bottom), var(--notes-viewport-bottom, 0px)));
+  }
+}
+
 :where(.mobile-header-compact-height) {
   height: var(--mobile-header-compact-height);
 }
@@ -1551,4 +1590,10 @@ mark[data-highlight-spotlight="true"] {
   background: color-mix(in srgb, var(--selection-ink) 32%, transparent);
   text-decoration: underline;
   text-decoration-color: var(--selection-ink);
+}
+
+/* The temporary passage bar gets the bottom edge while it is open. */
+body:has([data-mobile-passage]) :is(.reader-audio-mini-dock, .notes-button-bounds),
+body:has([data-selection-controls]) [data-back-to-notes] {
+  visibility: hidden;
 }

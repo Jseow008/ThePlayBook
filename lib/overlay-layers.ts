@@ -1,6 +1,7 @@
 export const OVERLAY_LAYER_CLASS = {
     shell: "z-40",
     readerFloating: "z-[45]",
+    readerNotes: "z-[46]",
     drawer: "z-50",
     composerBackdrop: "z-[60]",
     composer: "z-[61]",
@@ -14,6 +15,7 @@ export const OVERLAY_LAYER_CLASS = {
 export const OVERLAY_LAYER_DESCRIPTION = {
     shell: "Persistent app chrome and floating shell actions.",
     readerFloating: "Reader floating regions that must sit above content but below blocking overlays.",
+    readerNotes: "Movable Notes control above the audio dock fade and below drawers.",
     drawer: "Side drawers and drawer backdrops.",
     composerBackdrop: "Mobile composer or low sheet backdrops.",
     composer: "Mobile composer and low sheet panels.",

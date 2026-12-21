@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberHighlightColor } from "./highlight-preference";
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
 import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
@@ -170,6 +171,7 @@ export function HighlightPopover({
             }
 
             setLocalNoteBody(trimmedNote === "" ? null : trimmedNote);
+            if (editColor !== localColor) rememberHighlightColor(editColor, noteDraft.owner);
             setLocalColor(editColor);
             noteDraft.discard();
             setIsEditing(false);

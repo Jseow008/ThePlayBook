@@ -88,6 +88,25 @@ describe("useOverlayInteractions", () => {
         focusSpy.mockRestore();
     });
 
+    it("returns focus to the replacement opener when changing layout with the panel open", async () => {
+        function ResponsivePanel({ mobile, open }: { mobile: boolean; open: boolean }) {
+            const opener = useRef<HTMLButtonElement>(null);
+            return (
+                <>
+                    <button key={String(mobile)} ref={opener}>{mobile ? "Header" : "Desktop"}</button>
+                    <TestOverlay label="Notes" open={open} onEscape={vi.fn()} restoreFocusRef={opener} />
+                </>
+            );
+        }
+
+        const { rerender } = render(<ResponsivePanel mobile open />);
+        await waitFor(() => expect(screen.getByText("First Notes")).toHaveFocus());
+        rerender(<ResponsivePanel mobile={false} open />);
+        expect(screen.getByText("First Notes")).toHaveFocus();
+        rerender(<ResponsivePanel mobile={false} open={false} />);
+        await waitFor(() => expect(screen.getByText("Desktop")).toHaveFocus());
+    });
+
     it("routes Escape only to the top overlay", async () => {
         const onOuterEscape = vi.fn();
         const onInnerEscape = vi.fn();

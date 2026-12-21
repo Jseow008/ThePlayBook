@@ -2,14 +2,15 @@
 
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, Loader2, X } from "lucide-react";
+import { ChevronDown, Loader2, StickyNote, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HIGHLIGHT_COLOR_CLASSES, type HighlightColor } from "@/lib/highlight-utils";
 import { useReaderSettings } from "@/hooks/useReaderSettings";
 import { useOverlayInteractions } from "@/hooks/useOverlayInteractions";
 import { OVERLAY_LAYER_CLASS } from "@/lib/overlay-layers";
 
-const NOTE_EDITOR_COLORS: HighlightColor[] = ["yellow", "blue", "green", "red", "purple"];
+import { useVisualViewportGeometry } from "@/hooks/useVisualViewportGeometry";
+import { HighlightColors } from "./HighlightColors";
 
 export interface MobileNoteComposerContext {
     title: string;
@@ -52,7 +53,11 @@ export function MobileNoteComposer({
     onSave,
 }: MobileNoteComposerProps) {
     const [mounted, setMounted] = useState(false);
-    const readerTheme = useReaderSettings((state) => state.readerTheme);
+    const { readerTheme } = useReaderSettings();
+    const { height, bottomInset } = useVisualViewportGeometry();
+    const [paletteOpen, setPaletteOpen] = useState(false);
+    const [optionsOpen, setOptionsOpen] = useState(false);
+    const colorButton = useRef<HTMLButtonElement>(null);
     const dialogRef = useRef<HTMLDivElement>(null);
     const textareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -60,11 +65,22 @@ export function MobileNoteComposer({
         setMounted(true);
     }, []);
 
+    useEffect(() => {
+        if (isOpen) return;
+        setPaletteOpen(false);
+        setOptionsOpen(false);
+    }, [isOpen]);
+
     useOverlayInteractions({
         enabled: isOpen && mounted,
         containerRef: dialogRef,
         initialFocusRef: textareaRef,
-        onEscape: isSaving ? undefined : onClose,
+        onEscape: isSaving ? undefined : () => {
+            if (paletteOpen) { setPaletteOpen(false); colorButton.current?.focus(); }
+            else if (optionsOpen) setOptionsOpen(false);
+            else onClose();
+        },
+        isolateBackground: true,
         scrollLock: { lockDocumentElement: true },
     });
 
@@ -79,141 +95,70 @@ export function MobileNoteComposer({
 
     return createPortal(
         <div className={`reader-${readerTheme} text-foreground`}>
-            <button
-                type="button"
-                aria-label="Close note composer"
-                onClick={onClose}
-                className={cn(
-                    "fixed inset-0 bg-black/65 backdrop-blur-sm",
-                    OVERLAY_LAYER_CLASS.composerBackdrop
-                )}
-            />
-
-            <div
-                ref={dialogRef}
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="reader-mobile-note-composer-title"
-                tabIndex={-1}
-                className={cn(
-                    "fixed inset-x-0 bottom-0 w-full rounded-t-[1.75rem] border-t border-border bg-card shadow-[0_-18px_48px_rgba(0,0,0,0.45)]",
-                    OVERLAY_LAYER_CLASS.composer
-                )}
-            >
-                <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-border/80" />
-
-                <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-3.5">
-                    <div className="min-w-0">
-                        <h2
-                            id="reader-mobile-note-composer-title"
-                            className="line-clamp-1 text-lg font-semibold text-foreground"
-                        >
-                            {context.title || "Saved passage"}
+            <div aria-hidden="true" onClick={isSaving ? undefined : onClose}
+                className={cn("fixed inset-0 bg-black/60 backdrop-blur-sm", OVERLAY_LAYER_CLASS.composerBackdrop)} />
+            <div className={cn("pointer-events-none fixed inset-x-0 flex items-end justify-center sm:items-center", OVERLAY_LAYER_CLASS.composer)}
+                style={{ bottom: bottomInset, height: height ?? "100dvh" }}>
+                <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1}
+                    aria-labelledby="reader-mobile-note-composer-title"
+                    className="ph-no-capture pointer-events-auto flex max-h-full w-full flex-col rounded-t-3xl border border-border bg-card px-5 pb-[max(0.75rem,var(--safe-area-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
+                    <div className="mx-auto mt-3 h-1 w-11 shrink-0 rounded-full bg-foreground/25 sm:hidden" />
+                    <div className="flex shrink-0 items-center gap-2 py-1 sm:py-3">
+                        <StickyNote className="size-5 text-selection-ink" />
+                        <h2 id="reader-mobile-note-composer-title" className="mr-auto text-lg font-semibold">
+                            {isExistingNote ? "Edit note" : "Add note"}
                         </h2>
-                        <p className="mt-0.5 text-sm reader-supporting text-muted-foreground/78">
-                            {sectionTitle}
-                        </p>
+                        <button type="button" aria-label="Close note composer" disabled={isSaving} onClick={onClose}
+                            className="app-focus -mr-2 grid size-11 place-items-center rounded-full text-muted-foreground hover:bg-secondary">
+                            <X className="size-5" />
+                        </button>
                     </div>
-
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        className="rounded-full p-2 reader-supporting text-muted-foreground/72 transition-colors hover:bg-secondary/70 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
-                        aria-label="Close note composer"
-                    >
-                        <X className="size-4" />
-                    </button>
-                </div>
-
-                <div className="max-h-[74vh] overflow-y-auto px-4 pb-[max(0.9rem,var(--safe-area-bottom))]">
-                    <div className={cn("rounded-2xl border bg-background/60 px-4 py-3.5", colorClasses.border)}>
-                        <p className="text-[0.98rem] leading-7 text-foreground/94 italic">
-                            &ldquo;{context.highlightedText}&rdquo;
-                        </p>
-                    </div>
-
-                    <div className="mt-4">
-                        <div className="flex items-center gap-3">
-                            <p className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] reader-supporting text-muted-foreground/64">
-                                Highlight color
-                            </p>
-                        </div>
-
-                        <div className="mt-2.5 flex items-center justify-start gap-2.5">
-                            {NOTE_EDITOR_COLORS.map((color) => (
-                                <button
-                                    key={color}
-                                    type="button"
-                                    onClick={() => onColorChange(color)}
-                                    className={cn(
-                                        "flex size-7 shrink-0 items-center justify-center rounded-full border transition-all focus:outline-none focus:ring-2 focus:ring-ring",
-                                        HIGHLIGHT_COLOR_CLASSES[color].swatch,
-                                        colorValue === color
-                                            ? "border-white/25 shadow-[0_6px_18px_rgba(0,0,0,0.12)] ring-2 ring-foreground/20 ring-offset-2 ring-offset-background"
-                                            : "border-black/5 hover:scale-[1.03]"
-                                    )}
-                                    aria-label={`Set highlight color to ${color}`}
-                                    aria-pressed={colorValue === color}
-                                    title={color[0].toUpperCase() + color.slice(1)}
-                                >
-                                    <span className="sr-only capitalize">{color}</span>
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-
-                    <div className="mt-4">
-                        {draftStatus}
-                        <div className="flex items-center justify-between gap-3">
-                            <label
-                                htmlFor="reader-mobile-note-composer-textarea"
-                                className="text-[0.68rem] font-semibold uppercase tracking-[0.14em] reader-supporting text-muted-foreground/64"
-                            >
-                                Your note
-                            </label>
-                            <button
-                                type="button"
-                                onClick={onClear}
-                                disabled={noteValue.length === 0}
-                                className="inline-flex min-h-8 items-center justify-center rounded-full border border-border/75 bg-background/80 px-2.5 py-1 text-[0.72rem] font-medium text-foreground/92 transition-colors hover:bg-secondary/70 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                                Clear
-                            </button>
-                        </div>
-
+                    <div className="min-h-0 overflow-y-auto overscroll-contain px-1 pb-1">
+                        <blockquote aria-label={sectionTitle} title={context.title}
+                            className={cn("mb-4 max-h-28 overflow-auto border-l-[3px] pl-3 font-serif text-base leading-relaxed wrap-anywhere", colorClasses.border)}>
+                            {context.highlightedText}
+                        </blockquote>
                         <textarea
                             ref={textareaRef}
-                            id="reader-mobile-note-composer-textarea"
-                            readOnly={draftReadOnly}
+                            aria-label="Your note"
+                            readOnly={draftReadOnly || isSaving}
                             value={noteValue}
-                            onChange={(event) => onNoteChange(event.target.value)}
+                            onChange={event => onNoteChange(event.target.value)}
                             placeholder="Capture why this passage matters."
-                            className="note-input mt-2.5 min-h-36 w-full resize-none rounded-2xl border border-border/75 bg-background/88 px-4 py-3 text-sm leading-6 text-foreground shadow-inner placeholder:text-muted-foreground/60 focus:border-primary/25 focus:outline-none focus:ring-2 focus:ring-primary/35"
+                            className="note-input app-focus block min-h-24 w-full resize-y rounded-xl border border-border bg-background px-3 py-3 text-base leading-6 text-foreground placeholder:text-muted-foreground"
+                            rows={3}
                         />
+                        {paletteOpen && <HighlightColors value={colorValue} disabled={isSaving || !!draftReadOnly}
+                            onChange={color => {
+                                onColorChange(color);
+                                setPaletteOpen(false);
+                                colorButton.current?.focus();
+                            }} />}
+                        {optionsOpen && (
+                            <div className="flex flex-wrap gap-4 text-sm">
+                                <button type="button" className="app-focus min-h-11" onClick={() => { onClear(); setOptionsOpen(false); textareaRef.current?.focus(); }}>Clear text</button>
+                                <button type="button" className="app-focus min-h-11 text-red-400" onClick={onCancel}>Discard draft</button>
+                            </div>
+                        )}
                     </div>
-
-                    <div className="mt-4 flex items-center justify-between gap-3 border-t reader-divider border-border/35 bg-card/95 pb-2 pt-3">
-                        <button
-                            type="button"
-                            onClick={onCancel ?? onClose}
-                            className="inline-flex min-h-10 items-center justify-center rounded-full border border-border/85 px-4 py-2 text-sm font-medium text-foreground/78 transition-colors hover:bg-secondary/70 hover:text-foreground"
-                        >
-                            Cancel
+                    <div className="mt-2 flex max-h-[42%] shrink-0 items-center gap-1 overflow-y-auto">
+                        <button type="button" ref={colorButton} disabled={draftReadOnly || isSaving}
+                            aria-label={`Highlight colour, ${colorValue}`} aria-expanded={paletteOpen}
+                            className="app-focus flex min-h-11 min-w-11 items-center justify-center gap-1 rounded-lg"
+                            onClick={() => { setOptionsOpen(false); setPaletteOpen(!paletteOpen); }}>
+                            <span className={cn("size-5 rounded-full", colorClasses.swatch)} />
+                            <ChevronDown className="size-3.5 text-muted-foreground" />
                         </button>
-
-                        <button
-                            type="button"
-                            onClick={onSave}
-                            disabled={isSaving || !canSave}
-                            className={cn(
-                                "inline-flex min-h-10 items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                                canSave && !isSaving
-                                    ? "border border-primary bg-primary text-primary-foreground shadow-[0_10px_24px_rgba(0,0,0,0.16)] hover:bg-primary/92"
-                                    : "border border-border/70 bg-secondary/60 reader-supporting text-muted-foreground/72 disabled:cursor-not-allowed"
-                            )}
-                        >
-                            {isSaving ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-                            {isExistingNote ? "Save changes" : "Save note"}
+                        <div className="min-w-0 flex-1">{draftStatus}</div>
+                        {onCancel && noteValue && !draftReadOnly && (
+                            <button type="button" className="app-focus size-11 shrink-0 rounded-full text-muted-foreground hover:bg-secondary"
+                                aria-label="Draft options" aria-expanded={optionsOpen} disabled={isSaving}
+                                onClick={() => { setPaletteOpen(false); setOptionsOpen(!optionsOpen); }}>•••</button>
+                        )}
+                        <button type="button" onClick={onSave} disabled={!canSave || isSaving}
+                            className="app-focus inline-flex min-h-11 shrink-0 items-center justify-center gap-1 rounded-full bg-primary px-3 text-sm font-semibold text-primary-foreground disabled:opacity-45 sm:px-5">
+                            {isSaving && <Loader2 className="size-4 motion-safe:animate-spin" />}
+                            {isExistingNote ? (noteValue.trim() ? "Save changes" : "Remove note") : "Save note"}
                         </button>
                     </div>
                 </div>

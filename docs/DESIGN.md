@@ -153,6 +153,32 @@ The full reader uses a single-column accordion on desktop and mobile. The landin
 
 [ReaderView](../components/reader/ReaderView.tsx) keeps the title and author above sequential expandable sections. Readers can highlight, annotate, open the notes drawer, give feedback and mark sections complete.
 
+Tap prose to select one sentence. Drag or long-press for a narrower selection.
+A temporary selection offers Highlight, Add note, Copy and Ask AI. Keep those
+actions on one row. Links and saved marks keep their original actions. Highlight
+uses yellow initially and remembers the last chosen colour per account in this
+browser. Offer five colours and Undo only for newly created highlights.
+Ask AI uses the shared speech bubble and star icon. Show the selected quotation
+and allow editing suggested questions before Send. Scope answers to the
+server-verified passage and keep that chat separate from author discussion.
+Let the opening panel fit the quote and suggested questions, up to 34rem or the
+visible viewport. Keep the composer accessible as the keyboard opens. Expand
+the conversation after the reader sends a question.
+
+Keep the quoted passage above the note field. Closing the composer keeps
+unfinished edits in the current tab. Only Save writes a note to the account.
+Separate each quotation from its personal note in the drawer. Keep Open passage
+and Edit note visible, with deletion under More options. Spotlight the matching
+passage and offer Back to notes for eight seconds after a successful jump.
+
+Below the desktop sidebar breakpoint, the Notes button floats on the right by default.
+Tap to open the drawer or drag to either edge. The vertical position scales with
+the available space between the header and the audio player or bottom safe area.
+The drawer's Notes button selector offers six positions and an in-header option
+without dragging. This browser stores the placement locally. The desktop button
+stays in its usual location. Below 800px, keep the 22px Notes icon in a 34px
+circle within the reading margin, with the full 48px drag and tap target.
+
 Below `sm`, expanded section prose uses the wider body area with balanced side
 padding. Section headings retain their existing inset. Completion actions centre
 under the wider prose. Desktop prose width and all typography remain unchanged.
@@ -208,6 +234,14 @@ their existing borders and padding. Button targets remain 44px below `sm` and
 Allow two lines for the source title. Keep **Your note** visually distinct from the highlight. **Open passage** returns to the exact highlight via `/read/[id]?highlightId=…`. Keep edit, add, copy and delete actions accessible.
 
 [Ask These Notes](../components/notes/NotesAskPanel.tsx) displays the active scope and offers to update it when filters change. [Ask My Library](../app/(public)/ask/client-page.tsx) can use both saved personal material and source passages. Keep citations associated with the appropriate source. Distinguish an empty result from a request that could not complete. See [AI capabilities](./POSITIONING.md#ai-and-saved-material) for the wording of these distinctions.
+
+### 5.1 AI insights
+
+A Reader chat and its draft stay in the current tab, scoped to the account, sign-in session, source revision and passage. Closing a chat or refreshing the page never submits a question. **New chat** clears that conversation and its draft. An interrupted reply requires an explicit retry.
+
+Signed-in readers can choose **Save to Notes** below one completed answer in a passage chat, an author discussion, Ask My Library or Ask These Notes. A private AI insight contains the question, answer, available citations and source. Keep its optional **Your note** separate. Saving creates no highlight or reflection. Show **Undo** for newly created saves only and refuse stale edits or deletes after another version has been saved.
+
+Show insights in Notes under **All** and **AI insights**, and include source-specific replies in the Reader drawer. **Open passage** locates the original sentence temporarily. **Continue discussion** previews one exchange. The reader chooses whether to use it in a fresh Reader chat or add an editable excerpt to a Library or Notes question. No answer or attached annotation enters automatic evidence retrieval.
 
 ## 6. Motion and Interaction
 

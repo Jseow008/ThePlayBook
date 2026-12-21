@@ -1071,6 +1071,51 @@ export type Database = {
           },
         ]
       }
+      user_ai_insights: {
+        Row: {
+          answer: string
+          citations: Json
+          content_item_id: string | null
+          created_at: string
+          id: string
+          version: number
+          personal_note: string
+          question: string
+          reply_key: string
+          search_text: string | null
+          source: Json
+          user_id: string
+        }
+        Insert: {
+          answer: string
+          citations?: Json
+          content_item_id?: string | null
+          created_at?: string
+          id?: string
+          version?: number
+          personal_note?: string
+          question: string
+          reply_key: string
+          search_text?: never
+          source: Json
+          user_id: string
+        }
+        Update: {
+          answer?: string
+          citations?: Json
+          content_item_id?: string | null
+          created_at?: string
+          id?: string
+          version?: number
+          personal_note?: string
+          question?: string
+          reply_key?: string
+          search_text?: never
+          source?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_highlights: {
         Row: {
           anchor_end: number | null

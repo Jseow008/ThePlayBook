@@ -141,7 +141,7 @@ export default async function ReadPage({ params, searchParams }: PageProps) {
             <ReaderView
                 content={content}
                 earlierVersionNotice={
-                    <Suspense fallback={null}>
+                    <Suspense key={content.id} fallback={null}>
                         <EarlierVersionNotice contentId={id} />
                     </Suspense>
                 }

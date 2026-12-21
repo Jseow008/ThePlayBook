@@ -190,6 +190,7 @@ export function CompletionCard({ contentRevision, contentId, title, author, chat
             {/* Author Chat Overlay */}
             {showChat && (
                 <AuthorChat
+                    contentRevision={contentRevision}
                     contentId={contentId}
                     authorName={authorName}
                     chatSpeaker={chatSpeaker}

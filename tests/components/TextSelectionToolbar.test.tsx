@@ -69,6 +69,18 @@ describe("TextSelectionToolbar overlap handling", () => {
         mocks.updateHighlight.mockResolvedValue({ id: "highlight-existing" });
     });
 
+    it("opens only the selected words in Ask AI without writing a highlight", async () => {
+        const ask = vi.fn();
+        const { container } = render(<>
+            <div data-segment-id="s">Alpha Alpha</div>
+            <TextSelectionToolbar contentItemId="content-1" onAsk={ask} />
+        </>);
+        selectSegmentText(container.querySelector("[data-segment-id]")!, 6, 11);
+        fireEvent.click(await screen.findByRole("button", { name: "Ask AI" }));
+        expect(ask).toHaveBeenCalledWith({ segmentId: "s", text: "Alpha", anchorStart: 6, anchorEnd: 11 });
+        expect(mocks.createHighlight).not.toHaveBeenCalled();
+    });
+
     it("treats an exact duplicate as already highlighted", async () => {
         mocks.createHighlight.mockResolvedValue({
             highlight: { id: "highlight-existing" },

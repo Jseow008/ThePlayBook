@@ -1,10 +1,12 @@
 "use client";
 
+import { AskAIIcon } from "@/components/ui/AskAIIcon";
+
 import { useRef, useState } from "react";
 import type { FontFamily, FontSize, LineHeight, ReaderTheme } from "@/hooks/useReaderSettings";
 import { ReaderAppearanceMenu, type AppearanceSettings } from "@/components/reader/ReaderAppearanceMenu";
 import { DemoTypography } from "./DemoTypography";
-import { ChevronRight, Book, Highlighter, MessagesSquare, NotebookPen } from "lucide-react";
+import { ChevronRight, Book, Highlighter, NotebookPen } from "lucide-react";
 import { ResilientImage } from "@/components/ui/ResilientImage";
 import { LandingExcerpt } from "./LandingHighlights";
 import { LandingSampleChat } from "./LandingSampleChat";
@@ -25,7 +27,7 @@ export function LandingProductDemo({ source, sampleCovers, highlight = demo.pass
 const features = [
   { name: "Highlights", icon: Highlighter, copy: "Save the passages that resonate with you. Revisit them whenever you need them." },
   { name: "Notes", icon: NotebookPen, copy: "Capture your thoughts alongside the ideas that inspired them." },
-  { name: "Ask AI", icon: MessagesSquare, copy: "Connect ideas across your library or explore a book with an AI author persona." },
+  { name: "Ask AI", icon: AskAIIcon, copy: "Connect ideas across your library or explore a book with an AI author persona." },
 ] as const;
 
 type Feature = (typeof features)[number]["name"];

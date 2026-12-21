@@ -87,3 +87,10 @@ export function tappedSentence(event: MouseEvent) {
     if (range && Array.from(range.getClientRects()).some(r =>
         x >= r.left - 1 && x <= r.right + 1 && y >= r.top - 3 && y <= r.bottom + 3)) return range;
 }
+
+export type ReaderPassage = {
+    segmentId: string;
+    text: string;
+    anchorStart: number;
+    anchorEnd: number;
+};
