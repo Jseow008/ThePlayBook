@@ -1,0 +1,20 @@
+name: Phase 7 verification readiness
+on:
+  push:
+    branches: ['codex/phase7-453-provider-preflight']
+permissions: {}
+jobs:
+  readiness:
+    if: github.repository == 'Jseow008/ThePlayBook' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 1
+    steps:
+      - name: Check verification configuration without checkout or provider requests
+        env:
+          CONFIGURED: ${{ secrets.P1_GEMINI_API_KEY != '' || secrets.GEMINI_API_KEY != '' }}
+        run: |
+          if [ "$CONFIGURED" = true ]; then
+            echo 'Verification provider available'
+          else
+            echo 'Verification provider unavailable'
+          fi
