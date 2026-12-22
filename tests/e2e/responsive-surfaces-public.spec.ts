@@ -139,6 +139,38 @@ test.describe('responsive public high-risk surfaces', () => {
         guard.assertNoCriticalErrors();
     });
 
+    test('a long Focus title and wrapped badges leave the entire preview button visible on a short phone', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 568 });
+        await page.route('**/api/focus', route => route.fulfill({
+            json: {
+                items: [{
+                    id: '10000000-0000-4000-8000-000000000004',
+                    title: 'How to Protect Your Attention and Make Time for the Work That Matters Most',
+                    author: 'Example Author',
+                    category: 'Business & Entrepreneurship',
+                    type: 'podcast',
+                    duration_seconds: 300,
+                    cover_image_url: null,
+                    quick_mode_json: {
+                        big_idea: 'Prioritise focused work.',
+                        hook: 'How can you focus on the work that matters in a world full of distractions? Set up a quiet space for your work and choose one priority. Take breaks to keep your attention sharp.',
+                        key_takeaways: ['Reserve time for focused work.', 'Choose one priority.', 'Limit interruptions.'],
+                    },
+                }],
+                pageInfo: { hasMore: false, nextCursor: null },
+            },
+        }));
+        await page.goto('/focus', { waitUntil: 'domcontentloaded' });
+        const opener = page.getByTestId('focus-takeaways-opener').first();
+        await expect(opener).toBeVisible();
+        await page.evaluate(() => document.fonts.ready.then(() => undefined));
+        // Check the scrolling ancestor before a click can scroll the button into view.
+        await expect(opener).toBeInViewport({ ratio: 1 });
+        await expectNoDocumentHorizontalScroll(page);
+        await opener.click();
+        await expect(page.getByTestId('focus-takeaways-sheet')).toBeVisible();
+    });
+
     test('focus cards fit the viewport and mobile takeaways sheet restores state', async ({ page }) => {
         const guard = installResponsiveErrorGuard(page);
 

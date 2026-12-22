@@ -772,7 +772,7 @@ function VerifiedNotesAskPanel({
                             </div>
                         </form>
                         {draftRecoveryMessage}
-                        <p className="mt-2 text-center text-[0.6rem] text-muted-foreground opacity-60">
+                        <p className="mt-2 text-center text-xs text-muted-foreground">
                             { "Notes-scoped assistant · Grounded only in the notes currently in scope."}
                         </p>
                     </div>
@@ -1140,7 +1140,7 @@ function VerifiedNotesAskPanel({
                     </div>
                 </form>
                 {draftRecoveryMessage}
-                <p className="mt-2 flex items-center gap-1.5 text-[0.65rem] font-medium text-muted-foreground opacity-65">
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                     <BookOpen className="size-3" />
                     { isSidebar
                             ? "Grounded only in the notes currently in scope."

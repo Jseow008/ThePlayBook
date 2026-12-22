@@ -1324,19 +1324,28 @@ mark[data-highlight-spotlight="true"] {
   }
 }
 
-/* Keep the hook and full action visible above the navigation on short
-   portrait screens. Very long titles can still grow inside the feed. */
+/* Leave room for three title lines, wrapped badges and the 44px preview
+   action inside the feed's scrollport, above the bottom navigation. */
 @media (orientation: portrait) and (height <= 40rem) and (width < 40rem) {
   .focus-card {
     padding-block: 0.625rem;
   }
 
   .focus-card-cover > div > :last-child {
-    max-width: clamp(4rem, calc(50dvh - 12.75rem), 7rem);
+    max-width: clamp(3rem, calc(50dvh - 13.75rem), 7rem);
   }
 
-  .focus-card-layout > :not(:last-child) {
-    margin-bottom: 0.5rem;
+  .focus-card-layout > :not(:last-child),
+  .focus-card-layout h2 {
+    margin-bottom: clamp(0.25rem, calc(10dvh - 3.3rem), 0.5rem);
+  }
+
+  .focus-card-layout h2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+    overflow-wrap: anywhere;
   }
 
   .focus-card-layout > section {
