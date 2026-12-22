@@ -1,0 +1,39 @@
+name: Verify parser update in isolation
+on:
+  push:
+    branches: ['codex/verify-parse5-release']
+permissions:
+  contents: read
+jobs:
+  parser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 22
+      - name: Resolve the patch and inspect the dependency changes
+        run: |
+          npm view parse5@8.1.1 version engines dependencies dist.integrity
+          npm view hast-util-raw@latest version dependencies.parse5
+          npm pkg set 'overrides.parse5=8.1.1'
+          npm install --package-lock-only --ignore-scripts --no-fund --no-audit
+          node <<'NODE'
+          const old=JSON.parse(require('node:child_process').execSync('git show HEAD:package-lock.json',{maxBuffer:4000000})).packages
+          const next=require('./package-lock.json').packages
+          const paths=[...new Set([...Object.keys(old),...Object.keys(next)])].filter(path=>JSON.stringify(old[path])!==JSON.stringify(next[path]))
+          console.log('Changed packages',paths.length)
+          for (const path of paths.filter(k=>/\/(parse5|entities)$/.test(k))) console.log('LOCKJSON',JSON.stringify([path,next[path]||null]))
+          NODE
+      - name: Check clean install and production audit
+        run: |
+          npm ci --ignore-scripts --no-fund --no-audit
+          npm ls parse5
+          npm run security:audit
+      - name: Check rendering and type compatibility
+        run: |
+          npx --no-install vitest run tests/components/SegmentAccordion.test.tsx
+          npx --no-install tsc --noEmit
