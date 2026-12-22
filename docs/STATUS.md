@@ -1,3 +1,13 @@
+## 2026-12-22 | Phase 7.1 to 7.3 production verification
+
+Verified production main 04056af3 on www.netflux.blog. In signed-in Chrome, Requests cleared the navigation, all five Notes filters worked, and More supported arrow keys and Escape. Matching passages opened with a 44px Back to notes action in the mobile header and desktop margin. The desktop shortcut expired after about eight seconds. Partial and completed reading progress survived reload. Checked draft validation and cleared the test draft. No production note or highlight was created. Changed or ambiguous excerpts can fail exact passage lookup. Keep the saved text and avoid guessing a new position.
+
+Two live issues remain. A long title clipped Preview Takeaways inside the 320 × 568 feed even when the button cleared the navigation. Ask These Notes retained a 9.6px, 60% opacity footer. Local worktree netflux-phase7-postcheck, branch codex/phase7-postcheck, commit 51f557e4 adjusts compact cover size and spacing, limits short portrait titles to three lines and uses the Library disclaimer style in Notes. No production changes.
+
+Local verification passed 448 tests in 18 files, TypeScript, targeted ESLint and whitespace checks. The linked local dependencies include parse5 7.3.0. Production uses 8.1.1. Standalone Chromium could not register its Mach port, so the new Playwright case still needs CI. The in-app browser verified five Focus fixtures at twelve sizes, the missing-cover case at 320 × 568 and the Notes disclaimer at five sizes. A synthetic highlight and note survived a page reload and opened the original passage with an in-memory API. This does not test production writes, live indexing, physical devices or screen readers.
+
+Next, run the corrective branch through clean-install CI and browser checks before a separately approved release. Preserve the deferred live provider check for the consolidated review.
+
 ## 2026-12-21 | Phase 7.1 to 7.3 local visual review
 
 Worktree netflux-phase7, branch codex/phase7-responsive-review, based on main 130697fc. Local changes cover short-screen Focus and Requests, narrow Notes filters and passage actions, Ask helper text, Reader return placement, target sizes, accessible names and six duplicate main landmarks. The prior Sign In measurement described the visible element. Small screens already had a 44 px pseudo-element, and the control now has a 44 px layout box.

@@ -194,9 +194,9 @@ describe("NotesAskPanel", () => {
         expect(screen.queryByText(/Using .* most recent/)).not.toBeInTheDocument();
         expect(screen.getByText('search: "goggins"')).toBeInTheDocument();
         expect(screen.getByPlaceholderText("Ask about saved captures matching this scope…")).toBeInTheDocument();
-        expect(
-            screen.getByText("Notes-scoped assistant · Grounded only in the notes currently in scope.")
-        ).toBeInTheDocument();
+        const disclaimer = screen.getByText("Notes-scoped assistant · Grounded only in the notes currently in scope.");
+        expect(disclaimer).toHaveClass("text-xs", "text-muted-foreground");
+        expect(disclaimer.className).not.toMatch(/opacity-/);
     });
 
     it("shows a scope changed banner after filters move and resets to the new scope", () => {
@@ -281,7 +281,9 @@ describe("NotesAskPanel", () => {
         expect(returned.searchParams.get("notesContext")).toBe(href.searchParams.get("notesContext"));
         expect(screen.queryByLabelText(/close notes ai panel/i)).not.toBeInTheDocument();
         expect(screen.getAllByText("Matching saved captures")).toHaveLength(1);
-        expect(screen.getByText("Grounded only in the notes currently in scope.")).toBeInTheDocument();
+        const disclaimer = screen.getByText("Grounded only in the notes currently in scope.");
+        expect(disclaimer).toHaveClass("text-xs", "text-muted-foreground");
+        expect(disclaimer.className).not.toMatch(/opacity-/);
         expect(screen.queryByText(/matching notes/i)).not.toBeInTheDocument();
     });
 });
