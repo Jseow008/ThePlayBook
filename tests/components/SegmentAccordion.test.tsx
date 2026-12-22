@@ -1,5 +1,6 @@
 import { act, render, screen, fireEvent } from '@testing-library/react';
 import { getTrimmedSelection } from '@/components/reader/selection-utils';
+import { verifiedPassage } from '@/lib/server/reader-passage';
 import { SegmentAccordion } from '@/components/reader/SegmentAccordion';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { vi } from 'vitest';
@@ -548,6 +549,7 @@ describe.each([false, true])('SegmentAccordion (reducedMotion=%s)', (reducedMoti
         '## Heading\n\nAlpha Beta Alpha',
         'First paragraph.\n\nAlpha Beta Alpha',
         '## Heading\n\nAlpha **Beta** Alpha',
+        '## Heading\n\nAlpha <em>Research &amp; Development</em> Alpha',
     ])('preserves a real captured selection when repeated wording follows blocks: %s', (body) => {
         const segments = [{ ...mockSegments[0], markdown_body: body }];
         const { container, rerender } = render(<SegmentAccordion {...defaultProps} segments={segments} expandedSegmentId="seg-1" />);
@@ -560,6 +562,7 @@ describe.each([false, true])('SegmentAccordion (reducedMotion=%s)', (reducedMoti
         range.setEnd(lastText, start + 5);
         const selection = getTrimmedSelection(range, section)!;
         expect(selection.text).toBe('Alpha');
+        expect(verifiedPassage(body, selection)).toBe('Alpha');
         const target = Object.freeze({
             id: 'captured-repeat', user_id: 'user-1', content_revision: null, content_item_id: 'item-1', segment_id: 'seg-1',
             highlighted_text: selection.text, note_body: 'Original thought', color: 'yellow',

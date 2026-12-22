@@ -19,14 +19,18 @@ jobs:
         run: |
           npm view parse5@8.1.1 version engines dependencies dist.integrity
           npm view hast-util-raw@latest version dependencies.parse5
-          npm pkg set 'overrides.parse5=8.1.1'
+          node <<'NODE'
+          const lock=require('./package-lock.json')
+          for(const p of ['hast-util-raw','parse5','jsdom/node_modules/parse5','entities']) delete lock.packages['node_modules/'+p]
+          require('node:fs').writeFileSync('package-lock.json',JSON.stringify(lock,null,2)+'\n')
+          NODE
           npm install --package-lock-only --ignore-scripts --no-fund --no-audit
           node <<'NODE'
           const old=JSON.parse(require('node:child_process').execSync('git show HEAD:package-lock.json',{maxBuffer:4000000})).packages
           const next=require('./package-lock.json').packages
           const paths=[...new Set([...Object.keys(old),...Object.keys(next)])].filter(path=>JSON.stringify(old[path])!==JSON.stringify(next[path]))
-          console.log('Changed packages',paths.length)
-          for (const path of paths.filter(k=>/\/(parse5|entities)$/.test(k))) console.log('LOCKJSON',JSON.stringify([path,next[path]||null]))
+          console.log('Changed packages',paths.length); console.log('LOCKHASH',require('node:crypto').createHash('sha256').update(require('node:fs').readFileSync('package-lock.json')).digest('hex'))
+          for (const path of paths.slice(0,12)) console.log('LOCKJSON',JSON.stringify([path,next[path]||null]))
           NODE
       - name: Check clean install and production audit
         run: |
@@ -37,3 +41,4 @@ jobs:
         run: |
           npx --no-install vitest run tests/components/SegmentAccordion.test.tsx
           npx --no-install tsc --noEmit
+          git diff --stat -- package-lock.json package.json
