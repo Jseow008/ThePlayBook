@@ -33,7 +33,17 @@ const proof=source
   .replace("await reader.getByRole('button', { name: 'Save '",`await reader.getByRole('button',{name:'Open notes drawer'}).waitFor();
     await reader.getByRole('button', { name: 'Save '`)
   .replace("await reader.getByRole('button', { name: 'Mark complete and continue'",`await first.locator('..').getByRole('button', { name: 'Mark complete and continue'`)
-  .replace("const original =", "assert.equal(sessions.size,2); assert(snapshotFailures>0); console.log('Snapshot 429 responses',snapshotFailures); const original =")
+  .replace("await library.goto('/library/my-list');",`// Prove the same fresh browser has an active 429 route. The app normally reads
+    // a consistent library directly and only requests snapshots across mixed pages.
+    await library.goto('/window.svg');
+    const snapshotProbe=await library.evaluate(async()=>{const r=await fetch('/api/account-data/snapshots',{method:'POST',body:'{}',headers:{'content-type':'application/json'}});return [r.status,(await r.json()).error?.code];});
+    assert.deepEqual(snapshotProbe,[429,'RATE_LIMITED']); assert.equal(snapshotFailures,1);
+    console.log('PASS Explicit browser probe confirmed snapshot creation returns HTTP 429');
+    const liveRead=library.waitForResponse(r=>new URL(r.url()).pathname==='/api/account-data/user_library' && r.request().method()==='GET');
+    await library.goto('/library/my-list');
+    assert.equal((await liveRead).status(),200);
+    console.log('PASS Fresh browser loaded the real Library endpoint while snapshots were rate limited');`)
+  .replace("const original =", "assert.equal(sessions.size,2); assert(snapshotFailures>0); console.log('App snapshot 429s excluding the separate probe',snapshotFailures-1); const original =")
   .replace("await page.getByRole('button', { name: 'Ask',",`const stored=checked(await admin.from('user_highlights').select('note_body').eq('user_id',userId).single());
     assert.equal(stored.note_body,edited);
     console.log('PASS Note persisted and indexed after mobile Save during HTTP 429');
@@ -61,7 +71,7 @@ try {
        if(probe?.ok)break;
        await sleep(500);
     }
-    assert(proof.includes('assert(snapshotFailures>0)') && proof.includes('assert.equal(sessions.size,3)') && proof.includes('assert.equal(stored.note_body,edited)'));
+    assert(proof.includes('Explicit browser probe') && proof.includes('assert(snapshotFailures>0)') && proof.includes('assert.equal(sessions.size,3)') && proof.includes('assert.equal(stored.note_body,edited)'));
     writeFileSync(script,proof,{flag:'wx',mode:0o600});
     env.P1_APP_URL=origin;env.P1_CONTENT_ID='11111111-1111-4111-8111-111111111111';
     await import('../../'+script);
