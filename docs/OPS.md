@@ -16,9 +16,26 @@ Dated enforcement, deployment, and recovery records are evidence from those date
 
 ## P1 Library, sync and Notes release checks
 
+### When live AI verification is required
+
+Review the full candidate diff, including shared code, dependencies and configuration. Apply both rules when a change affects both areas.
+
+| Change | Evidence required before merge |
+| --- | --- |
+| Library, sync or Notes controls with unchanged AI behavior | Run all three signed-in journeys below. A disposable build may use deterministic substitutes at the AI provider boundary. Keep the real application endpoints, database writes, indexing, retrieval and citation checks. Identify each substitute in the PR. |
+| Provider integration, retrieval logic, indexing, prompts or model configuration, anywhere in the application | Exercise every affected path with its configured live provider. Record the provider and model, the behavior tested and the observed result. An exact quotation served directly from stored text cannot validate a changed generation prompt or model. |
+
+For example, moving a Notes button requires the browser journeys. Changing the embedding model also requires live indexing and retrieval. Changing an author chat prompt requires a live author response even if Notes is untouched.
+
+If the impact is unclear, resolve it before classifying the change as presentation only. Missing credentials or a spending limit leave a required live check open. Follow [standing authorization](../AGENTS.md#standing-authorization) before any metered call. Record any owner-approved exception with its exact scope and remaining risk.
+
+At the final consolidated release review, run deferred live checks against the combined candidate using synthetic data. Link each result to its originating PR and record the commit, environment, provider, model, outcome and cleanup. Reassess coverage when relevant code or configuration changes. An offline pass never counts as a live result.
+
+### Running the three signed-in journeys
+
 The PR owner runs these three browser journeys before enabling auto-merge for changes affecting saved titles, reading progress, Library hydration, mobile Notes controls, personal indexing or Ask These Notes. Include changes to shared components, services or database functions that affect those journeys. Test the candidate commit on a preview deployment or a local production build connected to its rehearsal database. Use the database-facing release procedure below when applicable.
 
-From a trusted checkout with dependencies and Playwright Chromium installed, provide the candidate's Supabase URL, anonymous key and service key through a private environment file. Choose a verified title with at least two readable sections in that database. The runner creates an ordinary temporary account, uses the existing title and removes the account in cleanup. The synthetic note goes through the application's configured indexing and answer providers.
+From a trusted checkout with dependencies and Playwright Chromium installed, provide the candidate's Supabase URL, anonymous key and service key through a private environment file. Choose a verified title with at least two readable sections in that database. The runner creates an ordinary temporary account, uses the existing title and removes the account in cleanup. The application determines which providers handle the synthetic note. The command below does not switch them off. For an offline run, configure the isolated server with substitutes and block outbound provider requests before starting the browser.
 
 ```sh
 P1_APP_URL="$candidate_origin" P1_CONTENT_ID="$published_title_id" \
