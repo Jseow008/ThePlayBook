@@ -97,7 +97,7 @@ export function ReaderSelectionActions({ passage, mobile, pending, savedId, save
         {savedId && <SavedPalette key={savedId} id={savedId} color={savedColor} onBusy={setBusy} onClose={onClose} onColor={onColor} />}
         <div className="flex items-center">
             {!savedId && <button type="button" className={cls} onClick={onHighlight} disabled={pending || busy}
-                aria-label={mobile ? "Save highlight" : "Highlight text"}>
+                aria-label="Highlight text">
                 <Highlighter size={size} className="text-selection-ink" />Highlight
             </button>}
             <button type="button" className={cls} onClick={onNote} disabled={pending || busy}><StickyNote size={size} />Add note</button>

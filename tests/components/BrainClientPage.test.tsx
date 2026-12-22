@@ -332,20 +332,33 @@ describe("BrainClientPage", () => {
         expect(screen.getByText("No notes found")).toBeInTheDocument();
     });
 
-    it("reveals the focused type filter in both directions on a narrow screen", () => {
+    it("keeps the five type filters in reading order without a horizontal scroll container", () => {
         render(<BrainClientPage initialPage={initialPage} />);
         const row = screen.getAllByRole("group", { name: "Filter saved items by type" })[0];
-        Object.defineProperties(row, { clientWidth: { value: 254 }, scrollWidth: { value: 298 } });
-        const buttons = row.querySelectorAll("button");
-        const first = buttons[0];
-        const last = buttons[buttons.length - 1];
-        vi.spyOn(row, "getBoundingClientRect").mockReturnValue(new DOMRect(33, 0, 254, 36));
-        vi.spyOn(last, "getBoundingClientRect").mockReturnValue(new DOMRect(241, 0, 90, 36));
-        fireEvent.focus(last);
-        expect(row.scrollLeft).toBe(44);
-        vi.spyOn(first, "getBoundingClientRect").mockReturnValue(new DOMRect(-11, 0, 44, 36));
-        fireEvent.focus(first);
-        expect(row.scrollLeft).toBe(0);
+        expect(row).not.toHaveClass("overflow-x-auto");
+        const buttons = Array.from(row.querySelectorAll("button"));
+        expect(buttons.map(button => button.textContent)).toEqual(["All", "Notes", "Highlights", "Reflections", "AI insights"]);
+        fireEvent.click(buttons[4]);
+        expect(buttons[4]).toHaveAttribute("aria-pressed", "true");
+    });
+
+    it("keeps secondary actions in the mobile menu and disarms delete on Escape", () => {
+        mediaQueryState.value.isNotesAskSidebarAvailable = false;
+        render(<BrainClientPage initialPage={initialPage} />);
+        const more = screen.getByRole("button", { name: /More options for Introduction/i });
+        expect(screen.queryByLabelText("Delete note")).not.toBeInTheDocument();
+        fireEvent.click(more);
+        expect(screen.getByRole("menuitem", { name: "Copy with source" })).toHaveFocus();
+        const remove = screen.getByRole("menuitem", { name: "Delete note" });
+        fireEvent.keyDown(document.activeElement!, { key: "ArrowDown" });
+        expect(remove).toHaveFocus();
+        fireEvent.click(remove);
+        expect(screen.getByRole("menuitem", { name: "Confirm delete note" })).toBeVisible();
+        fireEvent.keyDown(remove, { key: "Escape" });
+        expect(more).toHaveFocus();
+        fireEvent.click(more);
+        expect(screen.getByRole("menuitem", { name: "Delete note" })).toBeVisible();
+        expect(deleteHighlightMock).not.toHaveBeenCalled();
     });
 
     it("renders list rows with note hierarchy and jump links", () => {

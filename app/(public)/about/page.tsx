@@ -19,7 +19,7 @@ export const metadata = buildWebsiteMetadata({
 export default function AboutPage() {
     return (
         <div className="min-h-screen bg-background text-foreground">
-            <main className="mx-auto max-w-3xl px-5 py-8 sm:px-6 sm:py-12">
+            <div className="mx-auto max-w-3xl px-5 py-8 sm:px-6 sm:py-12">
                 {/* Back link */}
 
 
@@ -89,7 +89,7 @@ export default function AboutPage() {
                 </section>
 
                 <CompactPublicFooter />
-            </main>
+            </div>
         </div>
     );
 }

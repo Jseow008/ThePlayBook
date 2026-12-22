@@ -1118,6 +1118,7 @@ mark[data-highlight-spotlight="true"] {
 }
 
 /* Keep the focused control visible during a scroll or drawer focus return. */
+.mobile-header-motion:has([data-back-to-notes]),
 .mobile-header-motion:focus-within {
   transition-duration: 0s;
   transform: translateY(0) !important;
@@ -1298,6 +1299,79 @@ mark[data-highlight-spotlight="true"] {
 
   .focus-card-layout > section p {
     line-height: 1.25;
+  }
+}
+
+/* During a passage jump the shortcut uses the existing header, leaving
+   the reading column clear. Reserve room even with Notes in the header. */
+@media (width < 28rem) {
+  .mobile-header-motion:has([data-back-to-notes]) {
+    justify-content: flex-end;
+    padding-inline: 0.625rem;
+  }
+
+  .mobile-header-motion:has([data-back-to-notes]) > a {
+    display: none;
+  }
+
+  .mobile-header-motion:has([data-back-to-notes]) > div {
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .mobile-header-motion:has([data-back-to-notes]) > div > div:first-child {
+    margin-right: auto;
+  }
+}
+
+/* Keep the hook and full action visible above the navigation on short
+   portrait screens. Very long titles can still grow inside the feed. */
+@media (orientation: portrait) and (height <= 40rem) and (width < 40rem) {
+  .focus-card {
+    padding-block: 0.625rem;
+  }
+
+  .focus-card-cover > div > :last-child {
+    max-width: clamp(4rem, calc(50dvh - 12.75rem), 7rem);
+  }
+
+  .focus-card-layout > :not(:last-child) {
+    margin-bottom: 0.5rem;
+  }
+
+  .focus-card-layout > section {
+    padding-block: 0.5rem;
+  }
+
+  .focus-scroll-cue {
+    display: none;
+  }
+}
+
+@media (height <= 40rem) and (width < 40rem), (orientation: landscape) and (height <= 30rem) and (width < 64rem) {
+  .request-board {
+    padding-block: 0.75rem;
+  }
+
+  .request-board > div {
+    margin-bottom: 0.75rem;
+  }
+
+  .request-board h1 {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+}
+
+/* Keep keyboard order and let status messages use the full width. */
+@media (orientation: landscape) and (height <= 30rem) and (40rem <= width < 64rem) {
+  .request-fields:not(:has([role="status"])) {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: end;
+  }
+
+  .request-fields :is(label, input) {
+    min-width: 0;
   }
 }
 
