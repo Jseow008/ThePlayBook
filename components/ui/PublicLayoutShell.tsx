@@ -51,7 +51,7 @@ export function PublicLayoutShell({ children }: { children: React.ReactNode }) {
             </Suspense>
 
             {/* Desktop Top Right Auth (hidden on mobile) */}
-            <div className="hidden lg:flex fixed top-4 right-8 z-50">
+            <div className="hidden lg:flex fixed top-1 right-8 z-50">
                 <Suspense fallback={null}>
                     <UserNav />
                 </Suspense>

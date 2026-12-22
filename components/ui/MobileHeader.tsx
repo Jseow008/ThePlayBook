@@ -72,19 +72,21 @@ export function MobileHeader({
                 <Logo height={compact ? 24 : 28} priority />
             </Link>
             <div className={cn("flex items-center", readerSlotRef ? "gap-1.5" : "gap-3")}>
-                {readerSlotRef && <div className="empty:hidden" ref={readerSlotRef} />}
+                {readerSlotRef && <div className="flex items-center gap-1 empty:hidden" ref={readerSlotRef} />}
                 <ProtectedNavLink prefetch={false}
                     href="/ask"
                     aria-label="Ask AI"
                     title="Ask AI"
                     aria-current={pathname === "/ask" ? "page" : undefined}
-                    className={cn(
-                        "app-focus flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors",
-                        pathname === "/ask" ? "app-choice" : "border-border bg-primary/10 text-primary hover:bg-primary/15"
-                    )}
+                    className="app-focus group inline-flex min-h-11 shrink-0 items-center rounded-full"
                 >
-                    <AskAIIcon className="size-4" aria-hidden="true" />
-                    <span>Ask AI</span>
+                    <span className={cn(
+                        "inline-flex h-8 items-center justify-center gap-1.5 rounded-full border px-2.5 text-xs font-semibold transition-colors",
+                        pathname === "/ask" ? "app-choice" : "border-border bg-primary/10 text-primary group-hover:bg-primary/15"
+                    )}>
+                        <AskAIIcon className="size-4" aria-hidden="true" />
+                        Ask AI
+                    </span>
                 </ProtectedNavLink>
                 <UserNav />
             </div>

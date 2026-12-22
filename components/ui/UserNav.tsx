@@ -54,7 +54,7 @@ export function UserNav() {
     if (!user) {
         return (
             <SignInLink
-                className="touch-target-44 inline-flex items-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+                className="touch-target-44 inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
                 Sign In
             </SignInLink>
@@ -66,7 +66,7 @@ export function UserNav() {
             <button
                 ref={triggerRef}
                 onClick={() => setIsOpen(!isOpen)}
-                className="touch-target-44 flex items-center gap-2 rounded-full outline-none ring-offset-background transition-all hover:ring-2 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="touch-target-44 flex size-11 items-center justify-center gap-2 rounded-full outline-none ring-offset-background transition-all hover:ring-2 hover:ring-ring/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                 aria-label="Open user menu"
                 aria-haspopup="menu"
                 onKeyDown={onTriggerKeyDown}

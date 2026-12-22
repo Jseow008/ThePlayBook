@@ -270,6 +270,22 @@ export function NotesDrawer({
 
     if (!mounted) return null;
 
+    // On desktop the reader has a 45rem text column beside the 4rem sidebar.
+    // Fit the return action in the right gutter, including at the 64rem breakpoint.
+    const backToNotes = returnId && !isOpen && highlights.some(item => item.id === returnId) && (
+        <button type="button" ref={returnButton} data-back-to-notes=""
+            className={cn(
+                "app-focus inline-flex min-h-11 items-center justify-center gap-1 rounded-full text-xs font-medium text-selection-ink",
+                header
+                    ? "order-first whitespace-nowrap px-1 sm:px-3 sm:text-sm"
+                    : "fixed right-2 top-20 z-[46] max-w-[calc(50vw-25rem)] border border-border bg-card px-1 shadow-lg xl:right-6 xl:gap-2 xl:px-4 xl:text-sm"
+            )}
+            onBlur={() => setReturnId(null)}
+            onClick={() => onOpenChange(true)}>
+            <ArrowLeft className="size-4 shrink-0" aria-hidden="true" /> Back to notes
+        </button>
+    );
+
     const opener = (
         <button
             ref={openerButtonRef}
@@ -322,15 +338,7 @@ export function NotesDrawer({
                 </div>
             )}
 
-            {returnId && !isOpen && highlights.some(item => item.id === returnId) && (
-                <button type="button" ref={returnButton} data-back-to-notes=""
-                    className={cn("app-focus fixed left-1/2 z-[46] inline-flex min-h-11 -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-border bg-card px-4 text-sm font-medium text-foreground shadow-lg",
-                        isAudioMiniPlayerVisible ? "bottom-[calc(8.5rem+var(--safe-area-bottom))] sm:bottom-24" : "bottom-[calc(1.5rem+var(--safe-area-bottom))]")}
-                    onBlur={() => setReturnId(null)}
-                    onClick={() => onOpenChange(true)}>
-                    <ArrowLeft className="size-4 text-selection-ink" /> Back to notes
-                </button>
-            )}
+            {backToNotes && (header ? createPortal(backToNotes, header) : backToNotes)}
 
             {/* Backdrop */}
             <div

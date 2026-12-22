@@ -70,7 +70,7 @@ describe("MobileSelectionActions overlap handling", () => {
             </>);
             screen.getByTestId("mobile-header").getBoundingClientRect = () => new DOMRect(0, -56, 844, 56);
             selectSegmentText(container.querySelector("[data-segment-id]")!, 0, 14);
-            const action = await screen.findByRole("button", { name: "Save highlight" });
+            const action = await screen.findByRole("button", { name: "Highlight text" });
             const panel = action.closest<HTMLElement>("[data-mobile-passage]")!;
             panel.getBoundingClientRect = () => new DOMRect(0, 300, 844, 90);
             const range = window.getSelection()!.getRangeAt(0);
@@ -116,7 +116,7 @@ describe("MobileSelectionActions overlap handling", () => {
         </>);
         const segment = container.querySelector<HTMLElement>("[data-segment-id]")!;
         selectSegmentText(segment, 0, 5);
-        fireEvent.click(await screen.findByRole("button", { name: "Save highlight" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Highlight text" }));
         const green = await screen.findByRole("button", { name: "Set color to green" });
         expect(mocks.createHighlight).toHaveBeenCalledWith(expect.objectContaining({ color: "yellow" }));
         fireEvent.click(green);
@@ -126,7 +126,7 @@ describe("MobileSelectionActions overlap handling", () => {
         await waitFor(() => expect(screen.queryByText("Undo")).toBeNull());
         expect(mocks.removeHighlight).toHaveBeenCalledWith("new");
         selectSegmentText(segment, 6, 14);
-        fireEvent.click(await screen.findByRole("button", { name: "Save highlight" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Highlight text" }));
         await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Already highlighted"));
         expect(mocks.createHighlight).toHaveBeenLastCalledWith(expect.objectContaining({ color: "green" }));
         expect(screen.queryByText("Undo")).toBeNull();
@@ -173,7 +173,7 @@ describe("MobileSelectionActions overlap handling", () => {
         );
 
         selectSegmentText(container.querySelector("[data-segment-id]")!, 0, 5);
-        const saveButton = await screen.findByRole("button", { name: "Save highlight" });
+        const saveButton = await screen.findByRole("button", { name: "Highlight text" });
         fireEvent.click(saveButton);
 
         await waitFor(() => {
@@ -201,7 +201,7 @@ describe("MobileSelectionActions overlap handling", () => {
         );
 
         selectSegmentText(container.querySelector("[data-segment-id]")!, 6, 10);
-        fireEvent.click(await screen.findByRole("button", { name: "Save highlight" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Highlight text" }));
 
         await waitFor(() => expect(mocks.toastWarning).toHaveBeenCalledTimes(1));
         const toastOptions = mocks.toastWarning.mock.calls[0]?.[1] as {

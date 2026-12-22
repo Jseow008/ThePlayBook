@@ -329,7 +329,7 @@ describe("FocusFeed", () => {
         }
         expect(screen.getByTestId("focus-feed-list").firstElementChild).toHaveClass("pb-4");
         expect(screen.getByTestId("focus-feed-list").firstElementChild).toHaveClass("md:pb-2");
-        expect(screen.getByRole("button", { name: "Preview Essentialism" })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Preview Takeaways for Essentialism" })).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "Essentialism" })).toHaveClass("text-[1.25rem]");
         expect(screen.getByRole("heading", { name: "Essentialism" })).toHaveClass("leading-[1.375rem]");
         expect(screen.getByText("Greg McKeown")).toHaveClass("text-[0.9375rem]");
@@ -411,7 +411,7 @@ describe("FocusFeed", () => {
         render(<FocusFeed />);
         await screen.findByText("Essentialism");
 
-        fireEvent.click(screen.getByRole("link", { name: "Preview Essentialism" }));
+        fireEvent.click(screen.getByRole("link", { name: "Preview Takeaways for Essentialism" }));
         expect(consumeConfirmedFocusRead(focusItems[0]!.id)).toBeNull();
         promoteFocusPreviewReadIntent(focusItems[0]!.id);
         expect(consumeConfirmedFocusRead(focusItems[0]!.id)).toEqual(expect.objectContaining({
@@ -1305,7 +1305,7 @@ describe("FocusFeed", () => {
 
         await screen.findByText("Essentialism");
         const trigger = screen.getByRole("button", {
-            name: "Preview Essentialism",
+            name: "Preview Takeaways for Essentialism",
         });
         trigger.focus();
 
@@ -1326,7 +1326,7 @@ describe("FocusFeed", () => {
         expect(sheet.firstElementChild).not.toHaveClass("border-b");
         expect(within(sheet).getByText("Audit every commitment")).toBeInTheDocument();
         expect(within(sheet).getByText("Treat rest as strategic capacity")).toBeInTheDocument();
-        const readLink = within(sheet).getByRole("link", { name: "Read Essentialism" });
+        const readLink = within(sheet).getByRole("link", { name: "Read Summary of Essentialism" });
         expect(readLink).toHaveAttribute("href", "/read/123e4567-e89b-12d3-a456-426614174222/essentialism");
         expect(readLink).toBeInTheDocument();
         await waitFor(() => {
@@ -1419,7 +1419,7 @@ describe("FocusFeed", () => {
             });
 
             expect(within(firstCard).queryByTestId("focus-mobile-hook-fade")).not.toBeInTheDocument();
-            expect(within(firstCard).getByRole("button", { name: "Preview Essentialism" })).toBeInTheDocument();
+            expect(within(firstCard).getByRole("button", { name: "Preview Takeaways for Essentialism" })).toBeInTheDocument();
         } finally {
             rectSpy.mockRestore();
             getComputedStyleSpy.mockRestore();
@@ -1438,7 +1438,7 @@ describe("FocusFeed", () => {
         await screen.findByText("Essentialism");
 
         fireEvent.click(
-            screen.getByRole("button", { name: "Preview Essentialism" })
+            screen.getByRole("button", { name: "Preview Takeaways for Essentialism" })
         );
 
         await screen.findByTestId("focus-takeaways-sheet");
@@ -1480,7 +1480,7 @@ describe("FocusFeed", () => {
         await screen.findByText("Essentialism");
 
         fireEvent.click(
-            screen.getByRole("button", { name: "Preview Essentialism" })
+            screen.getByRole("button", { name: "Preview Takeaways for Essentialism" })
         );
 
         const sheet = await screen.findByTestId("focus-takeaways-sheet");
@@ -1499,7 +1499,7 @@ describe("FocusFeed", () => {
 
         await screen.findByText("Essentialism");
         fireEvent.click(
-            screen.getByRole("button", { name: "Preview Essentialism" })
+            screen.getByRole("button", { name: "Preview Takeaways for Essentialism" })
         );
 
         const sheet = await screen.findByTestId("focus-takeaways-sheet");
@@ -1665,8 +1665,8 @@ describe("FocusFeed", () => {
         expect(within(firstCard).queryByText("Audit every commitment")).not.toBeInTheDocument();
         expect(within(firstCard).queryByText("Treat rest as strategic capacity")).not.toBeInTheDocument();
         expect(within(firstCard).getByTestId("focus-desktop-takeaways-list")).toHaveClass("overflow-hidden");
-        expect(within(firstCard).queryByRole("button", { name: "Preview Essentialism" })).not.toBeInTheDocument();
-        expect(within(firstCard).getByRole("link", { name: "Preview Essentialism" })).toHaveAttribute(
+        expect(within(firstCard).queryByRole("button", { name: "Preview Takeaways for Essentialism" })).not.toBeInTheDocument();
+        expect(within(firstCard).getByRole("link", { name: "Preview Takeaways for Essentialism" })).toHaveAttribute(
             "href",
             `/preview/${focusItems[0]!.id}?takeaways=all`
         );
@@ -1680,7 +1680,7 @@ describe("FocusFeed", () => {
         expect(within(firstCard).queryByRole("button", { name: "Not interested in Essentialism" })).not.toBeInTheDocument();
         expect(within(firstCard).getByText("Say no more often").closest("div")).toHaveClass("px-1");
         expect(within(firstCard).getByText("Say no more often").closest("div")).toHaveClass("py-0.5");
-        expect(within(firstCard).getByRole("link", { name: "Read Essentialism" }).parentElement).toHaveClass("justify-start");
+        expect(within(firstCard).getByRole("link", { name: "Read Summary of Essentialism" }).parentElement).toHaveClass("justify-start");
     });
 
     it("keeps preview available when desktop height is too short for takeaways", async () => {
@@ -1704,7 +1704,7 @@ describe("FocusFeed", () => {
 
             const firstCard = (await screen.findAllByTestId("focus-feed-card"))[0]!;
 
-            expect(within(firstCard).getByRole("link", { name: "Preview Essentialism" })).toHaveAttribute(
+            expect(within(firstCard).getByRole("link", { name: "Preview Takeaways for Essentialism" })).toHaveAttribute(
                 "href",
                 `/preview/${focusItems[0]!.id}?takeaways=all`
             );
@@ -1724,10 +1724,10 @@ describe("FocusFeed", () => {
 
         const firstCard = (await screen.findAllByTestId("focus-feed-card"))[0]!;
         expect(screen.queryByRole("link", {
-            name: "Read Essentialism",
+            name: "Read Summary of Essentialism",
         })).not.toBeInTheDocument();
         const button = screen.getByRole("button", {
-            name: "Preview Essentialism",
+            name: "Preview Takeaways for Essentialism",
         });
         expect(screen.getByRole("button", {
             name: "Save Essentialism to Library",
@@ -1931,7 +1931,7 @@ describe("FocusFeed", () => {
             await act(async () => {});
 
             fireEvent.click(
-                screen.getByRole("button", { name: "Preview Essentialism" })
+                screen.getByRole("button", { name: "Preview Takeaways for Essentialism" })
             );
 
             expect(screen.getByTestId("focus-takeaways-sheet")).toBeInTheDocument();
@@ -1971,7 +1971,7 @@ describe("FocusFeed", () => {
         await screen.findByText("Essentialism");
 
         fireEvent.click(
-            screen.getByRole("button", { name: "Preview Essentialism" })
+            screen.getByRole("button", { name: "Preview Takeaways for Essentialism" })
         );
 
         const sheet = await screen.findByTestId("focus-takeaways-sheet");

@@ -130,7 +130,7 @@ export function RequestBoard({
 
     return (
         <div className="bg-background text-foreground lg:min-h-screen">
-            <section className="mx-auto flex min-h-[calc(100dvh-var(--mobile-header-height)-var(--mobile-bottom-nav-height)-var(--safe-area-bottom))] w-full max-w-2xl flex-col justify-center px-4 py-10 sm:px-6 lg:min-h-screen lg:px-8">
+            <section className="request-board mx-auto flex min-h-[calc(100dvh-var(--mobile-header-height)-var(--mobile-bottom-nav-height)-var(--safe-area-bottom))] w-full max-w-2xl flex-col justify-center px-4 py-10 sm:px-6 lg:min-h-screen lg:px-8">
                 <div className="mb-6 text-center">
                     <h1 className="text-3xl font-bold tracking-normal text-foreground sm:text-4xl">
                         Request a summary.
@@ -138,7 +138,7 @@ export function RequestBoard({
                 </div>
 
                 <form onSubmit={handleSubmit} className="rounded-xl border border-border bg-card/80 p-4 shadow-sm backdrop-blur sm:p-5">
-                    <div className="grid gap-4">
+                    <div className="request-fields grid gap-4">
                         <label className="grid gap-2 text-sm font-medium text-foreground">
                             Format
                             <div className="relative">
@@ -178,7 +178,7 @@ export function RequestBoard({
                                         setInput(event.target.value);
                                         setSubmissionState(null);
                                     }}
-                                    placeholder="Paste a URL or type a title by author"
+                                    placeholder="Paste a URL or enter a title"
                                     className="h-11 w-full rounded-lg border border-input bg-background pl-10 pr-3 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
                                     required
                                 />

@@ -414,7 +414,7 @@ export const FocusCardView = memo(function FocusCardView({
                                             onToggle={() => {
                                                 onToggleSave(card);
                                             }}
-                                            className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors touch-manipulation"
+                                            className="touch-target-44 focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full border transition-colors touch-manipulation"
                                             savedClassName="border-primary/30 bg-primary/10 text-primary"
                                             unsavedClassName="border-border/45 bg-secondary/20 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                             iconClassName="size-4"
@@ -426,7 +426,7 @@ export const FocusCardView = memo(function FocusCardView({
                                             source="focus_feed"
                                             contentId={card.id}
                                             contentType={card.type}
-                                            className="focus-ring h-9 w-9 rounded-full border border-border/45 bg-secondary/20 p-0 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
+                                            className="touch-target-44 focus-ring h-9 w-9 rounded-full border border-border/45 bg-secondary/20 p-0 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                         />
                                     </div>
                                 </div>
@@ -481,7 +481,7 @@ export const FocusCardView = memo(function FocusCardView({
                                     href={`/preview/${card.id}?takeaways=all`}
                                     onClick={() => onPreviewTakeaways?.(card)}
                                     className="focus-ring inline-flex items-center justify-center gap-2 rounded-full border border-border/70 bg-card/50 px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-secondary/50"
-                                    aria-label={`Preview ${card.title}`}
+                                    aria-label={`Preview Takeaways for ${card.title}`}
                                 >
                                     <Info className="size-4" />
                                     Preview Takeaways
@@ -491,7 +491,7 @@ export const FocusCardView = memo(function FocusCardView({
                                 href={buildReadPath(card)}
                                 onClick={() => onReadSummary?.(card)}
                                 className="focus-ring inline-flex items-center justify-center gap-2 rounded-full bg-primary px-4 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-                                aria-label={`Read ${card.title}`}
+                                aria-label={`Read Summary of ${card.title}`}
                             >
                                 <BookOpen className="size-4" />
                                 Read Summary
@@ -560,7 +560,7 @@ export const FocusCardView = memo(function FocusCardView({
                                         onToggle={() => {
                                             onToggleSave(card);
                                         }}
-                                        className="focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors touch-manipulation"
+                                        className="touch-target-44 focus-ring inline-flex h-9 w-9 items-center justify-center rounded-full transition-colors touch-manipulation"
                                         savedClassName="bg-primary/10 text-primary"
                                         unsavedClassName="text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                         iconClassName="size-4"
@@ -572,7 +572,7 @@ export const FocusCardView = memo(function FocusCardView({
                                         source="focus_feed"
                                         contentId={card.id}
                                         contentType={card.type}
-                                        className="focus-ring h-9 w-9 rounded-full p-0 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
+                                        className="touch-target-44 focus-ring h-9 w-9 rounded-full p-0 text-muted-foreground hover:bg-secondary/40 hover:text-foreground"
                                     />
                                 </div>
                             </div>
@@ -597,7 +597,7 @@ export const FocusCardView = memo(function FocusCardView({
                                 data-testid="focus-takeaways-opener"
                                 onClick={(event) => onOpenTakeaways(card, event.currentTarget)}
                                 className="focus-ring inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 touch-manipulation"
-                                aria-label={`Preview ${card.title}`}
+                                aria-label={`Preview Takeaways for ${card.title}`}
                             >
                                 <Info className="size-4" />
                                 Preview Takeaways

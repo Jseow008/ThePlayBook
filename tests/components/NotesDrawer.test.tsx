@@ -311,6 +311,33 @@ describe("NotesDrawer", () => {
         }
     });
 
+    it("places the return shortcut in the mobile header while the Notes opener stays floating", async () => {
+        const slot = document.createElement("div");
+        document.body.append(slot);
+        try {
+            onHighlightJump.mockResolvedValueOnce(true);
+            const drawer = (isOpen: boolean) => (
+                <ReaderHeaderSlot.Provider value={slot}>
+                    <NotesDrawer isOpen={isOpen} onOpenChange={onOpenChange} onHighlightJump={onHighlightJump}
+                        highlights={highlights} isLoading={false} hasError={false}
+                        sections={[{ id: "seg-1", title: "Introduction" }]} />
+                </ReaderHeaderSlot.Provider>
+            );
+            const { rerender } = render(drawer(true));
+            fireEvent.click(await screen.findByRole("button", { name: /open passage in introduction/i }));
+            rerender(drawer(false));
+            const back = await screen.findByRole("button", { name: "Back to notes" });
+            expect(slot).toContainElement(back);
+            expect(slot).not.toContainElement(screen.getByRole("button", { name: "Open notes drawer" }));
+            fireEvent.click(back);
+            expect(onOpenChange).toHaveBeenLastCalledWith(true);
+            rerender(drawer(true));
+            expect(slot).toBeEmptyDOMElement();
+        } finally {
+            slot.remove();
+        }
+    });
+
     it("closes More options before the drawer and returns keyboard focus", async () => {
         render(<NotesDrawer isOpen onOpenChange={onOpenChange} onHighlightJump={onHighlightJump}
             highlights={highlights} isLoading={false} hasError={false}

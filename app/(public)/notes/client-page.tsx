@@ -5,6 +5,7 @@ import { useInsights } from "@/hooks/useInsights";
 import { InsightCard, InsightPaging } from "@/components/ai/InsightCards";
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
+import { navigateMenu, useInlineMenu } from "@/components/ui/menu-keyboard";
 import { SavedNoteCopyButton } from "@/components/notes/SavedNoteCopyButton";
 import { NotesTimestamp } from "@/components/notes/NotesTimestamp";
 import { createPortal } from "react-dom";
@@ -20,6 +21,7 @@ import {
     Check,
     ChevronDown,
     Edit3,
+    Ellipsis,
     ExternalLink,
     Filter,
     Highlighter,
@@ -152,32 +154,11 @@ function TypeFilterPills({
     value: ItemTypeFilter;
     onChange: (value: ItemTypeFilter) => void;
 }) {
-    const rowRef = useRef<HTMLDivElement>(null);
-    function reveal(row: HTMLElement, pill: Element) {
-        if (row.scrollWidth <= row.clientWidth) return;
-        // Avoid scrolling the page or moving the sticky header.
-        const bounds = row.getBoundingClientRect();
-        const target = pill.getBoundingClientRect();
-        if (target.right > bounds.right) row.scrollLeft += Math.ceil(target.right - bounds.right);
-        else if (target.left < bounds.left) row.scrollLeft -= Math.ceil(bounds.left - target.left);
-    }
-    useEffect(() => {
-        const row = rowRef.current;
-        const pill = row?.querySelector('[aria-pressed="true"]');
-        if (!row || !pill) return;
-        const update = () => reveal(row, pill);
-        update();
-        window.addEventListener("resize", update);
-        return () => window.removeEventListener("resize", update);
-    }, [value]);
-
     return (
         <div
-            ref={rowRef}
             role="group"
             aria-label="Filter saved items by type"
-            onFocus={({ currentTarget, target }) => reveal(currentTarget, target)}
-            className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="grid grid-cols-6 gap-2 min-[465px]:flex min-[465px]:flex-wrap"
         >
             {TYPE_FILTER_OPTIONS.map((option) => {
                 const isSelected = value === option.value;
@@ -189,7 +170,7 @@ function TypeFilterPills({
                         onClick={() => onChange(option.value)}
                         aria-pressed={isSelected}
                         className={cn(
-                            "inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-xs font-medium transition-colors app-focus-inset",
+                            "col-span-2 inline-flex min-h-11 items-center justify-center rounded-full border px-1.5 text-xs font-medium transition-colors app-focus-inset [overflow-wrap:anywhere] min-[465px]:px-3 lg:min-h-9 [&:nth-last-child(-n+2)]:col-span-3",
                             isSelected
                                 ? "app-choice"
                                 : "border-white/10 bg-card/35 text-foreground/78 hover:bg-card/55 hover:text-foreground"
@@ -289,6 +270,8 @@ function findEndIndex(offsets: number[], target: number) {
 }
 
 interface HighlightListItemProps {
+    inlineActions: boolean;
+    onCancelDelete: () => void;
     item: HighlightWithContent;
     deletePending: boolean;
     isDeleteArmed: boolean;
@@ -299,6 +282,8 @@ interface HighlightListItemProps {
 }
 
 function HighlightListItem({
+    inlineActions,
+    onCancelDelete,
     item,
     deletePending,
     isDeleteArmed,
@@ -308,6 +293,15 @@ function HighlightListItem({
     style,
 }: HighlightListItemProps) {
     const rootRef = useRef<HTMLDivElement | null>(null);
+    const { isOpen, setIsOpen, wrapperRef, triggerRef, onBlur, onTriggerKeyDown } = useInlineMenu();
+    const menuOpen = !inlineActions && isOpen;
+    useEffect(() => {
+        if (inlineActions && isOpen) {
+            if (isDeleteArmed) onCancelDelete();
+            setIsOpen(false);
+        }
+        if (!inlineActions && !isOpen && isDeleteArmed) onCancelDelete();
+    }, [inlineActions, isOpen, isDeleteArmed, onCancelDelete, setIsOpen]);
     const noteText = item.note_body?.trim() || null;
     const itemType = noteText ? "Note" : "Highlight";
     const normalizedColor = normalizeHighlightColor(item.color);
@@ -448,42 +442,64 @@ function HighlightListItem({
                         </div>
                     )}
 
-                    <div className="mx-3 mt-2 flex flex-wrap items-center gap-1 border-t app-divider pt-2 sm:gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1 border-t app-divider pt-2 sm:mx-3 sm:mt-2 sm:gap-1.5">
                         {href && (
                             <Link
                                 href={href}
-                                className="mr-auto inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 py-2 text-sm font-medium text-foreground/90 transition-colors hover:bg-background/40 hover:text-foreground app-focus"
+                                className="mr-auto inline-flex min-h-11 items-center gap-1.5 rounded-md px-1.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-background/40 hover:text-foreground app-focus"
                             >
                                 {item.source_replaced ? "View source" : "Open passage"}
                                 <ExternalLink aria-hidden="true" className="size-4" />
                             </Link>
                         )}
-                        <div className="ml-auto flex items-center gap-1 sm:gap-1.5">
-                            <button
-                                type="button"
-                                onClick={() => onEdit(item)}
-                                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-white/10 bg-card/35 px-2.5 py-1.5 text-[0.72rem] font-medium text-foreground/85 transition-colors hover:bg-card/55 hover:text-foreground app-focus"
-                                aria-label={noteText ? "Edit note" : "Add note"}
-                            >
-                                <Edit3 className="size-3.5" />
-                                <span>{noteText ? "Edit" : "Add"}</span>
-                            </button>
-                            <SavedNoteCopyButton item={item} passageHref={href} />
-                            <button
-                                type="button"
-                                onClick={() => onDelete(item.id, itemType)}
-                                disabled={deletePending}
-                                className={cn(
-                                    "rounded-md p-2 transition-colors focus:outline-none focus:ring-2 focus:ring-primary disabled:cursor-not-allowed disabled:opacity-60",
-                                    isDeleteArmed
-                                        ? "bg-destructive/12 text-destructive hover:bg-destructive/18"
-                                        : "text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                                )}
-                                aria-label={isDeleteArmed ? `Confirm delete ${itemType.toLowerCase()}` : `Delete ${itemType.toLowerCase()}`}
-                                title={isDeleteArmed ? `Click again to delete this ${itemType.toLowerCase()}` : `Delete ${itemType.toLowerCase()}`}
-                            >
-                                {isDeleteArmed ? <X className="size-4" /> : <Trash2 className="size-4" />}
-                            </button>
+                        <button
+                            type="button"
+                            onClick={() => onEdit(item)}
+                            className="ml-auto inline-flex min-h-11 items-center gap-1.5 rounded-full border border-white/10 bg-card/35 px-2.5 text-xs font-medium text-foreground/85 transition-colors hover:bg-card/55 hover:text-foreground app-focus"
+                            aria-label={noteText ? "Edit note" : "Add note"}
+                        >
+                            <Edit3 aria-hidden="true" className="size-3.5" />
+                            <span>{noteText ? "Edit" : "Add"}</span>
+                        </button>
+                        <div className="relative" ref={wrapperRef} onBlur={onBlur}>
+                            {!inlineActions && (
+                                <button type="button" ref={triggerRef} aria-haspopup="menu" aria-expanded={menuOpen}
+                                    aria-label={`More options for ${segmentTitle || item.content_item?.title || "saved passage"}`}
+                                    className="app-focus inline-flex size-11 items-center justify-center rounded-full text-muted-foreground hover:bg-secondary"
+                                    onKeyDown={onTriggerKeyDown} onClick={() => setIsOpen(!isOpen)}>
+                                    <Ellipsis aria-hidden="true" className="size-5" />
+                                </button>
+                            )}
+                            {(inlineActions || menuOpen) && (
+                                <div role={menuOpen ? "menu" : "group"} aria-label="Saved passage actions"
+                                    onKeyDown={menuOpen ? navigateMenu : undefined}
+                                    className={menuOpen
+                                        ? "app-popover absolute bottom-full right-0 z-10 mb-1 grid w-48 rounded-xl border border-border bg-popover p-1 shadow-lg"
+                                        : "flex gap-1"}>
+                                    <SavedNoteCopyButton item={item} passageHref={href} onMenuCopy={menuOpen ? () => {
+                                        setIsOpen(false);
+                                        if (wrapperRef.current?.contains(document.activeElement)) {
+                                            triggerRef.current?.focus({ preventScroll: true });
+                                        }
+                                    } : undefined} />
+                                    <button
+                                        type="button"
+                                        role={menuOpen ? "menuitem" : undefined}
+                                        onClick={() => onDelete(item.id, itemType)}
+                                        disabled={deletePending}
+                                        className={cn(
+                                            "app-focus inline-flex min-h-11 items-center gap-2 rounded-md p-2 text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60",
+                                            menuOpen ? "text-red-400 hover:bg-destructive/10" : "size-11 justify-center text-muted-foreground hover:bg-destructive/10 hover:text-red-400",
+                                            isDeleteArmed && "bg-destructive/12 text-red-400"
+                                        )}
+                                        aria-label={isDeleteArmed ? `Confirm delete ${itemType.toLowerCase()}` : `Delete ${itemType.toLowerCase()}`}
+                                        title={isDeleteArmed ? `Click again to delete this ${itemType.toLowerCase()}` : `Delete ${itemType.toLowerCase()}`}
+                                    >
+                                        {isDeleteArmed ? <X className="size-4" /> : <Trash2 className="size-4" />}
+                                        {menuOpen && (isDeleteArmed ? "Confirm delete" : `Delete ${itemType.toLowerCase()}`)}
+                                    </button>
+                                </div>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -910,6 +926,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
     const [sortBy, setSortBy] = useState<SortDirection>(getValidSortDirection(searchParams.get("sort")));
     const [isAskOpen, setIsAskOpen] = useState(initialAskOpen);
     // Keep this aligned with the lg: sidebar and panel CSS below.
+    const inlineActions = useMediaQuery(VIEWPORT_QUERIES.readerInteractionDesktop);
     const isNotesAskSidebarAvailable = useMediaQuery(VIEWPORT_QUERIES.notesAskSidebarAvailable);
     const [isFilterBarCompact, setIsFilterBarCompact] = useState(false);
     const [isMobileFiltersExpanded, setIsMobileFiltersExpanded] = useState(false);
@@ -1540,11 +1557,11 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
 
     return (
         <div className="min-h-screen bg-background font-sans text-foreground pb-8 lg:pb-24">
-            <main className="mx-auto max-w-7xl px-5 py-8 sm:px-6 sm:py-12">
+            <div className="mx-auto max-w-7xl px-5 py-4 sm:px-6 sm:py-12">
                 {searchParams.get("restart") === "1" && <p role="status" className="mb-4 text-sm text-muted-foreground">This older chat link used a saved selection. Choose your filters and start a new question.</p>}
                 <div className={cn(!isAskOpen && "mx-auto max-w-4xl")}>
-                    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex flex-col gap-3">
+                    <div className="mb-4 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex flex-col gap-1.5 sm:gap-3">
                             <h1 className="text-3xl font-bold text-foreground font-display tracking-tight leading-tight">
                                 Notes
                             </h1>
@@ -1577,8 +1594,8 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                 )}>
                     <div className={cn("min-w-0", !isAskOpen && "lg:mx-auto lg:max-w-4xl lg:w-full")}>
                         <div className={cn(
-                            "-mx-4 -mt-4 bg-background px-4 pt-4 pb-8 lg:hidden",
-                            !focusInsight && "[@media(min-height:501px)]:sticky top-0 z-10",
+                            "-mx-4 -mt-4 bg-background px-4 pt-4 pb-4 sm:pb-8 lg:hidden",
+                            !focusInsight && "[@media(min-height:641px)]:sticky top-0 z-10",
                         )}>
                             <div className="rounded-2xl border border-white/10 bg-background/92 p-3 shadow-[0_18px_36px_-30px_rgba(0,0,0,0.7)] backdrop-blur-sm">
                                 <div className="flex flex-col gap-2.5">
@@ -1591,7 +1608,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                             value={searchQuery}
                                             maxLength={160}
                                             onChange={(event) => setSearchQuery(event.target.value)}
-                                            className="h-10 w-full rounded-xl border app-field bg-card/35 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground app-focus"
+                                            className="h-11 w-full rounded-xl border app-field bg-card/35 pl-9 pr-4 text-sm text-foreground placeholder:text-muted-foreground app-focus"
                                         />
                                     </label>
 
@@ -1990,6 +2007,8 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                                 item={item}
                                                 deletePending={deleteHighlight.isPending}
                                                 isDeleteArmed={armedDeleteId === item.id}
+                                                inlineActions={inlineActions}
+                                                onCancelDelete={() => setArmedDeleteId(null)}
                                                 onEdit={handleOpenEditor}
                                                 onDelete={(id) => {
                                                     void handleDelete(id);
@@ -2016,6 +2035,8 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                                                 item={item}
                                                 deletePending={deleteHighlight.isPending}
                                                 isDeleteArmed={armedDeleteId === item.id}
+                                                inlineActions={inlineActions}
+                                                onCancelDelete={() => setArmedDeleteId(null)}
                                                 onEdit={handleOpenEditor}
                                                 onDelete={(id) => {
                                                     void handleDelete(id);
@@ -2069,7 +2090,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
                         </aside>
                     )}
                 </div>
-            </main>
+            </div>
 
             <NoteEditorOverlay
                 item={noteDraft.ownsTarget ? editingHighlight : null}

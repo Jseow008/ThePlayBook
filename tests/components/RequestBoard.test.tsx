@@ -36,7 +36,7 @@ function completedResponse(duplicate: boolean, title = "Completed request A") {
 
 function enterRequest(title = "Request A", creator = "Creator A", format = "book") {
     fireEvent.change(screen.getByRole("combobox", { name: "Format" }), { target: { value: format } });
-    fireEvent.change(screen.getByPlaceholderText("Paste a URL or type a title by author"), { target: { value: title } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Title or URL" }), { target: { value: title } });
     fireEvent.change(screen.getByPlaceholderText("Optional"), { target: { value: creator } });
 }
 
@@ -57,14 +57,14 @@ describe("RequestBoard sign-in return", () => {
         expect(format).toHaveValue(expected);
         expect(screen.getByRole("option", { name: "Please Select" })).toHaveValue("");
         expect((format as HTMLSelectElement).validity.valid).toBe(Boolean(expected));
-        expect(screen.getByPlaceholderText("Paste a URL or type a title by author")).toHaveValue("Requested source");
+        expect(screen.getByRole("textbox", { name: "Title or URL" })).toHaveValue("Requested source");
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
     it.each(["book", "podcast", "article"])("restores the %s request after sign-in and clears it only after submission", async (format) => {
         const view = render(<RequestBoard />);
         fireEvent.change(screen.getByRole("combobox", { name: "Format" }), { target: { value: format } });
-        fireEvent.change(screen.getByPlaceholderText("Paste a URL or type a title by author"), { target: { value: "A requested book" } });
+        fireEvent.change(screen.getByRole("textbox", { name: "Title or URL" }), { target: { value: "A requested book" } });
         fireEvent.change(screen.getByPlaceholderText("Optional"), { target: { value: "A writer" } });
         fireEvent.click(screen.getByRole("link", { name: "Sign in to submit" }));
 
@@ -84,7 +84,7 @@ describe("RequestBoard sign-in return", () => {
         render(<RequestBoard initialType="video" />);
 
         await waitFor(() => {
-            expect(screen.getByPlaceholderText("Paste a URL or type a title by author")).toHaveValue("A requested book");
+            expect(screen.getByRole("textbox", { name: "Title or URL" })).toHaveValue("A requested book");
         });
         expect(screen.getByPlaceholderText("Optional")).toHaveValue("A writer");
         expect(screen.getByRole("combobox", { name: "Format" })).toHaveValue(format);
@@ -111,7 +111,7 @@ describe("RequestBoard sign-in return", () => {
 
         await act(async () => pending.resolve(completedResponse(duplicate)));
 
-        expect(screen.getByPlaceholderText("Paste a URL or type a title by author")).toHaveValue("");
+        expect(screen.getByRole("textbox", { name: "Title or URL" })).toHaveValue("");
         expect(screen.getByPlaceholderText("Optional")).toHaveValue("");
         expect(screen.getByText("https://example.com/source-a")).toBeInTheDocument();
         expect(screen.getByRole("status")).toHaveTextContent("https://example.com/source-a");
@@ -132,7 +132,7 @@ describe("RequestBoard sign-in return", () => {
 
         await act(async () => pending.resolve(completedResponse(duplicate)));
 
-        expect(screen.getByPlaceholderText("Paste a URL or type a title by author")).toHaveValue("Newer request B — exact text");
+        expect(screen.getByRole("textbox", { name: "Title or URL" })).toHaveValue("Newer request B — exact text");
         expect(screen.getByPlaceholderText("Optional")).toHaveValue("Creator B");
         expect(screen.getByRole("combobox", { name: "Format" })).toHaveValue("video");
         expect(screen.getByText("Request A")).toBeInTheDocument();
@@ -149,13 +149,13 @@ describe("RequestBoard sign-in return", () => {
         render(<RequestBoard />);
         enterRequest();
         fireEvent.click(screen.getByRole("button", { name: "Submit request" }));
-        if (field === "title") fireEvent.change(screen.getByPlaceholderText("Paste a URL or type a title by author"), { target: { value: "Request B" } });
+        if (field === "title") fireEvent.change(screen.getByRole("textbox", { name: "Title or URL" }), { target: { value: "Request B" } });
         if (field === "creator") fireEvent.change(screen.getByPlaceholderText("Optional"), { target: { value: "Creator B" } });
         if (field === "format") fireEvent.change(screen.getByRole("combobox", { name: "Format" }), { target: { value: "video" } });
 
         await act(async () => pending.resolve(completedResponse(false)));
 
-        expect(screen.getByPlaceholderText("Paste a URL or type a title by author")).toHaveValue(field === "title" ? "Request B" : "Request A");
+        expect(screen.getByRole("textbox", { name: "Title or URL" })).toHaveValue(field === "title" ? "Request B" : "Request A");
         expect(screen.getByPlaceholderText("Optional")).toHaveValue(field === "creator" ? "Creator B" : "Creator A");
         expect(screen.getByRole("combobox", { name: "Format" })).toHaveValue(field === "format" ? "video" : "book");
     });
@@ -173,7 +173,7 @@ describe("RequestBoard sign-in return", () => {
             else pending.resolve(new Response(JSON.stringify({ error: { message: "Try again later." } }), { status: failure === "validation" ? 422 : 503 }));
         });
 
-        expect(screen.getByPlaceholderText("Paste a URL or type a title by author")).toHaveValue("Unsent B");
+        expect(screen.getByRole("textbox", { name: "Title or URL" })).toHaveValue("Unsent B");
         expect(screen.getByPlaceholderText("Optional")).toHaveValue("Creator B");
         expect(screen.getByRole("combobox", { name: "Format" })).toHaveValue("video");
         expect(screen.queryByText("Completed request A")).not.toBeInTheDocument();
@@ -185,6 +185,6 @@ describe("RequestBoard sign-in return", () => {
         await screen.findByText("Unsent B");
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ input: "Unsent B", author: "Creator B", content_type: "video" });
-        expect(screen.getByPlaceholderText("Paste a URL or type a title by author")).toHaveValue("");
+        expect(screen.getByRole("textbox", { name: "Title or URL" })).toHaveValue("");
     });
 });
