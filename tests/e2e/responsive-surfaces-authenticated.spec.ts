@@ -1,16 +1,15 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import {
     expectElementContainedInViewport,
     expectFocusedInputVisibleAfterKeyboard,
     expectLocatorCenterNotCovered,
     expectNoDocumentHorizontalScroll,
     expectOverlayCloseRestoresFocusAndScroll,
-    getResponsiveAuthConfig,
     installResponsiveErrorGuard,
-    loginThroughAdminForm,
 } from './helpers/responsive';
+import { test } from './helpers/reader-session';
 
-const authConfig = getResponsiveAuthConfig();
+test.use({ trace: 'off' });
 
 function readPathFromPreviewPath(previewPath: string | null) {
     if (!previewPath) return null;
@@ -56,12 +55,12 @@ function visibleNotesSearchInput(page: Page) {
 }
 
 test.describe('responsive authenticated high-risk surfaces', () => {
-    test.skip(Boolean(authConfig.skipReason), authConfig.skipReason ?? undefined);
+    test.describe.configure({ timeout: 75_000 });
 
-    test('/notes keeps sticky filters and Ask panel reachable', async ({ page }) => {
+    test('/notes keeps sticky filters and Ask panel reachable', async ({ page, reader }) => {
         const guard = installResponsiveErrorGuard(page);
 
-        const response = await loginThroughAdminForm(page, authConfig.email!, authConfig.password!, '/notes');
+        const response = await reader.open('/notes');
         expect(response?.ok() || response?.status() === 304).toBe(true);
         await expect(page.locator('main').first()).toBeVisible({ timeout: 20_000 });
 
@@ -92,11 +91,17 @@ test.describe('responsive authenticated high-risk surfaces', () => {
         guard.assertNoCriticalErrors();
     });
 
-    test('/read notes drawer and audio mini-player remain reachable', async ({ page }) => {
+});
+
+test.describe('responsive authenticated Reader', () => {
+    test.describe.configure({ timeout: 75_000 });
+    test.use({ timedReader: true });
+
+    test('/read notes drawer and audio mini-player remain reachable', async ({ page, reader }) => {
         const guard = installResponsiveErrorGuard(page);
 
-        await loginThroughAdminForm(page, authConfig.email!, authConfig.password!, '/notes');
-        const readPath = await resolveReadPath(page);
+        await reader.open('/notes');
+        const readPath = reader.timedPath ?? await resolveReadPath(page);
         if (!readPath) {
             test.skip(true, 'No readable content path was available; set RESPONSIVE_READ_PATH for this environment.');
             return;
@@ -123,7 +128,72 @@ test.describe('responsive authenticated high-risk surfaces', () => {
         });
 
         const playButton = page.getByRole('button', { name: /^play$/i }).first();
-        if (await playButton.count() > 0) {
+        if (reader.timedPath) {
+            await expect(playButton).toBeVisible();
+            await playButton.click();
+            const miniPlayer = page.getByRole('region', { name: 'Audio mini player' });
+            await expect(miniPlayer).toBeVisible();
+            await expectElementContainedInViewport(miniPlayer, { tolerance: 2 });
+            await expectLocatorCenterNotCovered(notesOpener);
+
+            const first = page.getByRole('button', { name: /01 .*First passage/ });
+            const second = page.getByRole('button', { name: /02 .*Second passage/ });
+            const passage = page.locator('[data-segment-id] p').filter({ hasText: 'First passage begins here.' });
+            await expect(first).toHaveAttribute('aria-expanded', 'true');
+            const actions = page.getByRole('group', { name: 'Passage actions' });
+            const pause = miniPlayer.getByRole('button', { name: 'Pause mini player' });
+            const follow = miniPlayer.getByRole('button', { name: 'Follow', exact: true });
+            // Reproduce a drag from the paragraph into the floating player.
+            // Both the selection and the transport must remain usable.
+            if ((page.viewportSize()?.width ?? 0) < 1024) {
+                await expect(first).toBeInViewport();
+                await expect(passage).toBeInViewport();
+                await passage.click({ position: { x: 24, y: 14 }, trial: true });
+                const dock = (await miniPlayer.boundingBox())!;
+                const body = (await passage.boundingBox())!;
+                const x = body.x + 45;
+                expect(dock.y - 48).toBeGreaterThan(body.y);
+                expect(dock.y + 29).toBeLessThan(body.y + body.height);
+                await page.mouse.move(x, dock.y - 48);
+                await page.mouse.down();
+                await page.mouse.move(x + 83, dock.y + 29, { steps: 8 });
+                await page.mouse.up();
+                await expect(actions).toBeVisible();
+                await expectLocatorCenterNotCovered(pause);
+                await expectLocatorCenterNotCovered(actions.getByRole('button', { name: 'Highlight text' }));
+                await expect.poll(() => passage.evaluate(p => {
+                    const selected = window.getSelection();
+                    return !!selected && !selected.isCollapsed && p.contains(selected.anchorNode) && p.contains(selected.focusNode);
+                })).toBe(true);
+                await page.keyboard.press('Escape');
+                await expect(actions).toBeHidden();
+                await follow.click();
+            }
+            await passage.click({ position: { x: 24, y: 14 } });
+            await expect(actions).toBeVisible();
+            for (const name of ['Highlight text', 'Add note', 'Copy', 'Ask AI']) {
+                await expectLocatorCenterNotCovered(actions.getByRole('button', { name, exact: true }));
+            }
+            // Advance the real media element, leaving the Reader free to react to timeupdate.
+            await page.locator('audio').evaluate((player: HTMLAudioElement) => { player.currentTime = 61; });
+            await expect(second).toHaveAccessibleName(/Playing now/i);
+            await expect(first).toHaveAttribute('aria-expanded', 'true');
+            await expect(actions).toBeVisible();
+            await actions.getByRole('button', { name: 'Add note' }).click();
+            const editor = page.getByRole('dialog', { name: 'Add note' });
+            await expect(editor.locator('blockquote')).toContainText('First passage begins here.');
+            await editor.getByRole('textbox').fill('Keep this passage while listening.');
+            await editor.getByRole('button', { name: 'Save note' }).click();
+            await expect(editor).toBeHidden();
+            await follow.click();
+            await expect(second).toHaveAttribute('aria-expanded', 'true');
+            await notesOpener.click();
+            await page.getByRole('button', { name: 'Open passage in First passage' }).click();
+            await expect(first).toHaveAttribute('aria-expanded', 'true');
+            await expect(page.locator('mark[data-id]').first()).toBeInViewport();
+            await expect(second).toHaveAccessibleName(/Playing now/i);
+            await expectLocatorCenterNotCovered(follow);
+        } else if (await playButton.count() > 0) {
             await playButton.click().catch(() => undefined);
             await page.mouse.wheel(0, 700);
 

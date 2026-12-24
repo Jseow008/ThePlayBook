@@ -55,6 +55,8 @@ export function MobileNoteComposer({
     const [mounted, setMounted] = useState(false);
     const { readerTheme } = useReaderSettings();
     const { height, bottomInset } = useVisualViewportGeometry();
+    const compact = height !== null && height < 360;
+    const short = height !== null && height < 270;
     const [paletteOpen, setPaletteOpen] = useState(false);
     const [optionsOpen, setOptionsOpen] = useState(false);
     const colorButton = useRef<HTMLButtonElement>(null);
@@ -102,8 +104,8 @@ export function MobileNoteComposer({
                 <div ref={dialogRef} role="dialog" aria-modal="true" tabIndex={-1}
                     aria-labelledby="reader-mobile-note-composer-title"
                     className="ph-no-capture pointer-events-auto flex max-h-full w-full flex-col rounded-t-3xl border border-border bg-card px-5 pb-[max(0.75rem,var(--safe-area-bottom))] shadow-2xl sm:max-w-md sm:rounded-3xl">
-                    <div className="mx-auto mt-3 h-1 w-11 shrink-0 rounded-full bg-foreground/25 sm:hidden" />
-                    <div className="flex shrink-0 items-center gap-2 py-1 sm:py-3">
+                    {!compact && <div className="mx-auto mt-3 h-1 w-11 shrink-0 rounded-full bg-foreground/25 sm:hidden" />}
+                    <div className={cn("flex shrink-0 items-center gap-2", !compact && "py-1 sm:py-3")}>
                         <StickyNote className="size-5 text-selection-ink" />
                         <h2 id="reader-mobile-note-composer-title" className="mr-auto text-lg font-semibold">
                             {isExistingNote ? "Edit note" : "Add note"}
@@ -115,7 +117,9 @@ export function MobileNoteComposer({
                     </div>
                     <div className="min-h-0 overflow-y-auto overscroll-contain px-1 pb-1">
                         <blockquote aria-label={sectionTitle} title={context.title}
-                            className={cn("mb-4 max-h-28 overflow-auto border-l-[3px] pl-3 font-serif text-base leading-relaxed wrap-anywhere", colorClasses.border)}>
+                            className={cn("overflow-auto border-l-[3px] pl-3 font-serif text-base leading-relaxed wrap-anywhere", colorClasses.border,
+                                compact ? "mb-2" : "mb-4 max-h-28")}
+                            style={compact ? { maxHeight: Math.max(26, Math.min(78, height - (short ? 184 : 224))) } : undefined}>
                             {context.highlightedText}
                         </blockquote>
                         <textarea
@@ -125,8 +129,10 @@ export function MobileNoteComposer({
                             value={noteValue}
                             onChange={event => onNoteChange(event.target.value)}
                             placeholder="Capture why this passage matters."
-                            className="note-input app-focus block min-h-24 w-full resize-y rounded-xl border border-border bg-background px-3 py-3 text-base leading-6 text-foreground placeholder:text-muted-foreground"
-                            rows={3}
+                            className={cn("note-input app-focus block w-full rounded-xl border border-border bg-background px-3 text-base leading-6 text-foreground placeholder:text-muted-foreground",
+                                compact ? "resize-none" : "min-h-24 resize-y py-3",
+                                compact && (short ? "py-1" : "py-2"))}
+                            rows={short ? 2 : 3}
                         />
                         {paletteOpen && <HighlightColors value={colorValue} disabled={isSaving || !!draftReadOnly}
                             onChange={color => {

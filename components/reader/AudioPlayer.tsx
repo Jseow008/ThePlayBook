@@ -483,6 +483,11 @@ export function AudioPlayer({
                     } as React.CSSProperties}
                     role="region"
                     aria-label="Audio mini player"
+                    onMouseDown={event => {
+                        if ((event.target as Element).closest("button") && document.querySelector("[data-mobile-passage]")) {
+                            event.preventDefault();
+                        }
+                    }}
                 >
                     <div
                         aria-hidden="true"
@@ -501,7 +506,7 @@ export function AudioPlayer({
                                 />
                             </div>
 
-                            <div className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-4 sm:px-5 lg:px-6">
+                            <div className="reader-mini-controls grid grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)] items-center gap-x-2 gap-y-1 px-3 py-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:gap-4 sm:px-5 lg:px-6">
                                 <button
                                     type="button"
                                     onClick={togglePlay}
@@ -511,7 +516,7 @@ export function AudioPlayer({
                                     {isPlaying ? <Pause className="size-4" /> : <Play className="ml-0.5 size-4" />}
                                 </button>
 
-                                <div className="col-span-5 col-start-1 row-start-1 min-w-0 flex-1 pr-12 sm:col-auto sm:row-auto sm:pr-0">
+                                <div className="reader-mini-title col-span-5 col-start-1 row-start-1 min-w-0 flex-1 pr-12 sm:col-auto sm:row-auto sm:pr-0">
                                     <p className="truncate text-xs font-semibold text-foreground" title={miniPlayerLabel}>
                                         {miniPlayerLabel}
                                     </p>
@@ -531,7 +536,7 @@ export function AudioPlayer({
                                     </div>
                                 </div>
 
-                                <div className="contents sm:flex sm:flex-shrink-0 sm:items-center sm:gap-1 sm:self-end">
+                                <div className="reader-mini-options contents sm:flex sm:flex-shrink-0 sm:items-center sm:gap-1 sm:self-end">
                                     <button
                                         type="button"
                                         onClick={dismissMiniPlayer}
@@ -567,6 +572,7 @@ export function AudioPlayer({
                                             <button
                                                 type="button"
                                                 onClick={onResumeAudioFollow}
+                                                data-audio-follow=""
                                                 className="focus-ring col-span-5 col-start-1 row-start-3 justify-self-center inline-flex h-11 items-center justify-center rounded-full border border-border/70 bg-background/60 px-2 py-1.5 text-xs font-semibold text-foreground transition-colors hover:border-primary/30 hover:bg-accent/45 sm:h-auto sm:px-2.5"
                                             >
                                                 Follow

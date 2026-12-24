@@ -1,14 +1,13 @@
-import { expect, test, type Locator, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import {
     expectMobileChromeDoesNotCoverTarget,
     expectMobileHeaderVisibilityAtScrollPositions,
     expectResponsiveRouteHealth,
-    getResponsiveAuthConfig,
     installResponsiveErrorGuard,
-    loginThroughAdminForm,
 } from './helpers/responsive';
+import { test } from './helpers/reader-session';
 
-const authConfig = getResponsiveAuthConfig();
+test.use({ trace: 'off' });
 
 interface AuthenticatedResponsiveRoute {
     chrome: 'immersive' | 'standard';
@@ -30,13 +29,13 @@ const authenticatedResponsiveRoutes: AuthenticatedResponsiveRoute[] = [
 ];
 
 test.describe('responsive authenticated routes', () => {
-    test.skip(Boolean(authConfig.skipReason), authConfig.skipReason ?? undefined);
+    test.describe.configure({ timeout: 75_000 });
 
     for (const route of authenticatedResponsiveRoutes) {
-        test(`${route.path} has no unintended document overflow`, async ({ page }) => {
+        test(`${route.path} has no unintended document overflow`, async ({ page, reader }) => {
             const guard = installResponsiveErrorGuard(page);
 
-            const response = await loginThroughAdminForm(page, authConfig.email!, authConfig.password!, route.path);
+            const response = await reader.open(route.path);
             expect(response?.ok() || response?.status() === 304).toBe(true);
 
             const target = route.target(page);
@@ -57,10 +56,10 @@ test.describe('responsive authenticated routes', () => {
         });
     }
 
-    test('/library/my-list keeps empty-state CTA reachable', async ({ page }) => {
+    test('/library/my-list keeps empty-state CTA reachable', async ({ page, reader }) => {
         const guard = installResponsiveErrorGuard(page);
 
-        const response = await loginThroughAdminForm(page, authConfig.email!, authConfig.password!, '/library/my-list');
+        const response = await reader.open('/library/my-list');
         expect(response?.ok() || response?.status() === 304).toBe(true);
 
         const target = page.getByRole('link', { name: /browse library/i }).or(page.locator('main').first()).first();

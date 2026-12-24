@@ -121,6 +121,8 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
     const [initialAudioTimeSec, setInitialAudioTimeSec] = useState(0);
     const [hasSyncedAudioPosition, setHasSyncedAudioPosition] = useState(false);
     const [isAudioFollowEnabled, setIsAudioFollowEnabled] = useState(true);
+    const [selectingPassage, setSelectingPassage] = useState(false);
+    const clearPassage = useRef<(() => void) | null>(null);
     const [isAudioPlaying, setIsAudioPlaying] = useState(false);
     const [isAudioMiniPlayerVisible, setIsAudioMiniPlayerVisible] = useState(false);
     const [audioMiniPlayerBottomInset, setAudioMiniPlayerBottomInset] = useState(0);
@@ -305,7 +307,25 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             setIsAudioFollowEnabled(true);
         }
     }, [content.audio_url, content.segments, readerEntryKey, segmentIdSet]);
+    // The playhead still records listening progress. Only explicit Follow
+    // can move the accordion again after a passage interaction.
+    const suspendAudioFollow = useCallback(() => {
+        if (!content.audio_url) return;
+        setIsAudioFollowEnabled(false);
+        setSegmentScrollRequest(null);
+    }, [content.audio_url]);
+    const handleSelecting = useCallback((active: boolean) => {
+        if (active) setSegmentScrollRequest(null);
+        setSelectingPassage(active);
+    }, []);
+    const holdCurrentPlayback = hasSyncedAudioPosition || isAudioPlaying ? suspendAudioFollow : undefined;
+    const changeNotesDrawer = useCallback((open: boolean) => {
+        if (open) holdCurrentPlayback?.();
+        setIsNotesDrawerOpen(open);
+    }, [holdCurrentPlayback]);
     const resumeAudioFollow = useCallback(() => {
+        clearPassage.current?.();
+        setSelectingPassage(false);
         setIsAudioFollowEnabled(true);
 
         if (activeNarrationSegmentId) {
@@ -314,7 +334,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
         }
     }, [activeNarrationSegmentId, requestSegmentScroll]);
     const handleAudioPlaybackStarted = useCallback((timeSec: number) => {
-        if (!isAudioFollowEnabled) {
+        if (!isAudioFollowEnabled || selectingPassage) {
             return;
         }
 
@@ -326,7 +346,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
 
         setExpandedSegmentId(segmentId);
         requestSegmentScroll(segmentId, window.scrollY);
-    }, [content.segments, isAudioFollowEnabled, requestSegmentScroll]);
+    }, [content.segments, isAudioFollowEnabled, requestSegmentScroll, selectingPassage]);
 
     // Continue tracking reading activity for analytics without displaying a live timer.
     useReadingTimer(content.id);
@@ -451,6 +471,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             setHasSyncedAudioPosition(false);
             setHasCompletedAudioPlayback(false);
             setIsAudioFollowEnabled(true);
+            setSelectingPassage(false);
             setIsAudioPlaying(false);
             lastPersistedAudioTimeRef.current = null;
             latestAudioStateRef.current = { timeSec: 0, durationSec: 0 };
@@ -980,6 +1001,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
         if (!readingProgressLoaded || destinationId || !passageId || (!isOverviewPassage && !segmentIdSet.has(passageId))) return;
         let cancelled = false;
         let timer: number | undefined;
+        suspendAudioFollow();
         if (!isOverviewPassage) setExpandedSegmentId(passageId);
         const ready = isOverviewPassage ? Promise.resolve() : waitForSegmentExpansion(passageId);
         void ready.then(() => {
@@ -1004,7 +1026,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             window.clearTimeout(timer);
             window.CSS?.highlights?.delete("search-passage");
         };
-    }, [destinationId, isOverviewPassage, passageId, passageMatch, linkedPassage?.anchorStart, readingProgressLoaded, scrollSegmentTopIntoView, waitForSegmentExpansion, segmentIdSet, storageScope]);
+    }, [destinationId, isOverviewPassage, passageId, passageMatch, linkedPassage?.anchorStart, readingProgressLoaded, scrollSegmentTopIntoView, waitForSegmentExpansion, segmentIdSet, storageScope, suspendAudioFollow]);
 
     const handleHighlightJump = useCallback(async (
         highlightId: string,
@@ -1013,6 +1035,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
         const highlight = highlights.find((item) => item.id === highlightId);
         if (!highlight || options.isCurrent?.() === false) return false;
 
+        suspendAudioFollow();
         setActiveHighlightId(highlightId);
         setPopoverHighlightId(null);
         setActiveHighlightPosition(null);
@@ -1067,7 +1090,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             applyHighlightSpotlight(highlightId, marks);
         }
         return marks.length > 0;
-    }, [expandedSegmentId, highlights, scrollSegmentTopIntoView, waitForHighlightMarks, waitForSegmentExpansion]);
+    }, [expandedSegmentId, highlights, scrollSegmentTopIntoView, waitForHighlightMarks, waitForSegmentExpansion, suspendAudioFollow]);
 
     useEffect(() => {
         if (!destinationId || !destination.isSuccess || !destination.data
@@ -1089,6 +1112,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
     useEffect(() => {
         if (
             !isAudioFollowEnabled
+            || selectingPassage
             || !hasSyncedAudioPosition
             || !activeNarrationSegmentId
             || expandedSegmentId === activeNarrationSegmentId
@@ -1099,7 +1123,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
         const initialScrollY = window.scrollY;
         setExpandedSegmentId(activeNarrationSegmentId);
         requestSegmentScroll(activeNarrationSegmentId, initialScrollY);
-    }, [activeNarrationSegmentId, expandedSegmentId, hasSyncedAudioPosition, isAudioFollowEnabled, requestSegmentScroll]);
+    }, [activeNarrationSegmentId, expandedSegmentId, hasSyncedAudioPosition, isAudioFollowEnabled, requestSegmentScroll, selectingPassage]);
 
     useEffect(() => {
         if (!hasSyncedAudioPosition) {
@@ -1309,12 +1333,14 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
                     onSegmentComplete={handleSegmentComplete}
                     onSegmentIncomplete={handleSegmentIncomplete}
                     onFinishReading={handleFinishReading}
+                    onSentenceTap={holdCurrentPlayback}
                     highlights={highlights}
                     expandedSegmentId={expandedSegmentId}
                     onExpandedSegmentChange={handleExpandedSegmentChange}
                     scrollRequest={segmentScrollRequest}
                     activeNarratedSegmentId={activeNarratedSegmentId}
                     onHighlightActivate={(highlightId, position, trigger) => {
+                        holdCurrentPlayback?.();
                         clearPopoverCloseTimeout();
                         highlightTriggerRef.current = trigger;
                         setActiveHighlightId(highlightId);
@@ -1398,6 +1424,9 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             {/* Floating elements — rendered OUTSIDE the content wrapper so position:fixed works correctly */}
             <TextSelectionToolbar
                 key={`selection:${content.id}`}
+                dismissRef={clearPassage}
+                onSelecting={holdCurrentPlayback ? handleSelecting : undefined}
+                onPassageSelected={holdCurrentPlayback}
                 mobile={!isReaderInteractionDesktop}
                 readerTheme={readerTheme}
                 onAsk={askPassage}
@@ -1411,7 +1440,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
                 contentId={content.id}
                 contentTitle={content.title}
                 isOpen={isNotesDrawerOpen}
-                onOpenChange={setIsNotesDrawerOpen}
+                onOpenChange={changeNotesDrawer}
                 highlights={highlights}
                 isLoading={highlightsLoading}
                 hasError={Boolean(highlightsError)}

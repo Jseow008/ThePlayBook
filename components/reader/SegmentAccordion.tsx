@@ -212,6 +212,7 @@ interface SegmentAccordionProps {
     onSegmentComplete?: (segmentId: string, index: number) => void;
     onSegmentIncomplete?: (segmentId: string, index: number) => void;
     onFinishReading?: () => void;
+    onSentenceTap?: () => void;
     highlights?: HighlightWithContent[];
     onHighlightActivate?: (highlightId: string, position: HighlightPosition, trigger: HTMLElement) => void;
     onHighlightPreview?: (highlightId: string, position: HighlightPosition) => void;
@@ -235,6 +236,7 @@ export function SegmentAccordion({
     onSegmentComplete,
     onSegmentIncomplete,
     onFinishReading,
+    onSentenceTap,
     highlights = [],
     onHighlightActivate,
     onHighlightPreview,
@@ -465,12 +467,16 @@ export function SegmentAccordion({
         const cancel = () => window.clearTimeout(pendingTap.current);
         document.addEventListener("pointerdown", cancel);
         document.addEventListener("keydown", cancel);
-        window.addEventListener("scroll", cancel, { passive: true });
+        // Showing Follow can shift the page above the passage. Browser scroll
+        // anchoring during the double-click delay is not a user gesture.
+        window.addEventListener("wheel", cancel, { passive: true });
+        window.addEventListener("touchmove", cancel, { passive: true });
         return () => {
             cancel();
             document.removeEventListener("pointerdown", cancel);
             document.removeEventListener("keydown", cancel);
-            window.removeEventListener("scroll", cancel);
+            window.removeEventListener("wheel", cancel);
+            window.removeEventListener("touchmove", cancel);
         };
     }, [currentExpandedId]);
 
@@ -483,6 +489,7 @@ export function SegmentAccordion({
             !window.getSelection()?.isCollapsed) return;
         const range = tappedSentence(event.nativeEvent);
         if (!range) return;
+        onSentenceTap?.();
         // Leave time for double-click word selection.
         pendingTap.current = window.setTimeout(() => {
             const selection = window.getSelection();

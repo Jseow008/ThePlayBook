@@ -2,7 +2,7 @@
 
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import {
     HighlightConflictError,
@@ -22,6 +22,9 @@ import { OVERLAY_LAYER_CLASS } from "@/lib/overlay-layers";
 import type { HighlightColor } from "@/lib/highlight-utils";
 
 interface TextSelectionToolbarProps {
+    dismissRef?: Ref<() => void>;
+    onSelecting?: (active: boolean) => void;
+    onPassageSelected?: () => void;
     onAsk?: AskPassage;
     contentRevision?: string | null;
     contentItemId: string;
@@ -35,6 +38,9 @@ interface TextSelectionToolbarProps {
 }
 
 export function TextSelectionToolbar({
+    dismissRef,
+    onSelecting,
+    onPassageSelected,
     contentRevision,
     contentItemId,
     contentTitle = "",
@@ -50,7 +56,9 @@ export function TextSelectionToolbar({
     const updateHighlight = useUpdateHighlight();
     const [savedId, setSavedId] = useState<string | null>(null);
     const [savedColor, setSavedColor] = useState<HighlightColor>("yellow");
-    const { selection: selectionInfo, clear } = useReaderSelection(isComposerOpen || createHighlight.isPending || !!savedId);
+    const { selection: selectionInfo, clear } = useReaderSelection(
+        isComposerOpen || createHighlight.isPending || !!savedId, onSelecting, onPassageSelected
+    );
     const noteDraft = useNoteDraft(!isComposerOpen || !selectionInfo ? null : savedId ? {
         id: savedId, note_body: null, color: savedColor, updated_at: null,
     } : {
@@ -102,6 +110,7 @@ export function TextSelectionToolbar({
         setSavedId(null);
         setIsComposerOpen(false);
     };
+    useImperativeHandle(dismissRef, () => clearSelectionState);
 
     const offerHighlightReplacement = (
         error: HighlightConflictError,
