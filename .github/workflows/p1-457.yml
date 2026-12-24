@@ -1,4 +1,4 @@
-name: P1 browser rehearsal for PR 457
+name: Offline signed-in verification for PR 457
 on:
   push:
     branches: ['codex/verify-phase7-457-a85b47c1']
