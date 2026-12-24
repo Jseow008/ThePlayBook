@@ -70,7 +70,7 @@ test.describe('responsive authenticated high-risk surfaces', () => {
 
         const viewport = page.viewportSize();
         if (viewport && viewport.width >= 1024) {
-            const opener = page.getByRole('button', { name: /ask these notes/i });
+            const opener = page.getByRole('button', { name: /^(ask these notes|close notes AI)$/i });
             const panel = page.getByTestId('notes-ask-sidebar-panel');
 
             await expectOverlayCloseRestoresFocusAndScroll(page, {
@@ -80,10 +80,11 @@ test.describe('responsive authenticated high-risk surfaces', () => {
                     await opener.click();
                 },
                 close: async () => {
-                    await page.getByLabel('Close notes AI panel').click();
+                    await page.getByRole('button', { name: 'Close notes AI', exact: true }).click();
                 },
                 assertClosed: async () => {
                     await expect(panel).toHaveCount(0);
+                    await expect(opener).toBeFocused();
                 },
             });
         }
@@ -112,6 +113,7 @@ test.describe('responsive authenticated Reader', () => {
 
         const notesOpener = page.getByLabel('Open notes drawer');
         const drawer = page.getByTestId('reader-notes-drawer');
+        await expect(notesOpener).toBeVisible({ timeout: 20_000 });
         await expectOverlayCloseRestoresFocusAndScroll(page, {
             opener: notesOpener,
             overlay: drawer,
@@ -124,6 +126,7 @@ test.describe('responsive authenticated Reader', () => {
             },
             assertClosed: async () => {
                 await expect(drawer).toHaveAttribute('data-state', 'closed', { timeout: 20_000 });
+                await expect(notesOpener).toBeFocused();
             },
         });
 
@@ -174,9 +177,11 @@ test.describe('responsive authenticated Reader', () => {
             for (const name of ['Highlight text', 'Add note', 'Copy', 'Ask AI']) {
                 await expectLocatorCenterNotCovered(actions.getByRole('button', { name, exact: true }));
             }
-            // Advance the real media element, leaving the Reader free to react to timeupdate.
-            await page.locator('audio').evaluate((player: HTMLAudioElement) => { player.currentTime = 61; });
-            await expect(second).toHaveAccessibleName(/Playing now/i);
+            // Cross the 15-second boundary with normal playback. An intercepted
+            // WAV response may not support seeking to an unbuffered offset.
+            await expect(first).toHaveAccessibleName(/Playing now/i);
+            await expect(second).toHaveAccessibleName(/Playing now/i, { timeout: 22_000 });
+            await expect(pause).toBeVisible();
             await expect(first).toHaveAttribute('aria-expanded', 'true');
             await expect(actions).toBeVisible();
             await actions.getByRole('button', { name: 'Add note' }).click();

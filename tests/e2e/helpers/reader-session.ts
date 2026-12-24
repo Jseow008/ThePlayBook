@@ -55,7 +55,7 @@ export const test = base.extend<{ reader: ReaderSession, timedReader: boolean }>
                 }).throwOnError();
                 await admin.from('segment').insert(['First passage', 'Second passage'].map((title, index) => ({
                     id: randomUUID(), item_id: contentId, order_index: index, title,
-                    start_time_sec: index * 60, end_time_sec: (index + 1) * 60,
+                    start_time_sec: index === 0 ? 0 : 15, end_time_sec: index === 0 ? 15 : 120,
                     markdown_body: `${title} begins here. ` + 'Read and listen to the next idea without losing your place. '.repeat(40),
                 }))).throwOnError();
                 const data = silentWave();
