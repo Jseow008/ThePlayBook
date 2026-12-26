@@ -75,6 +75,23 @@ describe("useOverlayInteractions", () => {
         expect(last).toHaveFocus();
     });
 
+    it("does not steal focus from a control used before the first animation frame", () => {
+        let runFrame!: FrameRequestCallback;
+        const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation(callback => {
+            runFrame = callback;
+            return 1;
+        });
+        try {
+            render(<TestOverlay label="Notes" open onEscape={vi.fn()} />);
+            const action = screen.getByRole("button", { name: "Last Notes" });
+            action.focus();
+            runFrame(16);
+            expect(action).toHaveFocus();
+        } finally {
+            frame.mockRestore();
+        }
+    });
+
     it("can focus the initial target without scrolling the page", async () => {
         const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
 

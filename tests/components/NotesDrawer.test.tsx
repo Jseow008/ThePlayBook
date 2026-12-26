@@ -343,6 +343,7 @@ describe("NotesDrawer", () => {
             highlights={highlights} isLoading={false} hasError={false}
             sections={[{ id: "seg-1", title: "Introduction" }]} />);
         const options = await screen.findByRole("button", { name: /more options for introduction/i });
+        options.focus();
         fireEvent.click(options);
         const remove = await screen.findByRole("button", { name: /delete note from introduction/i });
         remove.focus();
