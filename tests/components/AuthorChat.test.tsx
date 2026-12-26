@@ -283,6 +283,22 @@ describe("AuthorChat", () => {
         expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
     });
 
+    it("retains the full question when a short landscape editor makes room for typing", async () => {
+        vi.stubGlobal("visualViewport", {
+            height: 200, offsetTop: 0, scale: 1,
+            addEventListener: vi.fn(), removeEventListener: vi.fn(),
+        });
+        const passage = { segmentId: "seg", text: "Rest helps.", anchorStart: 0, anchorEnd: 11 };
+        render(<AuthorChat {...defaultProps} passage={passage} />);
+        fireEvent.click(await screen.findByRole("button", { name: "Apply this" }));
+        const input = screen.getByRole("textbox");
+        expect(input).toHaveValue("How could I apply this idea?");
+        expect(screen.queryByRole("button", { name: "Apply this" })).not.toBeInTheDocument();
+        expect(screen.getByRole("blockquote")).toHaveTextContent(passage.text);
+        fireEvent.change(input, { target: { value: "" } });
+        expect(screen.getByRole("button", { name: "Explain this" })).toBeVisible();
+    });
+
     it("keeps passage suggestions editable and waits for Send", async () => {
         const sendMessage = vi.fn();
         vi.mocked(useChat).mockReturnValue({ messages: [], sendMessage, status: "ready" } as unknown as ReturnType<typeof useChat>);

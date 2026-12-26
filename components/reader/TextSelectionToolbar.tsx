@@ -2,7 +2,7 @@
 
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
 import { createPortal } from "react-dom";
 import {
     HighlightConflictError,
@@ -22,6 +22,9 @@ import { OVERLAY_LAYER_CLASS } from "@/lib/overlay-layers";
 import type { HighlightColor } from "@/lib/highlight-utils";
 
 interface TextSelectionToolbarProps {
+    dismissRef?: Ref<() => void>;
+    onSelecting?: (active: boolean) => void;
+    onPassageSelected?: () => void;
     onAsk?: AskPassage;
     contentRevision?: string | null;
     contentItemId: string;
@@ -35,6 +38,9 @@ interface TextSelectionToolbarProps {
 }
 
 export function TextSelectionToolbar({
+    dismissRef,
+    onSelecting,
+    onPassageSelected,
     contentRevision,
     contentItemId,
     contentTitle = "",
@@ -46,11 +52,16 @@ export function TextSelectionToolbar({
     const landscapePhone = useMediaQuery("(max-width: 1023px) and (max-height: 500px)");
     const mobile = narrow || landscapePhone;
     const [isComposerOpen, setIsComposerOpen] = useState(false);
+    const [saveError, setSaveError] = useState<Error | null>(null);
+    const [checkingReplacement, setCheckingReplacement] = useState(false);
     const createHighlight = useCreateHighlight();
     const updateHighlight = useUpdateHighlight();
+    const pending = checkingReplacement || createHighlight.isPending || updateHighlight.isPending;
     const [savedId, setSavedId] = useState<string | null>(null);
     const [savedColor, setSavedColor] = useState<HighlightColor>("yellow");
-    const { selection: selectionInfo, clear } = useReaderSelection(isComposerOpen || createHighlight.isPending || !!savedId);
+    const { selection: selectionInfo, clear } = useReaderSelection(
+        isComposerOpen || createHighlight.isPending || !!savedId, onSelecting, onPassageSelected
+    );
     const noteDraft = useNoteDraft(!isComposerOpen || !selectionInfo ? null : savedId ? {
         id: savedId, note_body: null, color: savedColor, updated_at: null,
     } : {
@@ -58,6 +69,10 @@ export function TextSelectionToolbar({
         isNew: true, note_body: null, color: savedColor, updated_at: null,
     });
     const { note: draftNote, color: draftColor, setNote: setDraftNote, setColor: setDraftColor } = noteDraft;
+
+    useEffect(() => {
+        setSaveError(null);
+    }, [isComposerOpen, selectionInfo, contentItemId, contentRevision, savedId, noteDraft.owner, noteDraft.conflict]);
 
     const toolbar = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {
@@ -102,40 +117,36 @@ export function TextSelectionToolbar({
         setSavedId(null);
         setIsComposerOpen(false);
     };
+    useImperativeHandle(dismissRef, () => clearSelectionState);
 
-    const offerHighlightReplacement = (
+    const replaceHighlight = async (
         error: HighlightConflictError,
         selected: SelectionInfo,
-        updates?: { note_body?: string | null; color?: string }
+        updates?: { note_body: string; color: HighlightColor }
     ) => {
-        toast.warning("This selection overlaps an existing highlight", {
-            description: "Replace the existing passage with this selection?",
-            action: {
-                label: "Replace",
-                onClick: () => {
-                    void (async () => {
-                        try {
-                            const current = updates?.note_body !== undefined
-                                ? await loadHighlightForUpdate(error.details.existingHighlightId) : null;
-                            if (current?.note_body && !window.confirm("This passage already has a saved note. Replace it with your unfinished edits?")) return;
-                            await updateHighlight.mutateAsync({
-                                ...(current ? { expected: current, expected_user_id: noteDraft.owner } : {}),
-                                id: error.details.existingHighlightId,
-                                highlighted_text: selected.text,
-                                anchor_start: selected.anchorStart,
-                                anchor_end: selected.anchorEnd,
-                                ...updates,
-                            });
-                            noteDraft.discard();
-                            toast.success("Highlight replaced");
-                            clearSelectionState();
-                        } catch (replacementError: any) {
-                            toast.error(replacementError.message || "Failed to replace highlight");
-                        }
-                    })();
-                },
-            },
-        });
+        if (updates && pending) return;
+        if (updates) setCheckingReplacement(true);
+        try {
+            const current = updates ? await loadHighlightForUpdate(error.details.existingHighlightId) : null;
+            if (current?.note_body && !window.confirm("This passage already has a saved note. Replace it with your unfinished edits?")) return;
+            await updateHighlight.mutateAsync({
+                ...(current ? { expected: current, expected_user_id: noteDraft.owner } : {}),
+                id: error.details.existingHighlightId,
+                highlighted_text: selected.text,
+                anchor_start: selected.anchorStart,
+                anchor_end: selected.anchorEnd,
+                ...updates,
+            });
+            noteDraft.discard();
+            toast.success("Highlight replaced");
+            clearSelectionState();
+        } catch (replacementError) {
+            const failure = replacementError instanceof Error ? replacementError : new Error("Failed to replace highlight");
+            if (updates) setSaveError(failure);
+            else toast.error(failure.message);
+        } finally {
+            if (updates) setCheckingReplacement(false);
+        }
     };
 
     const handleSaveHighlight = async () => {
@@ -167,7 +178,10 @@ export function TextSelectionToolbar({
             }
         } catch (error: any) {
             if (error instanceof HighlightConflictError) {
-                offerHighlightReplacement(error, selected);
+                toast.warning("This selection overlaps an existing highlight", {
+                    description: "Replace the existing passage with this selection?",
+                    action: { label: "Replace", onClick: () => { void replaceHighlight(error, selected); } },
+                });
                 return;
             }
 
@@ -186,7 +200,7 @@ export function TextSelectionToolbar({
     };
 
     const handleCloseComposer = () => {
-        if (createHighlight.isPending || updateHighlight.isPending) {
+        if (pending) {
             return;
         }
 
@@ -194,12 +208,13 @@ export function TextSelectionToolbar({
     };
 
     const handleSaveNote = async () => {
-        if (!selectionInfo || !draftNote.trim() || !noteDraft.ready) {
+        if (pending || !selectionInfo || !draftNote.trim() || !noteDraft.ready) {
             return;
         }
 
         const selected = selectionInfo;
         const trimmedNote = draftNote.trim();
+        setSaveError(null);
 
         try {
             if (savedId) {
@@ -220,38 +235,38 @@ export function TextSelectionToolbar({
                     anchor_end: selected.anchorEnd,
                 });
 
+                // POST checks the exact range before inserting. A previous save may
+                // have committed even if its response never reached this tab.
                 if (result.disposition === "existing") {
-                    if (result.highlight.note_body && !window.confirm("This passage already has a saved note. Replace it with your unfinished edits?")) return;
-                    await updateHighlight.mutateAsync({
-                        expected: result.highlight, expected_user_id: noteDraft.owner,
-                        id: result.highlight.id,
-                        note_body: trimmedNote,
-                        color: draftColor,
-                    });
+                    const row = result.highlight;
+                    if (row.user_id !== noteDraft.owner || row.content_item_id !== contentItemId
+                        || row.content_revision !== (contentRevision ?? null) || row.segment_id !== selected.segmentId
+                        || row.highlighted_text !== selected.text || row.anchor_start !== selected.anchorStart
+                        || row.anchor_end !== selected.anchorEnd) {
+                        setSaveError(new Error("The saved passage differs. Reopen it to review."));
+                        return;
+                    }
+                    if (row.note_body !== trimmedNote || row.color !== draftColor) {
+                        if (row.note_body && !window.confirm("This passage already has a saved note. Replace it with your unfinished edits?")) return;
+                        await updateHighlight.mutateAsync({
+                            expected: row, expected_user_id: noteDraft.owner,
+                            id: row.id, note_body: trimmedNote, color: draftColor,
+                        });
+                    }
                 }
-
             }
             rememberHighlightColor(draftColor, noteDraft.owner);
             noteDraft.discard();
             toast.success("Highlight & note saved", { position: "top-center" });
             clearSelectionState();
-        } catch (error: any) {
-            if (error instanceof HighlightConflictError) {
-                offerHighlightReplacement(error, selected, {
-                    note_body: trimmedNote,
-                    color: draftColor,
-                });
-                return;
-            }
-
-            toast.error(error.message || "Failed to save note");
+        } catch (error) {
+            setSaveError(error instanceof Error ? error : new Error("Could not confirm save."));
             if (savedId) noteDraft.refresh();
         }
     };
 
     if (!selectionInfo) return null;
 
-    const pending = createHighlight.isPending || updateHighlight.isPending;
     const actions = (
         <ReaderSelectionActions passage={selectionInfo} mobile={mobile} pending={pending}
             savedId={savedId} savedColor={savedColor} onColor={color => {
@@ -263,6 +278,23 @@ export function TextSelectionToolbar({
     );
 
     if (isComposerOpen) {
+        // The modal makes background toasts inert. Keep failures and actions
+        // inside it without covering draft recovery or account-change controls.
+        let status = noteDraft.owner ? <NoteDraftStatus draft={noteDraft} compact /> :
+            <p role="status" className="text-xs text-muted-foreground">Sign in to save notes.</p>;
+        if (saveError && noteDraft.ready && !pending) {
+            status = <div role="alert" className="app-message text-xs">
+                {saveError instanceof HighlightConflictError ? <>
+                    Overlaps a highlight.{" "}
+                    <button type="button" className="app-focus underline" disabled={!draftNote.trim()}
+                        onClick={() => void replaceHighlight(saveError, selectionInfo, { note_body: draftNote.trim(), color: draftColor })}>
+                        Replace highlight
+                    </button>
+                </> : <>
+                    {saveError instanceof TypeError || saveError instanceof SyntaxError ? "Could not confirm save. Try again." : saveError.message} Draft kept.
+                </>}
+            </div>;
+        }
         return (
             <MobileNoteComposer
                 context={composerContext}
@@ -273,8 +305,7 @@ export function TextSelectionToolbar({
                 isSaving={pending}
                 onClose={handleCloseComposer}
                 onCancel={() => { noteDraft.discard(); handleCloseComposer(); }}
-                draftStatus={noteDraft.owner ? <NoteDraftStatus draft={noteDraft} compact /> :
-                    <p role="status" className="text-xs text-muted-foreground">Sign in to save notes.</p>}
+                draftStatus={status}
                 draftReadOnly={!noteDraft.ready}
                 onNoteChange={setDraftNote}
                 onColorChange={setDraftColor}
