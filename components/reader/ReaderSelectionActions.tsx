@@ -68,6 +68,7 @@ export function ReaderSelectionActions({ passage, mobile, pending, savedId, save
     useEffect(() => {
         if (!savedId) return;
         function dismiss(e: PointerEvent) {
+            if ((e.target as Element)?.closest?.(".reader-audio-mini-dock")) return;
             if (!ref.current?.contains(e.target as Node)) onClose();
         }
         function escape(e: KeyboardEvent) {

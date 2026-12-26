@@ -1,3 +1,17 @@
+## 2026-12-24 | Phase 7.4 mobile Reader review
+
+Local worktree `netflux-reader-74`, branch `codex/reader-audio-interactions`, implementation `e9dcb184` based on `18bb83dd`. No push, PR, production writes, deployment or live AI calls. The separate saved-passage worktree is unchanged.
+
+Selecting prose, activating a highlight or opening a saved passage during narration suspends automatic navigation. Audio and listening progress continue. Follow returns to the current section. Dragging into the player keeps the range in the article. Four passage actions appear above compact playback controls. The note and Ask AI editors use the available viewport height. The first tap now survives browser scroll anchoring when Follow appears.
+
+The local comparison contains 45 pairs in Netflux-Phase-7.4-Mobile.html and a summary in Netflux-Phase-7.4-Mobile.jpg. Verified all five interactions at 320 × 568, 360 × 800, 375 × 667, 390 × 844, 412 × 915, 430 × 932, 667 × 375, 844 × 390 and 932 × 430, plus a desktop selection check at 1440 × 900. A local test note survived reload and reopened on the original sentence. Fully completed articles still restart at the beginning. The test used local account fixtures, a silent timed track and simulated keyboard space. A disconnect interrupted the baseline captures. After reconnecting, verified the source files and completed the remaining eight pairs.
+
+Local results were 3,218 tests passed, 328 skipped and zero failed. TypeScript, targeted ESLint and whitespace checks passed. Initial source review checks flagged ReaderView and AuthorChat. Reviewed the two changes and updated their pinned digests. Historical evidence, AI prompts and providers are unchanged. Dependencies came from the existing linked installation, including parse5 7.3.0 instead of the locked 8.1.1.
+
+The two authenticated browser specifications list 30 cases, including selection across the player edge and a playback boundary, saving a note and opening its passage. Docker socket access was denied, so the disposable database tests have not run here. Verify physical touch selection, native keyboards and screen reader behaviour separately.
+
+Next, wait for visual approval before publishing to GitHub. Then check scope against updated main and run clean-install CI with disposable local Supabase. Confirm the signed-in responsive cases actually run and complete the required P1 release checks. Keep live AI verification deferred to the consolidated review.
+
 ## 2026-12-22 | Phase 7.1 to 7.3 production verification
 
 Verified production main 04056af3 on www.netflux.blog. In signed-in Chrome, Requests cleared the navigation, all five Notes filters worked, and More supported arrow keys and Escape. Matching passages opened with a 44px Back to notes action in the mobile header and desktop margin. The desktop shortcut expired after about eight seconds. Partial and completed reading progress survived reload. Checked draft validation and cleared the test draft. No production note or highlight was created. Changed or ambiguous excerpts can fail exact passage lookup. Keep the saved text and avoid guessing a new position.

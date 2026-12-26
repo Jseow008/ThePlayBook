@@ -1083,6 +1083,51 @@ mark[data-highlight-spotlight="true"] {
   bottom: max(0.75rem, var(--safe-area-bottom));
 }
 
+/* Keyboard changes can shrink the visual viewport without resizing the page. */
+.reader-compact-chat {
+  .author-chat-header {
+    padding-block: 0.125rem;
+  }
+
+  .author-chat-main-content {
+    padding-block: 0.25rem;
+  }
+
+  blockquote {
+    max-height: 3.25rem;
+    margin-bottom: 0.375rem;
+  }
+
+  .author-chat-composer-shell {
+    padding: 0.25rem 0.5rem max(0.25rem, var(--safe-area-bottom));
+  }
+
+  .author-chat-composer-shell > div > div {
+    padding: 0 0.5rem 0.25rem;
+  }
+
+  textarea {
+    max-height: 3.5rem;
+    padding-block: 0.5rem;
+  }
+}
+
+.reader-short-chat {
+  .author-chat-persona-meta,
+  .author-chat-disclaimer {
+    display: none;
+  }
+
+  blockquote {
+    max-height: 1.625rem;
+  }
+
+  textarea {
+    min-height: 2.75rem;
+    max-height: 3rem;
+  }
+}
+
 /* Reader audio dock: keep its lower edge opaque beneath iOS browser chrome. */
 .reader-audio-mini-dock {
   padding-bottom: max(
@@ -1675,8 +1720,60 @@ mark[data-highlight-spotlight="true"] {
   text-decoration-color: var(--selection-ink);
 }
 
-/* The temporary passage bar gets the bottom edge while it is open. */
-body:has([data-mobile-passage]) :is(.reader-audio-mini-dock, .notes-button-bounds),
+/* A drag started in prose must land in the text beneath a floating control.
+   A gesture starting on the player itself still operates the player. */
+.reader-audio-mini-dock {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+body:has([data-reader-selecting]) :is(.reader-audio-mini-dock, .notes-button-bounds, .notes-button-bounds *) {
+  pointer-events: none;
+}
+
+body:has([data-mobile-passage]) .notes-button-bounds,
 body:has([data-selection-controls]) [data-back-to-notes] {
   visibility: hidden;
+}
+
+/* Leave a single transport row available under the four passage actions. */
+body:has([data-mobile-passage]) .reader-audio-mini-dock {
+  width: 100%;
+  padding: 0 0.75rem max(0.75rem, var(--safe-area-bottom));
+  background: transparent;
+
+  .reader-mini-controls {
+    display: flex;
+    gap: 0.625rem;
+    padding: 0.25rem 0.5rem;
+  }
+
+  .reader-mini-controls > button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .reader-mini-title {
+    padding: 0;
+  }
+
+  .reader-mini-title input,
+  .reader-mini-options > button {
+    display: none;
+  }
+
+  .reader-mini-options {
+    display: contents;
+  }
+
+  [data-audio-follow] {
+    height: 2.75rem;
+    padding-inline: 0.875rem;
+    color: var(--selection-ink);
+  }
+}
+
+body:has(.reader-audio-mini-dock) [data-mobile-passage] {
+  bottom: 3.5rem;
+  padding-bottom: max(1.25rem, calc(var(--safe-area-bottom) + 0.5rem));
 }

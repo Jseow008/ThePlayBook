@@ -225,7 +225,11 @@ vi.mock('@/components/reader/HighlightPopover', () => ({
 }));
 
 vi.mock('@/components/reader/TextSelectionToolbar', () => ({
-    TextSelectionToolbar: () => <div data-testid="mock-text-toolbar" />
+    TextSelectionToolbar: (props: { onSelecting?: (value: boolean) => void, onPassageSelected?: () => void }) =>
+        <div data-testid="mock-text-toolbar"
+            onPointerDown={() => props.onSelecting?.(true)}
+            onPointerCancel={() => props.onSelecting?.(false)}
+            onPointerUp={() => { props.onPassageSelected?.(); props.onSelecting?.(false); }} />
 }));
 
 vi.mock('@/components/reader/MobileSelectionActions', () => ({
@@ -1752,6 +1756,57 @@ describe('ReaderView', () => {
         await waitFor(() => {
             expect(screen.getByTestId('mock-active-audio-segment')).toHaveTextContent('none');
         });
+    });
+
+    const timedPassages = {
+        ...mockContent, audio_url: 'https://example.com/audio.mp3',
+        segments: [0, 1, 2].map(i => ({
+            ...mockContent.segments[0], id: 'seg-' + (i + 1), order_index: i, start_time_sec: i * 30, end_time_sec: (i + 1) * 30,
+        })),
+    };
+
+    it('holds a selection across a boundary while listening progress advances until explicit Follow', () => {
+        render(<ReaderView content={timedPassages} />);
+        fireEvent.click(screen.getByTestId('sync-audio-seg-1'));
+        const toolbar = screen.getByTestId('mock-text-toolbar');
+        fireEvent.pointerDown(toolbar);
+        fireEvent.click(screen.getByTestId('sync-audio-seg-2'));
+        expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('seg-1');
+        fireEvent.pointerUp(toolbar);
+        fireEvent.click(screen.getByTestId('sync-audio-seg-3'));
+        expect(screen.getByTestId('mock-active-audio-segment')).toHaveTextContent('seg-3');
+        expect(segmentAccordionSpy.mock.lastCall?.[0].completedSegments.has('seg-2')).toBe(true);
+        expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('seg-1');
+        expect(segmentAccordionSpy.mock.lastCall?.[0].scrollRequest).toBeNull();
+        fireEvent.click(screen.getByTestId('resume-audio-follow'));
+        expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('seg-3');
+    });
+
+    it('continues following after a cancelled pointer gesture with no selection', () => {
+        render(<ReaderView content={timedPassages} />);
+        fireEvent.click(screen.getByTestId('sync-audio-seg-1'));
+        const toolbar = screen.getByTestId('mock-text-toolbar');
+        fireEvent.pointerDown(toolbar);
+        fireEvent.pointerCancel(toolbar);
+        fireEvent.click(screen.getByTestId('sync-audio-seg-2'));
+        expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('seg-2');
+        expect(readerHeroHeaderSpy.mock.lastCall?.[0].showResumeAudioFollow).toBe(false);
+    });
+
+    it('keeps the drawer destination expanded while narration continues elsewhere', async () => {
+        highlightsState.value = [{
+            id: 'h1', user_id: 'user-1', content_item_id: mockContent.id, segment_id: 'seg-1',
+            highlighted_text: 'Body 1', note_body: 'Thought', color: 'blue', anchor_start: 0, anchor_end: 6,
+            created_at: null, updated_at: null, content_item: null, segment: null,
+        }];
+        render(<ReaderView content={timedPassages} />);
+        fireEvent.click(screen.getByTestId('sync-audio-seg-2'));
+        let jump: Promise<boolean> | undefined;
+        act(() => { jump = notesDrawerSpy.mock.lastCall?.[0].onHighlightJump('h1'); });
+        await act(async () => { expect(await jump).toBe(true); });
+        fireEvent.click(screen.getByTestId('sync-audio-seg-3'));
+        expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('seg-1');
+        expect(readerHeroHeaderSpy.mock.lastCall?.[0].showResumeAudioFollow).toBe(true);
     });
 
     it('requests accordion-managed scroll while follow audio is enabled', async () => {

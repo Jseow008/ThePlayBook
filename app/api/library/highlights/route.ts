@@ -133,8 +133,8 @@ const CreateHighlightSchema = z.object({
 export async function POST(request: NextRequest) {
     const requestId = getRequestId();
 
-    // 1. Rate Limiting: 30 requests per minute
-    const rl = await rateLimit(request, { limit: 30, windowMs: 60_000 });
+    // The default bucket is shared by path. Listing highlights must not exhaust saves.
+    const rl = await rateLimit(request, { limit: 30, windowMs: 60_000, key: "create" });
     if (!rl.success) {
         return NextResponse.json(
             { error: { code: "RATE_LIMITED", message: "Too many requests." } },
@@ -300,8 +300,7 @@ export async function POST(request: NextRequest) {
 export async function GET(request: NextRequest) {
     const requestId = getRequestId();
 
-    // 1. Rate Limiting: 50 requests per minute
-    const rl = await rateLimit(request, { limit: 50, windowMs: 60_000 });
+    const rl = await rateLimit(request, { limit: 50, windowMs: 60_000, key: "list" });
     if (!rl.success) {
         return NextResponse.json(
             { error: { code: "RATE_LIMITED", message: "Too many requests." } },

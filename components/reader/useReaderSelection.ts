@@ -17,7 +17,7 @@ export function passageRect(selection: SelectionInfo, savedId: string | null) {
 
 // SegmentAccordion turns short taps into native ranges. Treat drag, keyboard
 // and sentence selections alike and freeze the target while the user edits it.
-export function useReaderSelection(locked: boolean) {
+export function useReaderSelection(locked: boolean, onSelecting?: (active: boolean) => void, onSelected?: () => void) {
     const [selection, setSelection] = useState<SelectionInfo | null>(null);
     const clear = useCallback(() => {
         window.getSelection()?.removeAllRanges();
@@ -28,6 +28,13 @@ export function useReaderSelection(locked: boolean) {
         if (locked) return;
         let timer: number | undefined;
         let dragging = false;
+        let source: HTMLElement | null = null;
+        const release = () => {
+            if (!source) return;
+            source.removeAttribute("data-reader-selecting");
+            source = null;
+            onSelecting?.(false);
+        };
         const read = () => {
             const native = window.getSelection();
             const range = native?.rangeCount && !native.isCollapsed ? native.getRangeAt(0) : null;
@@ -38,6 +45,7 @@ export function useReaderSelection(locked: boolean) {
                 return;
             }
             const selected = getTrimmedSelection(range, root);
+            if (selected) onSelected?.();
             const rect = range.getBoundingClientRect?.() ?? root.getBoundingClientRect();
             setSelection(selected ? { ...selected, segmentId: root.dataset.segmentId, range, rect, scrollY: window.scrollY } : null);
         };
@@ -47,12 +55,22 @@ export function useReaderSelection(locked: boolean) {
             timer = window.setTimeout(read, 120);
         };
         const start = (e: PointerEvent) => {
-            if ((e.target as Element)?.closest?.("[data-selection-controls]")) return;
+            if ((e.target as Element)?.closest?.("[data-selection-controls], .reader-audio-mini-dock")) return;
+            release();
+            source = findSegmentElement(e.target as Node);
+            if (source) {
+                source.setAttribute("data-reader-selecting", "");
+                onSelecting?.(true);
+            }
             dragging = true;
             window.clearTimeout(timer);
             setSelection(null);
         };
         const end = () => {
+            // Commit a native selection before releasing the temporary hold.
+            // A cancelled scroll gesture must never disable Follow by itself.
+            if (source && !window.getSelection()?.isCollapsed) read();
+            release();
             dragging = false;
             schedule();
         };
@@ -77,6 +95,7 @@ export function useReaderSelection(locked: boolean) {
         document.addEventListener("mouseup", schedule);
         document.addEventListener("touchend", schedule);
         return () => {
+            release();
             window.clearTimeout(timer);
             document.removeEventListener("pointerdown", start);
             document.removeEventListener("pointerup", end);
@@ -86,7 +105,7 @@ export function useReaderSelection(locked: boolean) {
             document.removeEventListener("mouseup", schedule);
             document.removeEventListener("touchend", schedule);
         };
-    }, [clear, locked]);
+    }, [clear, locked, onSelecting, onSelected]);
 
     return { selection, clear };
 }

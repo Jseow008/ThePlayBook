@@ -20,11 +20,15 @@ const reviewedSources = new Map([
     // tests/api/author-chat.test.ts covers excerpt validation, owner and source
     // matching, private note exclusion and the ordinary author request path.
     ["app/api/chat/author/route.ts", "dbe9d67060fd44fd90f63e68c7f954577455b2519daf9543f8af1a8f5b9fc829"],
+    // Phase 7.4 separates list and create rate limits only. No retrieval or indexing changes.
+    ["app/api/library/highlights/route.ts", "d0018e4849f9824404fb3c3447b010e6d8d1f0f9a295f5698fe5146a39500902"],
     // The Reader opens a source-scoped preview. Only an explicit follow-up
     // attaches a saved reply ID. Recovery includes the reading revision.
-    ["components/reader/AuthorChat.tsx", "213fa2e484ef9f8d2cfef8f403a60d2fa8642a547f3813dd734b7417acb2dffa"],
+    // Phase 7.4 compact buttons insert the same two full questions. No request changes.
+    ["components/reader/AuthorChat.tsx", "0853e83275667bd599efd232007a542178c1f2d656ebe110240a9cf3e1a24687"],
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
-    ["components/reader/ReaderView.tsx", "0b37b2bbc416bb70bbfc1d4e9ea70ed4f7f58892f09e340a65963b7c325f35f9"],
+    // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
+    ["components/reader/ReaderView.tsx", "0f17e6fa25f2bd324e21edd4516143538b06a93c114d10cdae524e594e677f37"],
 ]);
 
 describe("Luna recorded decisions remain bound to evaluated requests and adapter", () => {

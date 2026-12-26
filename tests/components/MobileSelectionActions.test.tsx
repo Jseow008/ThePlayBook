@@ -60,6 +60,36 @@ describe("MobileSelectionActions overlap handling", () => {
         mocks.updateHighlight.mockResolvedValue({ id: "highlight-existing" });
     });
 
+    it("holds the player out of a prose drag and rejects text extending outside its section", async () => {
+        const hold = vi.fn(), selected = vi.fn();
+        const { container } = render(<>
+            <div data-segment-id="s">Reader text</div>
+            <div className="reader-audio-mini-dock">Audio title</div>
+            <TextSelectionToolbar mobile contentItemId="c" onSelecting={hold} onPassageSelected={selected} />
+        </>);
+        const prose = container.querySelector<HTMLElement>("[data-segment-id]")!;
+        const player = container.querySelector(".reader-audio-mini-dock")!;
+        fireEvent.pointerDown(prose);
+        expect(prose).toHaveAttribute("data-reader-selecting");
+        expect(hold).toHaveBeenCalledWith(true);
+        const range = document.createRange();
+        range.setStart(prose.firstChild!, 0);
+        range.setEnd(player.firstChild!, 4);
+        window.getSelection()?.addRange(range);
+        fireEvent.pointerUp(player);
+        expect(prose).not.toHaveAttribute("data-reader-selecting");
+        expect(hold).toHaveBeenLastCalledWith(false);
+        expect(selected).not.toHaveBeenCalled();
+        window.getSelection()?.removeAllRanges();
+        fireEvent.pointerDown(prose);
+        selectSegmentText(prose, 0, 6);
+        fireEvent.pointerUp(prose);
+        expect(selected).toHaveBeenCalled();
+        expect(await screen.findByRole("button", { name: "Highlight text" })).toBeVisible();
+        fireEvent.pointerDown(player);
+        expect(screen.getByRole("button", { name: "Highlight text" })).toBeVisible();
+    });
+
     it("keeps the passage in view when rotation reflows text above the header", async () => {
         const scroll = vi.spyOn(window, "scrollBy").mockImplementation(() => {});
         try {

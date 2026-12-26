@@ -78,10 +78,15 @@ describe.each([false, true])('SegmentAccordion (reducedMotion=%s)', (reducedMoti
                 fireEvent.click(p, { clientX: 10, clientY: 10, detail: 1 });
             };
             tap();
+            fireEvent.scroll(window);
             await act(async () => { await vi.advanceTimersByTimeAsync(250); });
             expect(selection.toString()).toBe("Alpha Beta Gamma");
             expect(defaultProps.onHighlightActivate).not.toHaveBeenCalled();
             selection.removeAllRanges();
+            tap();
+            fireEvent.wheel(window);
+            await act(async () => { await vi.advanceTimersByTimeAsync(250); });
+            expect(selection.isCollapsed).toBe(true);
             tap();
             const range = document.createRange();
             range.selectNodeContents(p.querySelector("strong")!);

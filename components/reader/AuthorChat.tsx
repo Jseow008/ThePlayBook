@@ -276,6 +276,8 @@ function ReaderConversation({
         .find((message) => message.role === "assistant")?.id;
     const isEmptyState = displayMessages.length === 0;
     const isPassageIntro = !!passage && isEmptyState && !reference;
+    const compactPassage = !!passage && visualViewportHeight !== null && visualViewportHeight < 360;
+    const shortPassage = compactPassage && visualViewportHeight < 270;
     const currentSpeaker = displayMessages.findLast((message) => message.speaker !== undefined)?.speaker;
     const activeSpeaker = currentSpeaker === undefined ? chatSpeaker : currentSpeaker;
     const isSourceDiscussion = !!passage || activeSpeaker === null;
@@ -299,6 +301,8 @@ function ReaderConversation({
                 `reader-${readerTheme}`,
                 `fixed inset-x-0 top-0 ${OVERLAY_LAYER_CLASS.popover} flex h-[100dvh] min-h-0 flex-col overflow-hidden overscroll-none bg-background/95 text-foreground backdrop-blur-md focus:outline-none animate-in fade-in duration-300 motion-reduce:animate-none motion-reduce:transition-none`,
                 passage && "ph-no-capture top-auto bottom-0 left-auto w-full rounded-t-3xl border border-border bg-card shadow-2xl transition-opacity sm:max-w-md",
+                compactPassage && "reader-compact-chat",
+                shortPassage && "reader-short-chat",
                 passage && (isPassageIntro ? "h-auto" : "h-[46rem]"),
                 passage && (isPassageIntro && showStarters
                     ? "max-h-[min(34rem,var(--passage-viewport))]"
@@ -318,7 +322,7 @@ function ReaderConversation({
             <header className="author-chat-header flex-shrink-0 border-b border-border/50 px-4 pb-2.5 pt-[max(0.75rem,var(--safe-area-top))] sm:px-6 sm:pb-3 sm:pt-3">
                 <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4">
                     <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10">
+                        <div className={cn("size-10 shrink-0 items-center justify-center rounded-2xl border border-primary/20 bg-primary/10", compactPassage ? "hidden min-[360px]:flex" : "flex")}>
                             {passage ? <AskAIIcon className="size-5 text-selection-ink" aria-hidden="true" /> : <BotMessageSquare className="size-4 text-primary" />}
                         </div>
                         <div className="min-w-0">
@@ -376,14 +380,17 @@ function ReaderConversation({
                                     selected={reference} hasMessages={!isEmptyState} busy={blocked || isStreaming}
                                     initial={initialReply} open={previewOpen} setOpen={setPreviewOpen}
                                     onUse={value => { recovery.selectReply(value); textareaRef.current?.focus(); }}/>}
-                                {isPassageIntro && showStarters && (
-                                    <section className="grid gap-2">
-                                        <p className="mb-1 text-base font-semibold">What would you like to know?</p>
-                                        {["Explain this passage in simple terms.", "How could I apply this idea?"].map(prompt => (
+                                {isPassageIntro && showStarters && !(shortPassage && input) && (
+                                    <section className={cn("grid gap-2", compactPassage && "grid-cols-2")}>
+                                        {!compactPassage && <p className="mb-1 text-base font-semibold">What would you like to know?</p>}
+                                        {[
+                                            { prompt: "Explain this passage in simple terms.", label: "Explain this" },
+                                            { prompt: "How could I apply this idea?", label: "Apply this" },
+                                        ].map(({ prompt, label }) => (
                                             <button type="button" key={prompt}
                                                 onClick={() => { setInput(prompt); textareaRef.current?.focus(); }}
                                                 className="app-focus min-h-11 rounded-xl border border-border bg-secondary/65 px-3 py-2 text-left text-sm hover:bg-secondary">
-                                                {prompt}
+                                                {compactPassage ? label : prompt}
                                             </button>
                                         ))}
                                     </section>
