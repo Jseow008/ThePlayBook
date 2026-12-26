@@ -29,6 +29,15 @@ export const test = base.extend<{ reader: ReaderSession, timedReader: boolean }>
         if (!baseURL || !url || !loopback(baseURL) || !loopback(url) || !anon || !service) {
             throw new Error('Disposable reader tests require a loopback app, local Supabase and both keys.');
         }
+        // The CI analytics proxy redirects POSTs that can occupy the browser's
+        // connections during playback. Keep disposable sessions off the vendor
+        // network. The dedicated analytics spec checks event payloads separately.
+        await page.route(new URL('/flux/**', baseURL).href, route => {
+            const script = new URL(route.request().url()).pathname.endsWith('.js');
+            return route.fulfill(script
+                ? { contentType: 'application/javascript', body: '' }
+                : { json: { status: 1, featureFlags: {}, featureFlagPayloads: {} } });
+        });
         const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
         const cookies = new Map<string, string>();
         const client = createServerClient(url, anon, { cookies: {

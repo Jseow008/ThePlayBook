@@ -39,6 +39,15 @@ test.describe('responsive authenticated routes', () => {
             expect(response?.ok() || response?.status() === 304).toBe(true);
 
             const target = route.target(page);
+            if (route.path === '/notes' && process.env.RESPONSIVE_LOCAL_AUTH === '1' && (page.viewportSize()?.width ?? 1024) < 1024) {
+                // The empty heading can render before auth, then yield to three loading cards.
+                // Scrolling those cards to the bottom lets the shorter list scroll us back up
+                // when it resolves, correctly revealing the header before the blur assertion.
+                await expect(page.getByTestId('mobile-header').getByRole('button', { name: 'Open user menu', exact: true }))
+                    .toBeVisible({ timeout: 20_000 });
+                await expect(target.getByRole('heading', { name: 'No notes found', exact: true }))
+                    .toBeVisible({ timeout: 20_000 });
+            }
             await expectResponsiveRouteHealth(page, target);
 
             if (route.chrome === 'standard') {
