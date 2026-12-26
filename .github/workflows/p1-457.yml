@@ -1,0 +1,116 @@
+name: Offline signed-in verification for PR 457
+on:
+  push:
+    branches: ['codex/verify-phase7-457-9ba418ca']
+permissions: {}
+jobs:
+  rehearsal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      packages: read
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      SUPABASE_INTERNAL_IMAGE_REGISTRY: ghcr.io
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key
+      CATALOG_SEARCH_CURSOR_SECRET: ci-catalog-search-cursor-secret
+      NEXT_PUBLIC_SITE_URL: https://127.0.0.1:3443
+      NEXT_PUBLIC_APP_URL: https://127.0.0.1:3443
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 3
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+
+
+      - name: Bind application to PR head 9ba418ca
+        run: |
+          git diff --exit-code '9ba418cae2808185cc86a7264ffddd41291adc4b' HEAD -- . ':(exclude).github/p1-457/**' ':(exclude).github/workflows/p1-457.yml'
+          test "$(git rev-parse '9ba418cae2808185cc86a7264ffddd41291adc4b^{tree}')" = '66eb9b09a1ef8fb1f3969970e28acaa9f51c504d'
+          npm ci
+      - name: Authenticate Supabase image downloads
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
+          GHCR_USER: ${{ github.actor }}
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$DOCKER_CONFIG"
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+
+      - name: Setup local Supabase
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
+        run: node scripts/start-supabase-ci.mjs
+
+      - name: Record image identities and remove registry credentials
+        if: always()
+        env:
+          DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
+        run: |
+          set -euo pipefail
+          test "$DOCKER_CONFIG" = "$RUNNER_TEMP/netflux-supabase-docker"
+          if [ -d "$DOCKER_CONFIG" ]; then
+            docker image ls --digests --filter 'reference=ghcr.io/supabase/*' --format '{{.Repository}}:{{.Tag}} {{.Digest}}' || true
+            docker logout ghcr.io || true
+            rm -rf -- "$DOCKER_CONFIG"
+            test ! -e "$DOCKER_CONFIG"
+          fi
+
+      - name: Export local Supabase environment
+        shell: bash
+        run: |
+          set -euo pipefail
+          status_output="$(
+            npx supabase status -o env \
+              --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
+              --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY \
+              --override-name auth.service_role_key=SUPABASE_SERVICE_KEY
+          )"
+          exported_environment="$(
+            printf '%s\n' "$status_output" \
+              | sed -nE 's/^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_KEY)="(.*)"$/\1=\2/p'
+          )"
+          test "$(printf '%s\n' "$exported_environment" | sed '/^$/d' | wc -l)" -eq 3
+          printf '%s\n' "$exported_environment" >> "$GITHUB_ENV"
+
+      - name: Configure disposable snapshot worker
+        id: db
+        run: node scripts/configure-ci-snapshot-worker.mjs
+        env:
+          SUPABASE_LOCAL: "1"
+
+      - name: Compile production application
+        run: npm run build
+      - name: Prepare disposable browser and Redis
+        id: browser
+        run: |
+          npx playwright install --with-deps chromium
+          docker run -d --name p1-redis --network none redis:7.4-alpine
+          docker exec p1-redis redis-cli ping
+      - name: Verify Library across sessions and mobile Notes with offline embeddings
+        timeout-minutes: 6
+        run: node .github/p1-457/run.mjs
+      - name: Authenticated Reader and Notes matrix without retries
+        if: ${{ !cancelled() && steps.db.outcome == 'success' && steps.browser.outcome == 'success' }}
+        timeout-minutes: 12
+        env:
+          RESPONSIVE_LOCAL_AUTH: '1'
+          NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
+          NEXT_PUBLIC_POSTHOG_HOST: /flux
+          NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: 'true'
+        run: npx --no-install playwright test tests/e2e/responsive-authenticated.spec.ts tests/e2e/responsive-surfaces-authenticated.spec.ts --retries=0 --reporter=./.github/p1-457/reader-report.mjs
+      - name: Discard local test services
+        if: always()
+        run: |
+          docker rm -f p1-redis || true
+          npx --no-install supabase stop --no-backup
+
