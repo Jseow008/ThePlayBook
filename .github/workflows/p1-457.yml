@@ -1,4 +1,4 @@
-name: Trace save timing for PR 457
+name: Reproduce analytics redirects offline for PR 457
 on:
   push:
     branches: ['codex/diagnose-457-0a3981d7']
@@ -92,7 +92,7 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           node .github/p1-457/probe.cjs
-      - name: Compare network timing on unmodified and isolated analytics routes
+      - name: Measure arrival at the app with local analytics upstream
         timeout-minutes: 10
         env:
           RESPONSIVE_LOCAL_AUTH: '1'
@@ -101,13 +101,16 @@ jobs:
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: 'true'
         run: |
           export NODE_OPTIONS="--require=$PWD/.github/p1-457/server.cjs"
-          for mode in normal offline; do
-            echo "MODE $mode"
-            if [ "$mode" = offline ]; then export BLOCK_FLUX=1; fi
-            : > /tmp/reader-events.log
-            npx --no-install playwright test tests/e2e/responsive-surfaces-authenticated.spec.ts --grep 'mini-player' --project=mobile-se --project=desktop-chromium --retries=0 --reporter=./.github/p1-457/reader-report.mjs || echo "Recorded failures"
-            grep -E 'highlights|flux|/auth/v1/user |/api/' /tmp/reader-events.log | tail -180 || true
-          done
+          node .github/p1-457/local.cjs &
+          stub=$!
+          trap 'kill "$stub" || true' EXIT
+          : > /tmp/reader-events.log
+          node --eval "fetch('http://127.0.0.1:3334/ready').then(r=>{if(!r.ok)throw Error('local upstream offline')})"
+          echo 'MODE normal'
+          result=0
+          npx --no-install playwright test tests/e2e/responsive-authenticated.spec.ts tests/e2e/responsive-surfaces-authenticated.spec.ts --retries=0 --reporter=./.github/p1-457/reader-report.mjs || result=$?
+          grep -E 'highlights|flux' /tmp/reader-events.log | tail -600 || true
+          exit "$result"
       - name: Discard local test services
         if: always()
         run: npx --no-install supabase stop --no-backup

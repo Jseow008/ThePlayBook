@@ -19,6 +19,6 @@ export default class ReaderReport {
     const passed=tests.filter(t=>t.results.length===1&&t.results[0].status==='passed').length;
     const reports=tests.flatMap(t=>t.results).filter(r=>r.attachments.some(a=>a.name==='reader-note-save')).length;
     console.log('AUTHENTICATED',passed,'of',tests.length,'passed on first attempt. Save reports:',reports);
-    if (passed!==2||tests.length!==2||reports!==2) return {status:'failed'};
+    if (passed!==30||tests.length!==30||reports!==6) return {status:'failed'};
   }
 }
