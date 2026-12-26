@@ -20,6 +20,8 @@ const reviewedSources = new Map([
     // tests/api/author-chat.test.ts covers excerpt validation, owner and source
     // matching, private note exclusion and the ordinary author request path.
     ["app/api/chat/author/route.ts", "dbe9d67060fd44fd90f63e68c7f954577455b2519daf9543f8af1a8f5b9fc829"],
+    // Phase 7.4 separates list and create rate limits only. No retrieval or indexing changes.
+    ["app/api/library/highlights/route.ts", "d0018e4849f9824404fb3c3447b010e6d8d1f0f9a295f5698fe5146a39500902"],
     // The Reader opens a source-scoped preview. Only an explicit follow-up
     // attaches a saved reply ID. Recovery includes the reading revision.
     // Phase 7.4 compact buttons insert the same two full questions. No request changes.

@@ -7,7 +7,7 @@ import {
     expectOverlayCloseRestoresFocusAndScroll,
     installResponsiveErrorGuard,
 } from './helpers/responsive';
-import { test } from './helpers/reader-session';
+import { observeNoteSave, test } from './helpers/reader-session';
 
 test.use({ trace: 'off' });
 
@@ -187,9 +187,12 @@ test.describe('responsive authenticated Reader', () => {
             await actions.getByRole('button', { name: 'Add note' }).click();
             const editor = page.getByRole('dialog', { name: 'Add note' });
             await expect(editor.locator('blockquote')).toContainText('First passage begins here.');
-            await editor.getByRole('textbox').fill('Keep this passage while listening.');
-            await editor.getByRole('button', { name: 'Save note' }).click();
-            await expect(editor).toBeHidden();
+            const note = 'Keep this passage while listening.';
+            await editor.getByRole('textbox').fill(note);
+            await observeNoteSave(page, test.info(), reader, note, async () => {
+                await editor.getByRole('button', { name: 'Save note' }).click();
+                await expect(editor).toBeHidden();
+            });
             await follow.click();
             await expect(second).toHaveAttribute('aria-expanded', 'true');
             await notesOpener.click();
