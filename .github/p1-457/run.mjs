@@ -68,7 +68,7 @@ try {
     console.log('PASS All three P1 assertions with offline embeddings. Live provider checks pending.');
     // No dev server. Perform every check against this same production build.
     const batch=async (args,expected)=>{
-      const child=spawn('node',['node_modules/@playwright/test/cli.js','test','--config=.github/p1-457/compiled.ts','--retries=0','--reporter=./.github/p1-457/reader-report.mjs',...args],{stdio:'inherit',env:{...env,PLAYWRIGHT_BASE_URL:origin,RESPONSIVE_LOCAL_AUTH:'1',EXPECTED:String(expected)}});
+      const child=spawn('node',['node_modules/@playwright/test/cli.js','test','--config=.github/p1-457/compiled.ts','--retries=0','--reporter='+process.cwd()+'/.github/p1-457/reader-report.mjs',...args],{stdio:'inherit',env:{...env,PLAYWRIGHT_BASE_URL:origin,RESPONSIVE_LOCAL_AUTH:'1',EXPECTED:String(expected)}});
       const code=await new Promise(resolve=>child.once('exit',resolve));
       assert.equal((await db.query('SELECT count(*)::int AS n FROM auth.users')).rows[0].n,0);
       console.log('Verified account cleanup for batch',expected);
