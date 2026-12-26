@@ -13,6 +13,7 @@ const REFLECTION_MAX_LENGTH = 1_000;
 const PROMPT_MAX_LENGTH = 500;
 
 const SaveReflectionSchema = z.object({
+    expected_user_id: z.guid().optional(),
     content_item_id: z.guid(),
     content_revision: z.guid().nullable().optional(),
     prompt: z.string().trim().min(1).max(PROMPT_MAX_LENGTH),
@@ -36,7 +37,7 @@ export async function GET(request: NextRequest) {
         const contentItemId = request.nextUrl.searchParams.get("content_item_id");
         let query = supabase
             .from("user_reflections")
-            .select("id, content_item_id, prompt, reflection_text, created_at, updated_at, content_item ( id, title, author, cover_image_url )")
+            .select("id, user_id, content_item_id, prompt, reflection_text, created_at, updated_at, content_item ( id, title, author, cover_image_url )")
             .eq("user_id", user.id)
             .order("created_at", { ascending: false });
 
@@ -83,6 +84,10 @@ export async function POST(request: NextRequest) {
         const parsed = SaveReflectionSchema.safeParse(await request.json().catch(() => null));
         if (!parsed.success) {
             return apiError("VALIDATION_ERROR", "Write a reflection of up to 1,000 characters.", 400, requestId);
+        }
+
+        if (parsed.data.expected_user_id && parsed.data.expected_user_id !== user.id) {
+            return apiError("CONFLICT", "Your account changed. Reopen this reflection.", 409, requestId);
         }
 
         const payload: ReflectionInsert = {

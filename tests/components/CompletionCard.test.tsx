@@ -23,6 +23,8 @@ vi.mock("next/link", () => ({
     ),
 }));
 
+vi.mock("@/hooks/useAuthUser", () => ({ useAuthUser: () => useReadingProgressMock().user }));
+
 vi.mock("@/hooks/useReadingProgress", () => ({
     useReadingProgress: () => useReadingProgressMock(),
 }));
@@ -310,7 +312,7 @@ describe("CompletionCard", () => {
     it("reopens the saved reflection for editing without replacing its text", () => {
         useReadingProgressMock.mockReturnValue({ completedIds: [], inProgressIds: [], myListIds: [], isLoaded: true, user: { id: "test-user" } });
         useRecommendationsMock.mockReturnValue({ data: [], isLoading: false });
-        useReflectionsMock.mockReturnValue({ data: [{ id: "test-reflection", reflection_text: "Synthetic saved reflection\nSecond line", updated_at: "2026-11-02T00:00:00Z" }] });
+        useReflectionsMock.mockReturnValue({ data: [{ id: "test-reflection", user_id: "test-user", reflection_text: "Synthetic saved reflection\nSecond line", updated_at: "2026-11-02T00:00:00Z" }] });
         render(<CompletionCard contentId="test-saved-book" title="Deep Work" author="Cal Newport" segmentCount={12} />);
         fireEvent.click(screen.getByRole("button", { name: "Edit reflection" }));
         expect(screen.getByPlaceholderText("A few sentences is enough.")).toHaveValue("Synthetic saved reflection\nSecond line");

@@ -8,7 +8,7 @@ import { captureServerAnalyticsEvent } from "@/lib/server/analytics";
 import { afterResponse } from "@/lib/server/after-response";
 import { apiError, getRequestId, logApiError } from "@/lib/server/api";
 import { rateLimit } from "@/lib/server/rate-limit";
-import { getVerifiedAccountDataSession } from "@/lib/server/account-data-snapshot-auth";
+import { getVerifiedAccountDataSession, matchesAccountConfirmation } from "@/lib/server/account-data-snapshot-auth";
 import {
     findHighlightOverlap,
     isHighlightOverlapConstraintError,
@@ -465,6 +465,10 @@ export async function DELETE(request: NextRequest) {
 
         if (!user) {
             return apiError("UNAUTHORIZED", "Must be logged in to delete notes and highlights.", 401, requestId);
+        }
+
+        if (!await matchesAccountConfirmation(request, supabase, user.id)) {
+            return apiError("CONFLICT", "Your session changed. Confirm again in Settings.", 409, requestId);
         }
 
         const { count, error: countError } = await supabase

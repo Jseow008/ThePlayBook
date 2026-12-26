@@ -1,3 +1,13 @@
+## 2026-12-27 | Phase 1 shared-browser account isolation
+
+Worktree `netflux-phase1-isolation` on `codex/phase1-account-isolation`. Baseline `e05b4e11` (#457). The local clone uses the identical source tree `320ecea3` at `81ca1176`. Publish the verified tree through GitHub with the actual main commit as parent because direct Git DNS was unavailable.
+
+Isolated edited reflection drafts, optimistic highlight caches, destructive confirmations, server-rendered profile and Notes content, audio positions, activity batches, guest progress and recent searches. Login handoff requires the explicit guest reflection action. Guest playback stays on the browser. The existing Add browser progress action imports completed sections. No database migration, AI behaviour change or production operation.
+
+Local TypeScript, lint, capacity harness (34) and whitespace checks passed. The broad Vitest run passed 3,202 cases and skipped 328. Four suites had 14 failures from missing identity fixtures and the source review map. Reviewed the Reader and both routes against the original evidence, left historical evidence unchanged and reran all four suites plus the new API tests (22 passed). The two script suites requiring local listening sockets were excluded. No live providers or paid resources used.
+
+Next, verify the PR file list and clean-install CI, including full script coverage, disposable database and desktop/mobile browser checks. Keep promotion on hold for the three signed-in journeys, applicable hosted verification and explicit release authorization. The #457 exception ended with that release.
+
 ## 2026-12-24 | Phase 7.4 mobile Reader review
 
 Local worktree `netflux-reader-74`, branch `codex/reader-audio-interactions`, implementation `e9dcb184` based on `18bb83dd`. No push, PR, production writes, deployment or live AI calls. The separate saved-passage worktree is unchanged.

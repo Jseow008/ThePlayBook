@@ -30,3 +30,16 @@ export async function getVerifiedAccountDataSession(): Promise<VerifiedAccountDa
 
     return { accountId: user.id, sessionId: claims.session_id };
 }
+
+// The confirmation belongs to a particular login, even when the same
+// account signs back in. The headers express intent, never authorization.
+export async function matchesAccountConfirmation(
+    request: Request,
+    supabase: Awaited<ReturnType<typeof createClient>>,
+    verifiedUserId: string,
+) {
+    const sessionId = request.headers.get("x-netflux-session");
+    if (!sessionId || request.headers.get("x-netflux-account") !== verifiedUserId) return false;
+    const { data, error } = await supabase.auth.getClaims();
+    return !error && data?.claims?.sub === verifiedUserId && data.claims.session_id === sessionId;
+}

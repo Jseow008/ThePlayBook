@@ -24,13 +24,14 @@ export function useReflections(contentItemId?: string, initialData?: ReflectionW
                 throw new Error("Failed to load reflections");
             }
             const { data } = await response.json();
-            return data as ReflectionWithContent[];
+            return (data as ReflectionWithContent[]).filter(row => row.user_id === user?.id);
         },
-        initialData,
+        initialData: initialData?.filter(row => row.user_id === user?.id),
     });
 }
 
 interface SaveReflectionArgs {
+    expected_user_id: string;
     content_revision?: string | null;
     content_item_id: string;
     prompt: string;

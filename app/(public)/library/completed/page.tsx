@@ -35,6 +35,11 @@ function parseCompletedTime(value: string | null | undefined) {
  * Shows all items the user has finished reading with search, filter, and sort capabilities.
  */
 export default function CompletedPage() {
+    const { storageScope } = useReadingProgress();
+    return <ScopedCompletedPage key={storageScope} />;
+}
+
+function ScopedCompletedPage() {
     const {
         archiveFromProgressList,
         completedIds,
@@ -396,6 +401,7 @@ export default function CompletedPage() {
             {reflectionItem ? (
                 <ReflectionComposer
                     contentId={reflectionItem.id}
+                    contentRevision={reflectionItem.reading_revision}
                     contentTitle={reflectionItem.title}
                     readerTheme="dark"
                     isOpen

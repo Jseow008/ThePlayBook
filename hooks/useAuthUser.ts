@@ -10,6 +10,22 @@ import { clearLibraryChatSessions } from "@/lib/library-chat-session";
 
 import { clearNoteDrafts } from "@/lib/note-draft";
 
+function clearReflectionDrafts(previousId?: string | null) {
+    try {
+        const storage = window.sessionStorage;
+        for (let index = storage.length - 1; index >= 0; index--) {
+            const key = storage.key(index);
+            if (key && (key.startsWith("netflux_reflection_draft:v1:")
+                || (previousId && key.startsWith(`netflux_reflection_draft:v2:user:${previousId}:`)))) {
+                storage.removeItem(key);
+            }
+        }
+        if (previousId) storage.removeItem("netflux_reflection_handoff");
+    } catch {
+        // Storage can be unavailable in private browsing.
+    }
+}
+
 const AUTH_CONTEXT_MISSING = Symbol("AUTH_CONTEXT_MISSING");
 const AuthUserContext = createContext<User | null | undefined | typeof AUTH_CONTEXT_MISSING>(AUTH_CONTEXT_MISSING);
 const AuthSessionEpochContext = createContext<number>(0);
@@ -33,6 +49,8 @@ export function AuthUserProvider({
         const supabase = createClient();
         let isMounted = true;
         let bootstrapSuperseded = false;
+        let previousId = initialUser?.id;
+        clearReflectionDrafts();
 
         if (initialUser === undefined) {
             getBrowserUser().then((result) => {
@@ -42,6 +60,7 @@ export function AuthUserProvider({
                     setUser((current) => current === undefined ? null : current);
                     return;
                 }
+                previousId = user?.id;
                 setUser(user);
             }).catch(() => {
                 if (!isMounted || bootstrapSuperseded) return;
@@ -60,6 +79,8 @@ export function AuthUserProvider({
             if (_event !== "INITIAL_SESSION") resetBrowserUserLookup();
             // This provider stays mounted when Notes is closed, including on Settings.
             if (_event === "SIGNED_OUT") { clearAllNotesChatSessions(); clearLibraryChatSessions(); clearNoteDrafts(); }
+            if (previousId && previousId !== session?.user.id) clearReflectionDrafts(previousId);
+            previousId = session?.user.id;
             setUser(session?.user ?? null);
             // A token refresh keeps the same authenticated session. A sign-in,
             // sign-out, or replacement session gets a new cache generation.

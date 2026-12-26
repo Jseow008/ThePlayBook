@@ -1,5 +1,5 @@
-import { useAuthSessionIdentity, useAuthUser } from "@/hooks/useAuthUser";
-import { useQuery, useMutation, useQueryClient, useInfiniteQuery } from "@tanstack/react-query";
+import { useAuthSessionIdentity } from "@/hooks/useAuthUser";
+import { useQuery, useMutation, useQueryClient, useInfiniteQuery, type QueryFilters } from "@tanstack/react-query";
 import type { UserHighlight } from "@/types/database";
 import type { HighlightRangeRelationship } from "@/lib/highlight-ranges";
 
@@ -48,9 +48,9 @@ interface UseInfiniteHighlightsOptions {
 // Fetch Highlights
 // ----------------------------------------------------------------------------
 export function useHighlights(contentItemId?: string, options?: UseHighlightsOptions) {
-    const user = useAuthUser();
+    const { user, sessionEpoch } = useAuthSessionIdentity();
     return useQuery({
-        queryKey: ["highlights", contentItemId, options?.limit ?? null, user?.id ?? null],
+        queryKey: ["highlights", contentItemId, options?.limit ?? null, user?.id ?? null, sessionEpoch],
         enabled: Boolean(user),
         queryFn: async ({ signal }): Promise<HighlightWithContent[]> => {
             const params = new URLSearchParams();
@@ -75,7 +75,7 @@ export function useHighlights(contentItemId?: string, options?: UseHighlightsOpt
             }
 
             const { data } = await res.json();
-            return data as HighlightWithContent[];
+            return (data as HighlightWithContent[]).filter(row => row.user_id === user?.id);
         },
         initialData: options?.initialData,
     });
@@ -130,9 +130,11 @@ export function useInfiniteHighlights(contentItemId?: string, options?: UseInfin
                 throw new HighlightSearchRequestError(res.status);
             }
 
-            return await res.json();
+            const page: HighlightsPage = await res.json();
+            if (page.data.some(row => row.user_id !== user?.id)) throw new HighlightSearchRequestError(409);
+            return page;
         },
-        initialData: options?.initialPage
+        initialData: options?.initialPage && options.initialPage.data.every(row => row.user_id === user?.id)
             ? {
                 pages: [options.initialPage],
                 pageParams: [null],
@@ -225,15 +227,31 @@ export async function loadHighlightForUpdate(id: string): Promise<UserHighlight>
     return data as UserHighlight;
 }
 
+// Both optimistic writes and their rollback snapshots must stay in the
+// originating session, even when another account has the same item cached.
+function useHighlightScope() {
+    const { user, sessionEpoch } = useAuthSessionIdentity();
+    const ownerId = user?.id;
+    const filter: QueryFilters = {
+        queryKey: ["highlights"],
+        predicate: ({ queryKey }) => {
+            const index = queryKey[1] === "infinite" ? 2 : 3;
+            return Boolean(ownerId) && queryKey[index] === ownerId && queryKey[index + 1] === sessionEpoch;
+        },
+    };
+    return { ownerId, filter, targetFilter: { queryKey: ["highlight-target", ownerId, sessionEpoch] } };
+}
+
 export function useCreateHighlight() {
     const queryClient = useQueryClient();
+    const { ownerId, filter, targetFilter } = useHighlightScope();
 
     return useMutation({
         mutationFn: async (args: CreateHighlightArgs): Promise<CreateHighlightResult> => {
             const res = await fetch("/api/library/highlights", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(args),
+                body: JSON.stringify({ ...args, expected_user_id: args.expected_user_id ?? ownerId }),
             });
 
             if (!res.ok) {
@@ -248,14 +266,17 @@ export function useCreateHighlight() {
             };
         },
         onMutate: async (newArgs) => {
-            await queryClient.cancelQueries({ queryKey: ["highlights"] });
+            if (!ownerId || (newArgs.expected_user_id && newArgs.expected_user_id !== ownerId)) {
+                throw new Error("Your account changed. Reopen this note.");
+            }
+            await queryClient.cancelQueries(filter);
 
-            const previousData = queryClient.getQueriesData({ queryKey: ["highlights"] });
+            const previousData = queryClient.getQueriesData(filter);
 
             // Create a temporary optimistic highlight
             const optimisticHighlight: HighlightWithContent = {
                 id: `temp-${Date.now()}`,
-                user_id: "",
+                user_id: ownerId ?? "",
                 content_item_id: newArgs.content_item_id,
                 content_revision: newArgs.content_revision ?? null,
                 segment_id: newArgs.segment_id || null,
@@ -294,8 +315,8 @@ export function useCreateHighlight() {
             });
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: ["highlights"] });
-            queryClient.invalidateQueries({ queryKey: ["highlight-target"] });
+            queryClient.invalidateQueries(filter);
+            queryClient.invalidateQueries(targetFilter);
         },
     });
 }
@@ -305,6 +326,7 @@ export function useCreateHighlight() {
 // ----------------------------------------------------------------------------
 export function useDeleteHighlight() {
     const queryClient = useQueryClient();
+    const { filter, targetFilter } = useHighlightScope();
 
     return useMutation({
         mutationFn: async (id: string) => {
@@ -320,10 +342,10 @@ export function useDeleteHighlight() {
         },
         onMutate: async (deletedId) => {
             // Cancel any in-flight refetches so they don't overwrite our optimistic update
-            await queryClient.cancelQueries({ queryKey: ["highlights"] });
+            await queryClient.cancelQueries(filter);
 
             // Snapshot current cache for rollback
-            const previousData = queryClient.getQueriesData({ queryKey: ["highlights"] });
+            const previousData = queryClient.getQueriesData(filter);
 
             // Optimistically remove the highlight from ALL explicitly matched queries
             previousData.forEach(([queryKey, oldData]) => {
@@ -359,8 +381,8 @@ export function useDeleteHighlight() {
         },
         onSettled: () => {
             // Always refetch after mutation to ensure server consistency
-            queryClient.invalidateQueries({ queryKey: ["highlights"] });
-            queryClient.invalidateQueries({ queryKey: ["highlight-target"] });
+            queryClient.invalidateQueries(filter);
+            queryClient.invalidateQueries(targetFilter);
         },
     });
 }
@@ -381,6 +403,7 @@ interface UpdateHighlightArgs {
 
 export function useUpdateHighlight() {
     const queryClient = useQueryClient();
+    const { ownerId, filter, targetFilter } = useHighlightScope();
 
     return useMutation({
         mutationFn: async (args: UpdateHighlightArgs) => {
@@ -389,7 +412,7 @@ export function useUpdateHighlight() {
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     expected: args.expected,
-                    expected_user_id: args.expected_user_id,
+                    expected_user_id: args.expected_user_id ?? ownerId,
                     note_body: args.note_body,
                     color: args.color,
                     highlighted_text: args.highlighted_text,
@@ -407,11 +430,14 @@ export function useUpdateHighlight() {
             return data as UserHighlight;
         },
         onMutate: async (updatedArgs) => {
+            if (!ownerId || (updatedArgs.expected_user_id && updatedArgs.expected_user_id !== ownerId)) {
+                throw new Error("Your account changed. Reopen this note.");
+            }
             // Cancel any in-flight refetches
-            await queryClient.cancelQueries({ queryKey: ["highlights"] });
+            await queryClient.cancelQueries(filter);
 
             // Snapshot current cache for rollback
-            const previousData = queryClient.getQueriesData({ queryKey: ["highlights"] });
+            const previousData = queryClient.getQueriesData(filter);
 
             // Optimistically update the highlight across ALL matches
             previousData.forEach(([queryKey, oldData]) => {
@@ -468,8 +494,8 @@ export function useUpdateHighlight() {
         },
         onSettled: () => {
             // Always refetch after mutation to ensure server consistency
-            queryClient.invalidateQueries({ queryKey: ["highlights"] });
-            queryClient.invalidateQueries({ queryKey: ["highlight-target"] });
+            queryClient.invalidateQueries(filter);
+            queryClient.invalidateQueries(targetFilter);
         },
     });
 }

@@ -1204,7 +1204,9 @@ function useReadingProgressController(initialUser?: User | null) {
     }, [addToMyList, removeFromMyList]);
 
     const saveReadingProgress = useCallback((itemId: string, data: ReadingProgressData) => {
-        if (typeof window === "undefined") return;
+        // A debounced callback from an unmounted reader must never adopt
+        // the account that has since replaced it in the shared provider.
+        if (typeof window === "undefined" || !accountMatches || scopeRef.current !== storageScope) return;
 
         const scope = scopeRef.current;
         const currentProgress = readProgressFromScope(scope, itemId);
@@ -1249,7 +1251,7 @@ function useReadingProgressController(initialUser?: User | null) {
                 });
             });
         window.dispatchEvent(new Event("netflux_progress_updated"));
-    }, [insertOrMoveToFront, readProgressFromScope, recordLocalMutation, syncItemToCloud]);
+    }, [accountMatches, storageScope, insertOrMoveToFront, readProgressFromScope, recordLocalMutation, syncItemToCloud]);
 
     const reapplyIntent = useCallback(async (id: string) => {
         const mutation = localMutationsRef.current.get(id);
@@ -1352,12 +1354,13 @@ function useReadingProgressController(initialUser?: User | null) {
         toggleMyList,
         isInMyList,
         totalLibraryItems: accountMatches ? totalLibraryItems : 0,
+        isResolvingOwner: initialUser === undefined,
         storageScope: getStorageScope(initialUser?.id),
         user: accountMatches ? user : null,
     }), [accountMatches, hasLocalBoundary, inProgressIds, completedIds, isLoaded, hydrationStatus, hydrationIssue, snapshotBuilding, syncNeedsAttention, recovery, retryPending, discardIntent, reapplyIntent, importGuestLibrary, retryJournalStorage, discardUnreadableIntents, refresh, retryHydration, archiveFromProgressList,
         restoreProgressListArchive, removeFromProgress, removeFromHistory, saveReadingProgress,
         getProgress, getItemSyncStatus, myListIds, addToMyList, removeFromMyList, toggleMyList, isInMyList,
-        totalLibraryItems, initialUser?.id, user]);
+        totalLibraryItems, initialUser, user]);
 }
 
 type ReadingProgressValue = ReturnType<typeof useReadingProgressController>;

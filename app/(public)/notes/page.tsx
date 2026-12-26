@@ -1,3 +1,4 @@
+import { AccountPage } from "@/components/ui/AccountPage";
 import { pageTitle } from "@/lib/brand";
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
@@ -32,7 +33,7 @@ export default async function BrainPage({ searchParams }: BrainPageProps) {
 
     const { data: reflections, error: reflectionsError } = await supabase
         .from("user_reflections")
-        .select("id, content_item_id, prompt, reflection_text, created_at, updated_at, content_item ( id, title, author, cover_image_url )")
+        .select("id, user_id, content_item_id, prompt, reflection_text, created_at, updated_at, content_item ( id, title, author, cover_image_url )")
         .eq("user_id", user.id)
         .order("created_at", { ascending: false });
 
@@ -48,10 +49,12 @@ export default async function BrainPage({ searchParams }: BrainPageProps) {
     };
 
     return (
-        <BrainClientPage
-            initialPage={initialPage}
-            initialReflections={reflectionsError ? null : (reflections ?? []) as ReflectionWithContent[]}
-            initialAskOpen={resolvedSearchParams?.ask === "1"}
-        />
+        <AccountPage ownerId={user.id} key={user.id}>
+            <BrainClientPage
+                initialPage={initialPage}
+                initialReflections={reflectionsError ? null : (reflections ?? []) as ReflectionWithContent[]}
+                initialAskOpen={resolvedSearchParams?.ask === "1"}
+            />
+        </AccountPage>
     );
 }

@@ -57,6 +57,11 @@ export function ProfileHeader({ user }: ProfileHeaderProps) {
     const handleSaveAvatar = async () => {
         setIsSaving(true);
         try {
+            const { data: current, error: authError } = await supabase.auth.getUser();
+            if (authError || current.user?.id !== user.id) {
+                router.refresh();
+                return;
+            }
             const { error } = await supabase.auth.updateUser({
                 data: { avatar_icon: selectedIconId }
             });

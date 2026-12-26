@@ -66,6 +66,14 @@ describe("Activity Log API", () => {
         vi.unstubAllEnvs();
     });
 
+    it.each([null, "123e4567-e89b-12d3-a456-426614174001"])("rejects a batch for a different reader (%s) before writing", async expected => {
+        const req = new NextRequest("https://example.test/api/activity/log", {
+            method: "POST", body: JSON.stringify({ expected_user_id: expected, duration_seconds: 55 }),
+        });
+        expect((await POST(req)).status).toBe(409);
+        expect(mockAdminRpc).not.toHaveBeenCalled();
+    });
+
     it("uses verified account admission despite supplied IP headers for logging and removal", async () => {
         vi.mocked(rateLimit).mockResolvedValue({ success: false, retryAfterMs: 60_000 });
         const req = new NextRequest("https://example.test/api/activity/log", { method: "POST", headers: { "x-forwarded-for": "1.2.3.4" }, body: JSON.stringify({ duration_seconds: 60 }) });

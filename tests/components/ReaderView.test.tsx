@@ -452,6 +452,20 @@ describe('ReaderView', () => {
 
         afterEach(() => { vi.useRealTimers(); });
 
+        it('cannot derive account progress from paused guest audio without consent', async () => {
+            vi.useFakeTimers();
+            storageScopeState.value = 'user:listener';
+            localStorage.setItem(audioResumeKey('guest', timedContent.id), JSON.stringify({
+                currentTimeSec: 49, audioSource: timedContent.audio_url, lastUpdatedAt: new Date().toISOString(),
+            }));
+            const view = renderAudio();
+            await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+            expect(view.audio.paused).toBe(true);
+            expect(view.audio.currentTime).toBe(0);
+            expect(saveReadingProgressMock).not.toHaveBeenCalled();
+            expect(localStorageState.has(audioResumeKey('user:listener', timedContent.id))).toBe(false);
+        });
+
         it.each(['guest', 'user:listener'])('does not rewind segment 2 when the first progress save publishes (%s)', async scope => {
             vi.useFakeTimers();
             storageScopeState.value = scope;
@@ -1939,7 +1953,7 @@ describe('ReaderView', () => {
         });
     });
 
-    it('migrates guest audio resume into signed-in scope without resetting the active position', async () => {
+    it('leaves guest playback in guest storage on sign-in', async () => {
         const timedContent = {
             ...mockContent,
             audio_url: 'https://example.com/audio.mp3',
@@ -1980,15 +1994,11 @@ describe('ReaderView', () => {
         storageScopeState.value = 'user:user-a';
         rerender(<ReaderView content={timedContent} />);
 
-        await waitFor(() => {
-            expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('seg-2');
-            expect(JSON.parse(localStorageState.get(audioResumeKey('user:user-a', 'test-item-1')) || '{}')).toEqual(
-                expect.objectContaining({
-                    currentTimeSec: 35,
-                    audioSource: 'https://example.com/audio.mp3',
-                })
-            );
-        });
+        expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('none');
+        expect(localStorageState.has(audioResumeKey('user:user-a', 'test-item-1'))).toBe(false);
+        expect(localStorageState.has(audioResumeKey('guest', 'test-item-1'))).toBe(true);
+        // A final save belongs to the departing guest. The incoming reader starts clean.
+        expect(readerHeroHeaderSpy).toHaveBeenLastCalledWith(expect.objectContaining({ initialAudioTimeSec: 0 }));
     });
 
     it('marks fully passed segments as completed when audio playback advances', async () => {
@@ -2094,7 +2104,7 @@ describe('ReaderView', () => {
         });
     });
 
-    it('preserves the in-memory audio position when auth hydration changes storage scope mid-session', async () => {
+    it('restores only the incoming account playhead on direct switch and logout', async () => {
         const timedContent = {
             ...mockContent,
             audio_url: 'https://example.com/audio.mp3',
@@ -2120,6 +2130,10 @@ describe('ReaderView', () => {
             ],
         } as ContentItemWithSegments;
 
+        storageScopeState.value = 'user:user-b';
+        localStorage.setItem(audioResumeKey('user:user-a', 'test-item-1'), JSON.stringify({
+            currentTimeSec: 12, lastUpdatedAt: '2026-04-07T12:00:00.000Z', audioSource: timedContent.audio_url,
+        }));
         const { rerender } = render(<ReaderView content={timedContent} />);
 
         fireEvent.click(screen.getByTestId('sync-audio-seg-2'));
@@ -2131,14 +2145,12 @@ describe('ReaderView', () => {
         storageScopeState.value = 'user:user-a';
         rerender(<ReaderView content={timedContent} />);
 
-        await waitFor(() => {
-            expect(screen.getByTestId('mock-segment-accordion')).toHaveTextContent('seg-2');
-            expect(JSON.parse(localStorageState.get(audioResumeKey('user:user-a', 'test-item-1')) || '{}')).toEqual(
-                expect.objectContaining({
-                    currentTimeSec: 35,
-                })
-            );
-        });
+        expect(readerHeroHeaderSpy).toHaveBeenLastCalledWith(expect.objectContaining({ initialAudioTimeSec: 12 }));
+        expect(JSON.parse(localStorageState.get(audioResumeKey('user:user-a', 'test-item-1'))!)).toMatchObject({ currentTimeSec: 12 });
+        storageScopeState.value = 'guest';
+        rerender(<ReaderView content={timedContent} />);
+        expect(readerHeroHeaderSpy).toHaveBeenLastCalledWith(expect.objectContaining({ initialAudioTimeSec: 0 }));
+        expect(localStorageState.has(audioResumeKey('guest', 'test-item-1'))).toBe(false);
     });
 
     it('lets manual segment browsing pause audio follow without hiding the playing segment cue', async () => {

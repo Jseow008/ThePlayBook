@@ -8,6 +8,7 @@ import { rateLimit } from "@/lib/server/rate-limit";
 import { verifyAnonymousActivityToken } from "@/lib/server/anonymous-activity-token";
 
 const ActivityLogSchema = z.object({
+    expected_user_id: z.guid().nullable().optional(),
     duration_seconds: z.coerce.number().int().min(1).max(60 * 60 * 4).default(60),
     activity_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     content_id: z.guid().optional(),
@@ -133,6 +134,10 @@ export async function POST(req: NextRequest) {
 
         if (!parsed.success) {
             return apiError("VALIDATION_ERROR", "Invalid activity payload", 400, requestId);
+        }
+
+        if (parsed.data.expected_user_id !== undefined && parsed.data.expected_user_id !== (user?.id ?? null)) {
+            return apiError("CONFLICT", "The active reader changed.", 409, requestId);
         }
 
         const activityDate = getUtcDateString();
