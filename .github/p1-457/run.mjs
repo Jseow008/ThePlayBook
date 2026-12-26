@@ -52,7 +52,7 @@ try {
       NOTES_REPLAY_KEYS:JSON.stringify({encryptionCurrent:'ci',fingerprintCurrent:'ci',encryption:{ci:key()},fingerprint:{ci:key()}}),
       ANONYMOUS_ACTIVITY_SECRET:key(),UPSTASH_REDIS_REST_URL:'https://redis.invalid',UPSTASH_REDIS_REST_TOKEN:'offline-only',
       OPENAI_API_KEY:'offline-only',GEMINI_API_KEY:'offline-only'};
-    for (const args of [['--import','./.github/p1-457/services.mjs','node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3100'],['scripts/compiled-test-https.mjs']]) {
+    for (const args of [['--import','./.github/p1-457/services.mjs','node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port','3100'],['.github/p1-457/proxy.mjs']]) {
         servers.push(spawn(process.execPath,args,{env:serverEnv,stdio:['ignore','inherit','inherit']}));
     }
     for(let i=0;i<60;i++){
@@ -74,6 +74,10 @@ try {
       console.log('Verified account cleanup for batch',expected);
       return code===0;
     };
+    console.log('Baseline browser console probe');
+    await batch(['responsive-surfaces-authenticated.spec.ts','--grep','mini-player','--project=mobile-se'],1);
+    servers[1].kill('SIGUSR2');
+    await sleep(300);
     const all=await batch(['responsive-authenticated.spec.ts','responsive-surfaces-authenticated.spec.ts'],30);
     const mobile=await batch(['responsive-surfaces-authenticated.spec.ts','--grep','mini-player','--project=mobile-se','--project=mobile-landscape','--repeat-each=3'],6);
     assert(all&&mobile);
