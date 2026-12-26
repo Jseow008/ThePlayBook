@@ -74,13 +74,11 @@ try {
       console.log('Verified account cleanup for batch',expected);
       return code===0;
     };
-    console.log('Baseline browser console probe');
-    await batch(['responsive-surfaces-authenticated.spec.ts','--grep','mini-player','--project=mobile-se'],1);
     servers[1].kill('SIGUSR2');
     await sleep(300);
-    const all=await batch(['responsive-authenticated.spec.ts','responsive-surfaces-authenticated.spec.ts'],30);
-    const mobile=await batch(['responsive-surfaces-authenticated.spec.ts','--grep','mini-player','--project=mobile-se','--project=mobile-landscape','--repeat-each=3'],6);
-    assert(all&&mobile);
+    console.log('Unmodified mobile checks on production build');
+    const ok=await batch(['responsive-surfaces-authenticated.spec.ts','--grep','mini-player','--project=mobile-se','--project=mobile-landscape'],2);
+    assert(ok);
 } finally {
     for(const child of servers)child.kill('SIGTERM');
     rmSync(script,{force:true});

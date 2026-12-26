@@ -1,4 +1,4 @@
-name: Compiled Reader verification for PR 457
+name: Compare release and baseline CSP for PR 457
 on:
   push:
     branches: ['codex/reader-457-compiled-4000b990']
@@ -22,7 +22,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          fetch-depth: 5
+          fetch-depth: 8
           persist-credentials: false
 
       - name: Setup Node
@@ -96,6 +96,8 @@ jobs:
           npx playwright install --with-deps chromium
           docker run -d --name p1-redis --network none redis:7.4-alpine
           docker exec p1-redis redis-cli ping
+      - name: Check public production and preview console without authentication
+        run: node .github/p1-457/check-public.mjs
       - name: Verify the production build on loopback with disposable services
         timeout-minutes: 16
         run: node .github/p1-457/run.mjs
