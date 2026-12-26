@@ -101,7 +101,9 @@ test.describe('responsive authenticated Reader', () => {
     test('/read notes drawer and audio mini-player remain reachable', async ({ page, reader }) => {
         const guard = installResponsiveErrorGuard(page);
 
-        await reader.open('/notes');
+        // Disposable sessions already have cookies and a known Reader path.
+        // Leaving Notes during hydration can abort its in-flight auth request.
+        if (!reader.timedPath) await reader.open('/notes');
         const readPath = reader.timedPath ?? await resolveReadPath(page);
         if (!readPath) {
             test.skip(true, 'No readable content path was available; set RESPONSIVE_READ_PATH for this environment.');
@@ -137,6 +139,9 @@ test.describe('responsive authenticated Reader', () => {
             const miniPlayer = page.getByRole('region', { name: 'Audio mini player' });
             await expect(miniPlayer).toBeVisible();
             await expectElementContainedInViewport(miniPlayer, { tolerance: 2 });
+            // Docking moves the Notes button. Require it to settle and receive
+            // pointer events before checking its centre without opening it.
+            await notesOpener.click({ trial: true, timeout: 5_000 });
             await expectLocatorCenterNotCovered(notesOpener);
 
             const first = page.getByRole('button', { name: /01 .*First passage/ });
