@@ -7,7 +7,7 @@
  */
 
 import { summaryReadingSeconds } from "@/lib/summary-reading-time";
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useSyncExternalStore } from "react";
 import { ContentVersionActions } from "@/components/admin/ContentVersionActions";
 import { useRouter } from "next/navigation";
 import {
@@ -122,6 +122,12 @@ function getManualNarrationStateForAudioUrl(audioUrl: string) {
     };
 }
 
+// A streamed, prefilled textarea can receive edits before React owns its value.
+// Activate the editor only after hydration has attached the change handlers.
+const subscribeToHydration = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
 export function ContentForm({
     initialData,
     isEditing = false,
@@ -131,6 +137,7 @@ export function ContentForm({
     returnTo,
     isVersionDraft = false,
 }: ContentFormProps) {
+    const hydrated = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
     const router = useRouter();
     const safeReturnTo = normalizeAdminReturnTo(returnTo);
 
@@ -672,7 +679,7 @@ export function ContentForm({
     };
 
     return (
-        <div className="max-w-4xl mx-auto space-y-8" inert={publishing || (isSubmitting && !isVersionDraft)}>
+        <div className="max-w-4xl mx-auto space-y-8" inert={!hydrated || publishing || (isSubmitting && !isVersionDraft)}>
             {isEditing && aiReadiness && aiReadiness.status !== "not_applicable" && (
                 <div className={`rounded-xl border px-4 py-3 shadow-sm ${aiReadiness.status === "ready" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
                     <div className="text-sm font-semibold">

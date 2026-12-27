@@ -1,5 +1,6 @@
 import { createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ContentForm } from "@/components/admin/ContentForm";
 
@@ -103,6 +104,19 @@ function reviewOf(id: string, stamp = savedAt) {
 }
 
 describe("ContentForm", () => {
+    it("waits for the controlled editor before accepting changes to prefilled text", () => {
+        const item = createInitialData();
+        item.quick_mode_json.big_idea = "Original";
+        const view = <ContentForm initialData={item} isEditing isVersionDraft />;
+        const container = document.createElement("div");
+        container.innerHTML = renderToString(view);
+        expect(container.firstElementChild).toHaveAttribute("inert");
+        document.body.appendChild(container);
+        render(view, { container, hydrate: true });
+        expect(container.firstElementChild).not.toHaveAttribute("inert");
+        expect(screen.getByLabelText("Big Idea")).toHaveValue("Original");
+    });
+
     beforeEach(() => {
         vi.clearAllMocks();
         global.fetch = vi.fn();

@@ -52,12 +52,19 @@ test('admin can edit twice, review the saved draft and explicitly publish while 
         const publish = page.getByRole('button', { name: 'Publish updated version', exact: true });
         const save = page.getByRole('button', { name: 'Save and review updated version', exact: true });
         let stamp = (await item(draft)).updated_at;
+        await expect(editor).toHaveValue('Original');
         for (const idea of ['First saved idea', 'Final reviewed idea']) {
-            await editor.fill(idea);
+            await editor.click();
+            await editor.press('ControlOrMeta+a');
+            await page.keyboard.insertText(idea);
+            await expect(editor).toHaveValue(idea);
             await expect(publish).toHaveCount(0);
             const saved = page.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/api/admin/content/' + draft));
             await save.click();
             const result = await saved;
+            expect(result.request().postDataJSON()).toMatchObject({
+                source_updated_at: stamp, quick_mode_json: { big_idea: idea },
+            });
             expect(result.status()).toBe(200);
             const row = await item(draft);
             expect(row.updated_at).not.toBe(stamp);

@@ -1,3 +1,9 @@
+## 2026-12-27 | Phase 4 browser follow-up
+
+Same worktree and branch, PR #461 at `75823bbd` (local `e1f33fa5`). The recorded migration passed replay, scope, security and preview. Compiled journeys passed 18/18. In the responsive suite the desktop and phone Admin tests both found the original text appended to the first replacement. This happened on every attempt. The saved timestamps matched. The other cases had 348 passes, four retry passes and 96 skips.
+
+Protect prefilled inputs until React is ready. A new server-to-client component test failed before this change. Use explicit Select All and assert the text before saving, on the request and in storage. Keep both saves and the original publication assertions intact. All 89 focused tests, lint and types passed. Next run the complete checks and verify both browser cases separately. No further migration is needed.
+
 ## 2026-12-27 | Phase 4 migration applied once
 
 Same worktree and branch, PR #461 at `9ce58c06` (local `965484a7`). PR scope, catalog and Security Validation passed. The disposable replay included the new function and all 24 continuity and concurrent version tests passed. Vercel preview served login, Browse, Reader and shallow health and blocked anonymous Admin access.
