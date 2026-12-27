@@ -1,3 +1,23 @@
+## 2026-12-27 | Phase 4 browser follow-up
+
+Same worktree and branch, PR #461 at `75823bbd` (local `e1f33fa5`). The recorded migration passed replay, scope, security and preview. Compiled journeys passed 18/18. In the responsive suite the desktop and phone Admin tests both found the original text appended to the first replacement. This happened on every attempt. The saved timestamps matched. The other cases had 348 passes, four retry passes and 96 skips.
+
+Protect prefilled inputs until React is ready. A new server-to-client component test failed before this change. Use explicit Select All and assert the text before saving, on the request and in storage. Keep both saves and the original publication assertions intact. All 89 focused tests, lint and types passed. Next run the complete checks and verify both browser cases separately. No further migration is needed.
+
+## 2026-12-27 | Phase 4 migration applied once
+
+Same worktree and branch, PR #461 at `9ce58c06` (local `965484a7`). PR scope, catalog and Security Validation passed. The disposable replay included the new function and all 24 continuity and concurrent version tests passed. Vercel preview served login, Browse, Reader and shallow health and blocked anonymous Admin access.
+
+Verified scheduled backup metadata and retained the original function definition. Read-only preflight matched all 133 recorded migrations and isolated one pending function. Applied `20261227144527_return_admin_revision_receipt.sql` once via the migration connector and reconciled the assigned version with no SQL changes. All 134 versions and statement sets matched afterwards. All 14 expected schema fingerprints and five permission checks matched. The single informational security advisor finding is unchanged. Do not replay. Run the full checks on the final name, inspect scope, squash and confirm production. The release record belongs in #461.
+
+## 2026-12-27 | Phase 4 Admin publishing and versions
+
+Worktree `netflux-phase4-admin`, branch `codex/phase4-admin-publishing`, local implementation `f71da43e`. GitHub main `6035db2a` (#460) and the local base `1db8fd5f` share tree `e9974979`. Direct Git DNS unavailable. Publish the inspected tree with the actual GitHub parent.
+
+Draft saves return the exact locked timestamp. A second save uses that revision. Recheck the saved draft at review and both summaries at publication. Editing, an unresolved upload or uncertain confirmation prevents a stale publish. Keep the two actions separate. Clear obsolete audio timings in the same write and surface publication warnings. Preserve the original and personal records.
+
+Ten regression cases failed before the fix. Final focused suite passed 88 tests. The broader local run passed 3,302 with 329 skipped before the final focused additions, excluding two listener suites that require loopback access. Types, lint, 34 capacity checks, migration versions and whitespace passed. Local Docker and listening are restricted. Next verify the disposable CI replay, revision conflicts, desktop and mobile publication, then check the release target. The owner authorised one hosted verification exception for this release only. No paid branch. Reconcile any version assigned by the migration connector before merge. Record release evidence in the PR.
+
 ## 2026-12-27 | Phase 3 report-only header follow-up
 
 Same worktree and branch. PR #460 at `29c0d675` (local `38554d0a`) passed scope, security, quota, clean CI and 18 compiled public cases. Signed-in Library, mobile Save and Send, edited citation, CSP, guest reload and interrupted Save passed on disposable services. Retry after losing an acknowledged insert confirmed the same row in 422 ms. No live AI. See the PR for evidence.

@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { SearchBox } from "@/components/ui/SearchBox";
 import type { PublishedContentOption } from "@/lib/server/content-requests";
 
 type Preview = {
-    source: { title: string; updated_at: string };
+    source: { id: string; title: string; updated_at: string };
     replacement: { id: string; title: string; updated_at: string };
     preserved: { libraryRecords: number; highlights: number; reflections: number };
 };
@@ -18,14 +18,19 @@ export function ReplaceContentPanel({ contentId, options }: { contentId: string;
     const [search, setSearch] = useState("");
     const visibleOptions = options.filter((option) => option.id !== contentId && (option.id === replacementId || `${option.title} ${option.author ?? ""}`.toLowerCase().includes(search.trim().toLowerCase())));
     const [preview, setPreview] = useState<Preview | null>(null);
+    const pending = useRef(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     async function submit(confirm: boolean) {
+        if (pending.current || !replacementId || (confirm && !preview)) return;
+        pending.current = true;
         setBusy(true);
+        setPreview(null);
         setError(null);
         try {
             const response = await fetch(`/api/admin/content/${contentId}/replacement${confirm ? "" : `?replacementId=${encodeURIComponent(replacementId.trim())}`}`, {
+                cache: "no-store",
                 method: confirm ? "POST" : "GET",
                 ...(confirm && preview ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify({
                     replacementId: preview.replacement.id, sourceUpdatedAt: preview.source.updated_at,
@@ -33,18 +38,25 @@ export function ReplaceContentPanel({ contentId, options }: { contentId: string;
                 }) } : {}),
             });
             const result = await response.json();
-            if (!response.ok) {
-                if (confirm) setPreview(null);
+            if (!response.ok || (confirm && result.success !== true)) {
                 throw new Error(result.error?.message ?? "Could not replace summary");
             }
             if (confirm) {
                 toast.success("Summary replaced. Original reading history preserved.");
                 router.push("/admin/content");
                 router.refresh();
-            } else setPreview(result);
+                return;
+            }
+            if (result.source?.id !== contentId || result.replacement?.id !== replacementId
+                || !result.source.updated_at || !result.replacement.updated_at || !result.preserved) {
+                throw new Error("Could not confirm these summaries. Preview the replacement again.");
+            }
+            setPreview(result);
         } catch (failure) {
             setError(failure instanceof Error ? failure.message : "Could not replace summary");
-        } finally { setBusy(false); }
+        }
+        pending.current = false;
+        setBusy(false);
     }
 
     return (

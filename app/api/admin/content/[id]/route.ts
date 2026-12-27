@@ -238,7 +238,7 @@ function mergeNarrationSegmentTimings(
 
 // Zod schema for updating content
 const UpdateContentSchema = z.object({
-    source_updated_at: z.string().datetime({ offset: true }).optional(),
+    source_updated_at: z.string().datetime({ offset: true }),
     title: z.string().trim().min(1).max(300).optional(),
     author: z.string().optional().nullable(),
     type: z.enum(["podcast", "book", "article", "video"]).optional(),
@@ -587,13 +587,15 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
             throw updateGraphError;
         }
 
-        const saved = saveReceipt as { content_id: string; created_version: boolean; status: string } | null;
+        // Keep PostgreSQL's full timestamp precision. A JS Date loses microseconds.
+        const saved = saveReceipt as { content_id: string; created_version: boolean; updated_at: string } | null;
         if (saved?.created_version) {
-            return NextResponse.json({ success: true, data: { id: saved.content_id, version_draft: true,
+            return NextResponse.json({ success: true, data: { id: saved.content_id, version_draft: true, updated_at: saved.updated_at,
                 message: "Revisions saved in a linked draft. The annotated original is preserved." } });
         }
 
-        if (isManualAudioOverride && !segmentsForPersistence) {
+        // Older RPC versions lack the atomic timing reset and revision receipt.
+        if (!saved?.updated_at && isManualAudioOverride && !segmentsForPersistence) {
             const { error: clearSegmentTimingError } = await supabase
                 .from("segment")
                 .update({
@@ -730,6 +732,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
             success: true,
             data: {
                 id,
+                updated_at: saved?.updated_at,
                 message: "Content updated successfully",
                 narration_warning: narrationWarning,
                 story_image_warning: storyImageWarning,

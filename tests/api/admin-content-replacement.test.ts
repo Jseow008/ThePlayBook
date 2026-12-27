@@ -15,6 +15,7 @@ vi.mock("@/lib/server/revalidation", () => ({
 vi.mock("@/lib/server/api", async (original) => ({
     ...await original<typeof import("@/lib/server/api")>(), logApiError: vi.fn(),
 }));
+import { revalidateContentDeleted, revalidateContentUpdated, revalidateReplacementRoutes } from "@/lib/server/revalidation";
 import { GET, POST } from "@/app/api/admin/content/[id]/replacement/route";
 const source = "11111111-1111-4111-8111-111111111111";
 const kept = "22222222-2222-4222-8222-222222222222";
@@ -58,6 +59,10 @@ describe("admin replacement API", () => {
             p_source_id: source, p_replacement_id: kept,
             p_source_updated_at: input.sourceUpdatedAt, p_replacement_updated_at: input.replacementUpdatedAt,
         });
+        expect(revalidateContentDeleted).toHaveBeenCalledWith(expect.objectContaining({ id: source }));
+        expect(revalidateContentUpdated).toHaveBeenCalledWith(expect.objectContaining({ id: kept }));
+        expect(revalidateReplacementRoutes).toHaveBeenCalledTimes(1);
+        expect(response.headers.get("cache-control")).toBe("no-store");
         expect(mocks.from.mock.calls.every(([table]) => table === "content_item")).toBe(true);
         expect(mocks.queue).not.toHaveBeenCalled();
     });

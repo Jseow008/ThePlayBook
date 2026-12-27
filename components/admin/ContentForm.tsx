@@ -7,7 +7,7 @@
  */
 
 import { summaryReadingSeconds } from "@/lib/summary-reading-time";
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo, useRef, useSyncExternalStore } from "react";
 import { ContentVersionActions } from "@/components/admin/ContentVersionActions";
 import { useRouter } from "next/navigation";
 import {
@@ -122,6 +122,12 @@ function getManualNarrationStateForAudioUrl(audioUrl: string) {
     };
 }
 
+// A streamed, prefilled textarea can receive edits before React owns its value.
+// Activate the editor only after hydration has attached the change handlers.
+const subscribeToHydration = () => () => {};
+const clientReady = () => true;
+const serverReady = () => false;
+
 export function ContentForm({
     initialData,
     isEditing = false,
@@ -131,11 +137,12 @@ export function ContentForm({
     returnTo,
     isVersionDraft = false,
 }: ContentFormProps) {
+    const hydrated = useSyncExternalStore(subscribeToHydration, clientReady, serverReady);
     const router = useRouter();
     const safeReturnTo = normalizeAdminReturnTo(returnTo);
 
     // Initialize form data with client_ids for segments and artifacts if missing
-    const [formData, setFormData] = useState<ContentFormData>(() => {
+    const [formData, applyFormData] = useState<ContentFormData>(() => {
         const data = initialData ? (initialData as unknown as ContentFormData) : defaultFormData;
         return {
             ...data,
@@ -155,8 +162,19 @@ export function ContentForm({
         segments: JSON.stringify(formData.segments, (key, value) => key === "client_id" ? undefined : value),
     }));
 
+    // Advance the server baseline even if the editor has kept typing. Only the
+    // unchanged submitted snapshot may open the separate publication review.
+    const [revision, setRevision] = useState(initialData?.source_updated_at);
     const [reviewVersion, setReviewVersion] = useState(false);
-    useEffect(() => { setReviewVersion(false); }, [formData]);
+    const [publishing, setPublishing] = useState(false);
+    const [reviewNotice, setReviewNotice] = useState("");
+    const edits = useRef(0);
+    const submitting = useRef(false);
+    const setFormData: typeof applyFormData = (change) => {
+        edits.current += 1;
+        setReviewVersion(false);
+        applyFormData(change);
+    };
 
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [error, setError] = useState("");
@@ -166,6 +184,10 @@ export function ContentForm({
     const [isUploadingHero, setIsUploadingHero] = useState(false);
     const [isUploadingAudio, setIsUploadingAudio] = useState(false);
     const [uploadErrors, setUploadErrors] = useState<Partial<Record<UploadZone, string>>>({});
+    const pendingUploads = useRef(new Set<UploadZone>());
+    const uploading = isUploading || isUploadingHero || isUploadingAudio;
+    const uploadFailed = Object.values(uploadErrors).some(Boolean);
+    const cannotSave = isSubmitting || publishing || uploading || uploadFailed || !formData.title;
     const [activeDropZone, setActiveDropZone] = useState<UploadZone | null>(null);
     const [persistedAudioUrl, setPersistedAudioUrl] = useState(() => initialData?.audio_url?.trim() ?? "");
 
@@ -331,7 +353,13 @@ export function ContentForm({
     };
 
     const renderUploadError = (zone: UploadZone) => uploadErrors[zone] && (
-        <p role="alert" className="text-sm text-red-600">{uploadErrors[zone]}</p>
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+            <p role="alert" className="text-red-600">{uploadErrors[zone]}</p>
+            <button type="button" className="underline" onClick={() => setUploadError(zone, "")}>
+                {(zone === "audio" ? formData.audio_url : zone === "hero" ? formData.hero_image_url : formData.cover_image_url)
+                    ? "Keep current" : "Continue without"} {zone === "audio" ? "audio" : zone + " image"}
+            </button>
+        </div>
     );
 
     const uploadFile = async ({
@@ -351,11 +379,14 @@ export function ContentForm({
         failureMessage: string;
         logLabel: string;
     }) => {
+        if (submitting.current || publishing || pendingUploads.current.has(zone)) return;
+        setReviewVersion(false);
         if (file.size > ADMIN_MANUAL_UPLOAD_MAX_BYTES) {
             setUploadError(zone, ADMIN_MANUAL_UPLOAD_TOO_LARGE);
             return;
         }
         setUploadError(zone, "");
+        pendingUploads.current.add(zone);
         setUploading(true);
 
         try {
@@ -384,6 +415,7 @@ export function ContentForm({
             console.error(`${logLabel} upload failed:`, err);
             setUploadError(zone, failureMessage);
         } finally {
+            pendingUploads.current.delete(zone);
             setUploading(false);
         }
     };
@@ -486,12 +518,14 @@ export function ContentForm({
         e.stopPropagation();
         setActiveDropZone((currentZone) => (currentZone === zone ? null : currentZone));
 
+        if (submitting.current || publishing || pendingUploads.current.has(zone)) return;
         const file = e.dataTransfer.files?.[0];
         if (!file) {
             return;
         }
 
         if (!acceptsDroppedFile(file, zone)) {
+            setReviewVersion(false);
             setUploadError(zone, zone === "audio" ? "Please drop an audio file here." : "Please drop an image file here.");
             return;
         }
@@ -510,7 +544,13 @@ export function ContentForm({
     };
 
     const handleSubmit = async (status: "draft" | "verified") => {
+        if (cannotSave || submitting.current || pendingUploads.current.size) return;
+        const submittedAtEdit = edits.current;
+        let navigating = false;
+        submitting.current = true;
+        setReviewNotice("");
         setError("");
+        setFieldErrors({});
         setReviewVersion(false);
         setIsSubmitting(true);
 
@@ -530,6 +570,7 @@ export function ContentForm({
         const didAudioUrlChange = !isEditing || normalizedAudioUrl !== persistedAudioUrl;
         const dataToSubmit: Record<string, unknown> = {
             ...formData,
+            source_updated_at: revision,
             status: isVersionDraft ? "draft" : status,
             segments: segmentsToSubmit,
             artifacts: artifactsToSubmit,
@@ -558,6 +599,8 @@ export function ContentForm({
 
         if (didAudioUrlChange) {
             dataToSubmit.audio_url = normalizedAudioUrl || null;
+        } else {
+            delete dataToSubmit.audio_url;
         }
 
         try {
@@ -574,13 +617,26 @@ export function ContentForm({
 
             const data = await response.json();
 
-            if (data.success) {
+            if (response.ok && data.success) {
                 if (data.data?.version_draft) {
+                    if (!data.data.id) throw new Error("Missing draft ID");
                     router.push(`/admin/content/${data.data.id}/edit`);
                     router.refresh();
+                    navigating = true;
+                    return;
+                }
+                if (isVersionDraft && (data.data?.id !== formData.id || !data.data?.updated_at
+                    || typeof data.data.updated_at !== "string" || !Number.isFinite(Date.parse(data.data.updated_at)))) {
+                    setError("The saved revision could not be confirmed. Keep your edits and check the draft before retrying.");
                     return;
                 }
                 setPersistedReadingContent(submittedReadingContent);
+                setPersistedAudioUrl(normalizedAudioUrl);
+                if (isEditing && data.data?.updated_at) setRevision(data.data.updated_at);
+                if (isVersionDraft && submittedAtEdit !== edits.current) {
+                    setReviewNotice("The earlier draft was saved. Save and review your newer edits before publishing.");
+                    return;
+                }
                 if (isVersionDraft && status === "verified") {
                     setReviewVersion(true);
                     return;
@@ -591,6 +647,7 @@ export function ContentForm({
                 const destination = withNarrationWarning(safeReturnTo, narrationWarning);
                 router.push(destination);
                 router.refresh();
+                navigating = true;
             } else {
                 if (data.error?.details && Array.isArray(data.error.details)) {
                     const errors: Record<string, string> = {};
@@ -605,9 +662,12 @@ export function ContentForm({
                 }
             }
         } catch {
-            setError("An error occurred. Please try again.");
+            setError("Save could not be confirmed. Your edits are still here. Check the saved version before retrying.");
         } finally {
-            setIsSubmitting(false);
+            if (!navigating) {
+                submitting.current = false;
+                setIsSubmitting(false);
+            }
         }
     };
 
@@ -619,7 +679,7 @@ export function ContentForm({
     };
 
     return (
-        <div className="max-w-4xl mx-auto space-y-8">
+        <div className="max-w-4xl mx-auto space-y-8" inert={!hydrated || publishing || (isSubmitting && !isVersionDraft)}>
             {isEditing && aiReadiness && aiReadiness.status !== "not_applicable" && (
                 <div className={`rounded-xl border px-4 py-3 shadow-sm ${aiReadiness.status === "ready" ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-800"}`}>
                     <div className="text-sm font-semibold">
@@ -635,7 +695,7 @@ export function ContentForm({
 
             {/* Error Message */}
             {error && (
-                <div className="flex flex-col gap-2 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+                <div role="alert" className="flex flex-col gap-2 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
                     <div className="flex items-center gap-2">
                         <AlertCircle className="w-5 h-5 flex-shrink-0" />
                         <span>{error}</span>
@@ -662,6 +722,7 @@ export function ContentForm({
                     <input
                         type="checkbox"
                         checked={formData.is_featured}
+                        disabled={isUploadingHero || Boolean(uploadErrors.hero)}
                         onChange={(e) => updateField("is_featured", e.target.checked)}
                         aria-label="Featured content"
                         className="sr-only peer"
@@ -919,7 +980,7 @@ export function ContentForm({
                                             className="hidden"
                                             accept="image/*"
                                             onChange={handleImageUpload}
-                                            disabled={isUploading}
+                                            disabled={isUploading || isSubmitting || publishing}
                                         />
                                     </label>
                                     {renderUploadError("cover")}
@@ -931,6 +992,7 @@ export function ContentForm({
                                         </div>
                                         <input
                                             type="url"
+                                            disabled={isUploading}
                                             value={formData.cover_image_url}
                                             onChange={(e) => {
                                                 setUploadError("cover", "");
@@ -956,6 +1018,7 @@ export function ContentForm({
                                             <button
                                                 type="button"
                                                 aria-label="Remove cover image"
+                                                disabled={isUploading}
                                                 onClick={() => updateField("cover_image_url", "")}
                                                 className="absolute top-2 right-2 p-1 bg-black/50 text-white rounded-full hover:bg-red-600 transition-colors"
                                             >
@@ -986,7 +1049,7 @@ export function ContentForm({
                                                 initialRequestedAt={formData.narration_requested_at}
                                                 initialStartedAt={formData.narration_started_at}
                                                 initialCompletedAt={formData.narration_completed_at}
-                                                disabled={isSubmitting || isUploadingAudio || formData.status !== "verified"}
+                                                disabled={isSubmitting || uploading || publishing || formData.status !== "verified"}
                                                 onGenerated={(url) => {
                                                     updateField("audio_url", url);
                                                     updateField("narration_status", "ready");
@@ -1052,7 +1115,7 @@ export function ContentForm({
                                             className="hidden"
                                             accept="audio/*"
                                             onChange={handleAudioUpload}
-                                            disabled={isUploadingAudio}
+                                            disabled={isUploadingAudio || isSubmitting || publishing}
                                         />
                                     </label>
                                     {renderUploadError("audio")}
@@ -1064,6 +1127,7 @@ export function ContentForm({
                                         </div>
                                         <input
                                             type="url"
+                                            disabled={isUploadingAudio}
                                             value={formData.audio_url}
                                             onChange={(e) => {
                                                 setUploadError("audio", "");
@@ -1088,6 +1152,7 @@ export function ContentForm({
                                             <button
                                                 type="button"
                                                 aria-label="Remove audio narration"
+                                                disabled={isUploadingAudio}
                                                 onClick={() => updateAudioUrl("")}
                                                 className="p-1 text-zinc-400 hover:text-red-600 transition-colors"
                                             >
@@ -1144,7 +1209,7 @@ export function ContentForm({
                                             className="hidden"
                                             accept="image/*"
                                             onChange={handleHeroImageUpload}
-                                            disabled={isUploadingHero}
+                                            disabled={isUploadingHero || isSubmitting || publishing}
                                         />
                                     </label>
                                     {renderUploadError("hero")}
@@ -1156,6 +1221,7 @@ export function ContentForm({
                                         </div>
                                         <input
                                             type="url"
+                                            disabled={isUploadingHero}
                                             value={formData.hero_image_url}
                                             onChange={(e) => {
                                                 setUploadError("hero", "");
@@ -1181,6 +1247,7 @@ export function ContentForm({
                                             <button
                                                 type="button"
                                                 aria-label="Remove hero image"
+                                                disabled={isUploadingHero}
                                                 onClick={() => updateField("hero_image_url", "")}
                                                 className="absolute top-2 right-2 p-1 bg-black/50 text-white rounded-full hover:bg-red-600 transition-colors"
                                             >
@@ -1276,10 +1343,14 @@ export function ContentForm({
 
             {isVersionDraft && <p className="text-sm text-zinc-600">This is an unpublished updated version. Its series position will be inherited when published; the original remains available until then.</p>}
 
+            {reviewNotice && <p role="status" className="text-sm text-zinc-700">{reviewNotice}</p>}
+            {uploading && <p role="status" className="text-sm text-zinc-700">Wait for uploads to finish before saving.</p>}
+            {uploadFailed && <p className="text-sm text-red-600">Resolve the failed upload before saving.</p>}
             {/* Actions */}
             <div className="flex flex-wrap items-center justify-end gap-3">
                 <button
                     type="button"
+                    disabled={isSubmitting || publishing}
                     onClick={() => router.push(safeReturnTo)}
                     className="px-4 py-2 text-zinc-600 hover:text-zinc-900 font-medium transition-colors"
                 >
@@ -1288,7 +1359,7 @@ export function ContentForm({
                 <button
                     type="button"
                     onClick={() => handleSubmit("draft")}
-                    disabled={isSubmitting || !formData.title}
+                    disabled={cannotSave}
                     className="px-4 py-2 border border-zinc-300 rounded-lg font-medium text-zinc-700 hover:bg-zinc-50 transition-colors disabled:opacity-50"
                 >
                     {isSubmitting ? (
@@ -1300,7 +1371,7 @@ export function ContentForm({
                 <button
                     type="button"
                     onClick={() => handleSubmit("verified")}
-                    disabled={isSubmitting || !formData.title}
+                    disabled={cannotSave}
                     className="px-4 py-2 bg-zinc-900 text-white rounded-lg font-medium hover:bg-zinc-800 transition-colors disabled:opacity-50"
                 >
                     {isSubmitting ? (
@@ -1310,7 +1381,10 @@ export function ContentForm({
                     )}
                 </button>
             </div>
-            {reviewVersion && formData.id && <ContentVersionActions mode="publish" contentId={formData.id} />}
+            {reviewVersion && revision && formData.id && !uploading && !uploadFailed && (
+                <ContentVersionActions key={revision} mode="publish" contentId={formData.id}
+                    updatedAt={revision} onPublishing={setPublishing} />
+            )}
         </div>
     );
 }
