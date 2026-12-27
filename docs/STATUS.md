@@ -1,3 +1,9 @@
+## 2026-12-27 | Phase 3 report-only header follow-up
+
+Same worktree and branch. PR #460 at `29c0d675` (local `38554d0a`) passed scope, security, quota, clean CI and 18 compiled public cases. Signed-in Library, mobile Save and Send, edited citation, CSP, guest reload and interrupted Save passed on disposable services. Retry after losing an acknowledged insert confirmed the same row in 422 ms. No live AI. See the PR for evidence.
+
+The development-server responsive suite had 347 first-pass successes, five retry passes and 92 skips. One iPhone-sized save was pending at 5.18 seconds with the draft intact and no persisted row at follow-up. The retry closed in 222 ms. Root cause not established. Two compiled six-viewport diagnostics (12 saves each) confirmed single rows within five seconds but failed the final console guard. Isolated both missing Vercel telemetry assets on loopback and an ignored upgrade directive in report-only CSP. Omit that directive only from the diagnostic header. Keep enforced CSP unchanged. Recheck the compiled Reader with the telemetry stand-ins, original error guard and five-second deadline. Record final CI, cleanup and any failures on #460. Release remains on hold.
+
 ## 2026-12-27 | Phase 3 activity, diagnostics and note reliability
 
 Worktree `netflux-phase3-reliability`, branch `codex/phase3-reliability`. GitHub main `ed1859c3` (#459) and local `37dcf272` share tree `2d54c027`. Direct Git DNS failed. Publish the four reviewed trees via GitHub on the actual main parent. The first three published commit objects are `44e36290`, `df15a9b4` and `83645cd0`. The fourth adds scoped Reader cache updates, read retry bounds, tests and this checkpoint. See the PR for final identities and CI evidence.
