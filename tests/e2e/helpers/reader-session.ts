@@ -130,6 +130,8 @@ function silentWave() {
 type SaveAttempt = {
     status?: number;
     retryAfterSeconds?: number;
+    requestId?: string;
+    serverMs?: Record<string, number>;
     headersMs?: number;
     endMs?: number;
     outcome: 'pending' | 'headers' | 'finished' | 'failed';
@@ -180,7 +182,15 @@ export async function observeNoteSave(
         if (!entry) return;
         entry.response = response;
         entry.attempt.status = response.status();
-        const retryAfter = response.headers()['retry-after'];
+        const headers = response.headers();
+        const requestId = headers['x-request-id'];
+        if (requestId && /^[a-f0-9-]{36}$/.test(requestId)) entry.attempt.requestId = requestId;
+        entry.attempt.serverMs = {};
+        for (const part of (headers['server-timing'] ?? '').split(',')) {
+            const match = /^(admission|auth|overlap|write|handler);dur=(\d+\.\d)$/.exec(part.trim());
+            if (match) entry.attempt.serverMs[match[1]] = Number(match[2]);
+        }
+        const retryAfter = headers['retry-after'];
         if (retryAfter && /^\d{1,6}$/.test(retryAfter)) entry.attempt.retryAfterSeconds = Number(retryAfter);
         entry.attempt.headersMs = Math.round(performance.now() - entry.start);
         entry.attempt.outcome = 'headers';

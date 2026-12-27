@@ -22,7 +22,9 @@ const reviewedSources = new Map([
     ["app/api/chat/author/route.ts", "dbe9d67060fd44fd90f63e68c7f954577455b2519daf9543f8af1a8f5b9fc829"],
     // Phase 7.4 separates list and create rate limits only. No retrieval or indexing changes.
     // Require the original verified session before deleting all notes.
-    ["app/api/library/highlights/route.ts", "156d518b9052366a551930b4dad4fd354032acf797e7291af9e55e741d5d0f8e"],
+    // Phase 3 retains overlap, indexing and retrieval. Database quota, timing and error redaction reviewed.
+    ["app/api/library/highlights/[id]/route.ts", "3a4866b525e8f8dfaaa9e0c7f1a7cae256b6c2d2fffe95dfd1d52dcde43841cd"],
+    ["app/api/library/highlights/route.ts", "88e3d97426ffc76f3e1dac5cc91d4b420d656ce84c8de6dc1adb9277dc591ad7"],
     // Bind reflection reads and saves to the reader. Indexing and retrieval are unchanged.
     ["app/api/library/reflections/route.ts", "ce29efb917d8f23f31668c83a028de5d912efe501602b9ef480dc129c547b8a6"],
     // The Reader opens a source-scoped preview. Only an explicit follow-up

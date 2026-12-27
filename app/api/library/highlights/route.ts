@@ -1,3 +1,4 @@
+import { highlightFailure, observeHighlightWrite, type HighlightWriteTiming } from "@/lib/server/highlight-write-timing";
 import { wakePersonalEvidenceWorker } from "@/lib/server/wake-personal-evidence-worker";
 import { captureWriteFailure } from "@/lib/server/capture-write-errors";
 import { NextRequest, NextResponse } from "next/server";
@@ -16,7 +17,6 @@ import {
 } from "@/lib/server/highlight-overlaps";
 import type { Database } from "@/types/database";
 
-const HIGHLIGHT_LIMIT = 50; // max highlights per content item
 const HIGHLIGHT_TEXT_MAX = 2_000;
 const NOTE_BODY_MAX = 4_000;
 const HIGHLIGHT_SEARCH_CURSOR_VERSION = "highlights-v1";
@@ -131,10 +131,15 @@ const CreateHighlightSchema = z.object({
 );
 
 export async function POST(request: NextRequest) {
-    const requestId = getRequestId();
+    return observeHighlightWrite("POST", (requestId, timing) => createHighlight(request, requestId, timing));
+}
 
+async function createHighlight(
+    request: NextRequest,
+    requestId: string, timing: HighlightWriteTiming,
+) {
     // The default bucket is shared by path. Listing highlights must not exhaust saves.
-    const rl = await rateLimit(request, { limit: 30, windowMs: 60_000, key: "create" });
+    const rl = await timing.measure("admission", () => rateLimit(request, { limit: 30, windowMs: 60_000, key: "create" }));
     if (!rl.success) {
         return NextResponse.json(
             { error: { code: "RATE_LIMITED", message: "Too many requests." } },
@@ -144,7 +149,7 @@ export async function POST(request: NextRequest) {
 
     try {
         const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await timing.measure("auth", () => supabase.auth.getUser());
 
         if (!user) {
             return apiError("UNAUTHORIZED", "Must be logged in to create a highlight.", 401, requestId);
@@ -172,21 +177,21 @@ export async function POST(request: NextRequest) {
             && anchor_start !== undefined
             && anchor_end !== undefined
         ) {
-            const { overlap, error: overlapError } = await findHighlightOverlap({
+            const { overlap, error: overlapError } = await timing.measure("overlap", () => findHighlightOverlap({
                 supabase,
                 userId: user.id,
                 contentItemId: content_item_id,
                 segmentId: segment_id,
                 anchorStart: anchor_start,
                 anchorEnd: anchor_end,
-            });
+            }));
 
             if (overlapError) {
                 logApiError({
                     requestId,
                     route: "POST /api/library/highlights",
                     message: "Error checking highlight overlap",
-                    error: overlapError,
+                    error: highlightFailure(overlapError),
                     userId: user.id,
                 });
                 return apiError("INTERNAL_ERROR", "Failed to validate highlight selection.", 500, requestId);
@@ -197,17 +202,8 @@ export async function POST(request: NextRequest) {
             }
         }
 
-        // Optional: Check quota per item to prevent massive abuse
-        const { count } = await supabase
-            .from("user_highlights")
-            .select("id", { count: "exact", head: true })
-            .eq("user_id", user.id)
-            .eq("content_item_id", content_item_id);
-
-        if (count && count >= HIGHLIGHT_LIMIT) {
-            return apiError("FORBIDDEN", `Maximum of ${HIGHLIGHT_LIMIT} highlights per item reached.`, 403, requestId);
-        }
-
+        // guard_highlight_write enforces the 50-item quota under the account
+        // lock. A separate count is both stale and an extra serial round trip.
         const payload: HighlightInsert = {
             user_id: user.id,
             content_revision: parsed.data.content_revision ?? null,
@@ -220,12 +216,12 @@ export async function POST(request: NextRequest) {
             anchor_end: anchor_end ?? null,
         };
 
-        const { data, error } = await supabase
+        const { data, error } = await timing.measure("write", () => supabase
             .from("user_highlights")
             // @ts-expect-error - types for user_highlights might be outdated
             .insert(payload)
             .select()
-            .single();
+            .single());
 
         if (error) {
             const admissionFailure = captureWriteFailure(error);
@@ -250,7 +246,7 @@ export async function POST(request: NextRequest) {
                 }
             }
 
-            logApiError({ requestId, route: "POST /api/library/highlights", message: "Error inserting highlight", error });
+            logApiError({ requestId, route: "POST /api/library/highlights", message: "Error inserting highlight", error: highlightFailure(error) });
             return apiError("INTERNAL_ERROR", "Failed to save highlight.", 500, requestId);
         }
 
@@ -292,7 +288,7 @@ export async function POST(request: NextRequest) {
         wakePersonalEvidenceWorker();
         return NextResponse.json({ data, disposition: "created" });
     } catch (error) {
-        logApiError({ requestId, route: "POST /api/library/highlights", message: "Unexpected error", error });
+        logApiError({ requestId, route: "POST /api/library/highlights", message: "Unexpected error", error: highlightFailure(error) });
         return apiError("INTERNAL_ERROR", "An unexpected error occurred", 500, requestId);
     }
 }

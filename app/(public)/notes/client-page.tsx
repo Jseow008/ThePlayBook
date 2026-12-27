@@ -3,6 +3,7 @@
 import { useAuthSessionIdentity } from "@/hooks/useAuthUser";
 import { useInsights } from "@/hooks/useInsights";
 import { InsightCard, InsightPaging } from "@/components/ai/InsightCards";
+import { HighlightWaitError } from "@/lib/highlight-requests";
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
 import { navigateMenu, useInlineMenu } from "@/components/ui/menu-keyboard";
@@ -1500,7 +1501,7 @@ export function BrainClientPage({ initialOwnerId, initialPage, initialReflection
             toast.success(hadNote ? "Note updated" : "Note added");
         } catch (error: any) {
             toast.error(error.message || "Failed to save note");
-            noteDraft.refresh();
+            if (!(error instanceof HighlightWaitError)) noteDraft.refresh();
         }
     };
 

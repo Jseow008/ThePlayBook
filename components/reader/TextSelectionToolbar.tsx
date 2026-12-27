@@ -1,5 +1,6 @@
 "use client";
 
+import { HighlightWaitError } from "@/lib/highlight-requests";
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
 import { useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from "react";
@@ -52,11 +53,13 @@ export function TextSelectionToolbar({
     const landscapePhone = useMediaQuery("(max-width: 1023px) and (max-height: 500px)");
     const mobile = narrow || landscapePhone;
     const [isComposerOpen, setIsComposerOpen] = useState(false);
+    const submitting = useRef(false);
+    const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<Error | null>(null);
     const [checkingReplacement, setCheckingReplacement] = useState(false);
     const createHighlight = useCreateHighlight();
     const updateHighlight = useUpdateHighlight();
-    const pending = checkingReplacement || createHighlight.isPending || updateHighlight.isPending;
+    const pending = saving || checkingReplacement || createHighlight.isPending || updateHighlight.isPending;
     const [savedId, setSavedId] = useState<string | null>(null);
     const [savedColor, setSavedColor] = useState<HighlightColor>("yellow");
     const { selection: selectionInfo, clear } = useReaderSelection(
@@ -128,6 +131,7 @@ export function TextSelectionToolbar({
         if (updates) setCheckingReplacement(true);
         try {
             const current = updates ? await loadHighlightForUpdate(error.details.existingHighlightId) : null;
+            if (updates && !noteDraft.isCurrent()) return;
             if (current?.note_body && !window.confirm("This passage already has a saved note. Replace it with your unfinished edits?")) return;
             await updateHighlight.mutateAsync({
                 ...(current ? { expected: current, expected_user_id: noteDraft.owner } : {}),
@@ -208,11 +212,13 @@ export function TextSelectionToolbar({
     };
 
     const handleSaveNote = async () => {
-        if (pending || !selectionInfo || !draftNote.trim() || !noteDraft.ready) {
+        if (submitting.current || pending || !selectionInfo || !draftNote.trim() || !noteDraft.ready) {
             return;
         }
 
         const selected = selectionInfo;
+        submitting.current = true;
+        setSaving(true);
         const trimmedNote = draftNote.trim();
         setSaveError(null);
 
@@ -235,6 +241,7 @@ export function TextSelectionToolbar({
                     anchor_end: selected.anchorEnd,
                 });
 
+                if (!noteDraft.isCurrent()) return;
                 // POST checks the exact range before inserting. A previous save may
                 // have committed even if its response never reached this tab.
                 if (result.disposition === "existing") {
@@ -255,13 +262,18 @@ export function TextSelectionToolbar({
                     }
                 }
             }
+            if (!noteDraft.isCurrent()) return;
             rememberHighlightColor(draftColor, noteDraft.owner);
             noteDraft.discard();
             toast.success("Highlight & note saved", { position: "top-center" });
             clearSelectionState();
         } catch (error) {
+            if (!noteDraft.isCurrent()) return;
             setSaveError(error instanceof Error ? error : new Error("Could not confirm save."));
-            if (savedId) noteDraft.refresh();
+            if (savedId && !(error instanceof HighlightWaitError)) noteDraft.refresh();
+        } finally {
+            submitting.current = false;
+            setSaving(false);
         }
     };
 
@@ -282,6 +294,7 @@ export function TextSelectionToolbar({
         // inside it without covering draft recovery or account-change controls.
         let status = noteDraft.owner ? <NoteDraftStatus draft={noteDraft} compact /> :
             <p role="status" className="text-xs text-muted-foreground">Sign in to save notes.</p>;
+        if (saving) status = <p role="status" className="text-xs text-muted-foreground">Saving note…</p>;
         if (saveError && noteDraft.ready && !pending) {
             status = <div role="alert" className="app-message text-xs">
                 {saveError instanceof HighlightConflictError ? <>
