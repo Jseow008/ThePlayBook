@@ -60,6 +60,7 @@ type SortDirection = "newest" | "oldest";
 type ColorFilter = "all" | "yellow" | "blue" | "green" | "red" | "purple";
 
 interface BrainClientPageProps {
+    initialOwnerId?: string;
     initialPage: HighlightsPage;
     initialReflections?: ReflectionWithContent[] | null;
     initialAskOpen?: boolean;
@@ -915,7 +916,7 @@ function ReflectionEditorOverlay({
     );
 }
 
-export function BrainClientPage({ initialPage, initialReflections, initialAskOpen = false }: BrainClientPageProps) {
+export function BrainClientPage({ initialOwnerId, initialPage, initialReflections, initialAskOpen = false }: BrainClientPageProps) {
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
@@ -1004,6 +1005,7 @@ export function BrainClientPage({ initialPage, initialReflections, initialAskOpe
     } = useReflections(
         selectedItem === DEFAULT_SELECTED_ITEM ? undefined : selectedItem,
         selectedItem === DEFAULT_SELECTED_ITEM ? initialReflections ?? undefined : undefined,
+        initialOwnerId,
     );
 
     const highlightsFailed = showHighlights && highlightsError;

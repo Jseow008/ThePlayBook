@@ -8,7 +8,11 @@ Local TypeScript, lint, capacity harness (34) and whitespace checks passed. The 
 
 PR #458 initially matched all 36 local files at `9a6303fe`. Scope and Security Gates passed. The CI unit step failed on keyboard focus in NotesDrawer. A local regression test reproduced the initial animation frame overriding a later focus choice. Preserve an intentional focus move within the overlay. The workstation disconnected before follow-up local results could be collected. Apply the same change on GitHub and verify the new head in CI.
 
-Next, verify the updated PR file list and clean-install CI, including full script coverage, disposable database and desktop/mobile browser checks. Keep promotion on hold for the three signed-in journeys, applicable hosted verification and explicit release authorization. The #457 exception ended with that release.
+Follow-up on `86c4125b` in `netflux-phase1-isolation`. The local source tree matched `e8f1146d`. Recovered all 291 passing focused tests. PR scope, security, 2,951 CI unit tests, build and all 18 compiled browser cases passed. The [responsive report](https://github.com/Jseow008/ThePlayBook/actions/runs/51995870467) had 330 first-pass successes, four retry passes, 92 skips and 18 failures. All failures were the missing server-rendered UTC time on Notes across six viewports and three time zones.
+
+Keep authenticated server Notes hidden and inert until browser verification. Filter placeholder rows by the server owner without seeding anonymous query data. Local tests reproduced the missing markup and early-auth hydration mismatch before the fixes. TypeScript, targeted lint, 338 focused tests and 11 timestamp and account checks per time zone passed in UTC, Singapore and Los Angeles. The original browser assertions remain intact.
+
+Next, inspect the replacement CI report on PR #458, especially the 18 timestamp cases. The workstation cannot reach the Docker socket. The signed-in release journeys and applicable hosted verification remain open. No approval to promote or purchase resources. The #457 exception ended with that release.
 
 ## 2026-12-24 | Phase 7.4 mobile Reader review
 

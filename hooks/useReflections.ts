@@ -11,7 +11,7 @@ export type ReflectionWithContent = UserReflection & {
     } | null;
 };
 
-export function useReflections(contentItemId?: string, initialData?: ReflectionWithContent[]) {
+export function useReflections(contentItemId?: string, initialData?: ReflectionWithContent[], initialOwnerId?: string) {
     const user = useAuthUser();
     return useQuery({
         queryKey: ["reflections", contentItemId ?? null, user?.id ?? null],
@@ -26,7 +26,11 @@ export function useReflections(contentItemId?: string, initialData?: ReflectionW
             const { data } = await response.json();
             return (data as ReflectionWithContent[]).filter(row => row.user_id === user?.id);
         },
-        initialData: initialData?.filter(row => row.user_id === user?.id),
+        // SSR has a verified owner before browser auth resolves. Placeholder
+        // rows are observer-only and never populate the anonymous cache.
+        placeholderData: user === undefined && initialOwnerId
+            ? initialData?.filter(row => row.user_id === initialOwnerId) : undefined,
+        initialData: user ? initialData?.filter(row => row.user_id === user.id) : undefined,
     });
 }
 

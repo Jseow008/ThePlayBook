@@ -49,8 +49,9 @@ export default async function BrainPage({ searchParams }: BrainPageProps) {
     };
 
     return (
-        <AccountPage ownerId={user.id} key={user.id}>
+        <AccountPage ownerId={user.id} key={user.id} prerender>
             <BrainClientPage
+                initialOwnerId={user.id}
                 initialPage={initialPage}
                 initialReflections={reflectionsError ? null : (reflections ?? []) as ReflectionWithContent[]}
                 initialAskOpen={resolvedSearchParams?.ask === "1"}
