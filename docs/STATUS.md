@@ -1,3 +1,13 @@
+## 2026-12-28 | Phase 5 chat sessions and draft recovery
+
+Worktree `netflux-phase5-chat`, branch `codex/phase5-ai-chat-recovery`, local implementation `52e828d6`. GitHub main `90f7ad2d` (#461) and local base `55f55248` share tree `f5b6753d`. Direct Git DNS unavailable. Use the GitHub parent and verify the published tree.
+
+Protect unfinished questions from passage suggestions, New chat, temporary session failures and Enter during text composition. Keep unsent edits to personal notes on saved replies in this tab for the same account and reply. Require an authorised read, keep the original edit version, protect newer typing against delayed receipts and clear drafts on cancellation, confirmed save, account switch or sign-out. A failed list refresh must not imply an empty library. No migration, model, prompt, indexing, retrieval or provider change.
+
+Reproduced the regressions, including a stale display when a confirmed save was followed by a failed GET. The initial broad suite flagged the Reader source digest. Reviewed the client diff and updated only the separate source review pin. Historical hosted evidence is unchanged. Final focused run passed 322 tests, broad local run passed 3,323 with 329 skipped, excluding two suites that require listener permissions. Types, lint, 34 capacity checks, 134 unique migration versions and whitespace passed.
+
+Next verify PR scope, full CI, both listener suites, security, Vercel preview, all three compiled P1 journeys and desktop and phone draft recovery with disposable services. Local Docker and listening are restricted. The owner authorised one exception to isolated hosted verification for this release only. No paid branch. Record the evidence and deployment verification in the PR.
+
 ## 2026-12-27 | Phase 4 browser follow-up
 
 Same worktree and branch, PR #461 at `75823bbd` (local `e1f33fa5`). The recorded migration passed replay, scope, security and preview. Compiled journeys passed 18/18. In the responsive suite the desktop and phone Admin tests both found the original text appended to the first replacement. This happened on every attempt. The saved timestamps matched. The other cases had 348 passes, four retry passes and 96 skips.

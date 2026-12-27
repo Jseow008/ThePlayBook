@@ -748,7 +748,7 @@ function VerifiedNotesAskPanel({
                                 className="flex-1 max-h-40 min-h-[52px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground sm:py-3.5 sm:text-[0.95rem]"
                                 rows={1}
                                 onKeyDown={(event) => {
-                                    if (event.key === "Enter" && !event.shiftKey) {
+                                    if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                                         event.preventDefault();
                                         void onSubmit();
                                     }
@@ -1116,7 +1116,7 @@ function VerifiedNotesAskPanel({
                         className="min-h-[54px] max-h-40 w-full flex-1 resize-none bg-transparent px-4 py-3 text-[0.93rem] outline-none placeholder:text-muted-foreground"
                         rows={1}
                         onKeyDown={(event) => {
-                            if (event.key === "Enter" && !event.shiftKey) {
+                            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
                                 event.preventDefault();
                                 void onSubmit();
                             }

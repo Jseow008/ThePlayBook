@@ -53,7 +53,7 @@ export function NotesDrawer({
     onHighlightJump,
 }: NotesDrawerProps) {
     const { user, sessionEpoch } = useAuthSessionIdentity();
-    const insights = useInsights(contentId ? user?.id : undefined, { content: contentId, view: isOpen ? undefined : "count" }, sessionEpoch);
+    const insights = useInsights(contentId ? user?.id : undefined, { content: contentId, view: isOpen ? undefined : "count" }, sessionEpoch, "editable");
     const totalSaved = (highlights?.length ?? 0) + insights.count;
     const [mounted, setMounted] = useState(false);
     const drawerPanelRef = useRef<HTMLDivElement>(null);

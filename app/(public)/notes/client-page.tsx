@@ -963,7 +963,7 @@ export function BrainClientPage({ initialOwnerId, initialPage, initialReflection
     const insights = useInsights(showInsights ? user?.id : undefined, {
         content: selectedItem === "all" ? undefined : selectedItem, q: debouncedSearchQuery.trim(),
         id: focusInsight || undefined, direction: sortBy,
-    }, sessionEpoch);
+    }, sessionEpoch, "editable");
     const showHighlights = !insightsOnly && selectedType !== "reflection";
     const hasReflectionCompatibleFilters = !searchQuery.trim()
         && selectedColor === DEFAULT_SELECTED_COLOR
@@ -1948,7 +1948,7 @@ export function BrainClientPage({ initialOwnerId, initialPage, initialReflection
                                 <h3 className="text-lg font-medium text-foreground">Reflection search is not available yet</h3>
                                 <p className="mx-auto mt-2 max-w-md">Highlights and notes are searched across your library. Reflections are kept outside this focused delivery.</p>
                             </div>
-                        ) : filteredEntryCount === 0 && (insights.loading || (insights.failed && insightsOnly)) ? null : filteredEntryCount === 0 ? (
+                        ) : filteredEntryCount === 0 && (insights.loading || insights.failed) ? null : filteredEntryCount === 0 ? (
                             <div className="rounded-2xl border border-dashed border-white/10 bg-card/20 px-6 py-16 text-center text-muted-foreground">
                                 <BookOpen className="size-12 mx-auto mb-4 opacity-25" />
                                 <h3 className="mb-2 text-lg font-medium text-foreground">{insightsOnly ? "No AI insights found" : "No notes found"}</h3>

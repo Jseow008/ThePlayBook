@@ -20,7 +20,7 @@ import type { HighlightsPage } from "@/hooks/useHighlights";
 import { NotesAskPanel, type NotesChatScope } from "@/components/notes/NotesAskPanel";
 import type { LibrarySnapshot } from "@/lib/server/library-snapshot";
 import { createNotesChatScope, serializeNotesChatScope } from "@/lib/notes-chat-scope";
-import { useVerifiedChatSession } from "@/hooks/useVerifiedChatSession";
+import { useVerifiedChatSession, type ChatSessionVerification } from "@/hooks/useVerifiedChatSession";
 import { ChatSessionStatus } from "@/components/ai/ChatSessionStatus";
 import { VIEWPORT_QUERIES } from "@/lib/breakpoints";
 import { useLibraryChatRecovery } from "@/hooks/useLibraryChatRecovery";
@@ -131,10 +131,11 @@ interface AskClientPageProps {
 }
 
 export function AskClientPage(props: AskClientPageProps) {
-    const { ownerKey, isCurrent, resolved, verificationState = "verified", retryVerification = () => {} } = useVerifiedChatSession({ retainUnverifiedOwner: props.scope === "notes" });
+    const { ownerKey, isCurrent, resolved, verificationState = "verified", retryVerification = () => {} } = useVerifiedChatSession({ retainUnverifiedOwner: true });
     if (!ownerKey) return <div className="p-4"><ChatSessionStatus state={verificationState === "verified" ? (resolved ? "signed-out" : "checking") : verificationState} onRetry={retryVerification} initial /></div>;
     const accountMatches = !props.initialAccountId || JSON.parse(ownerKey)[0] === props.initialAccountId;
-    return <VerifiedAskClientPage key={ownerKey} {...props} initialLibrarySnapshot={accountMatches ? props.initialLibrarySnapshot : undefined} ownerKey={ownerKey} isCurrent={isCurrent} />;
+    return <VerifiedAskClientPage key={ownerKey} {...props} initialLibrarySnapshot={accountMatches ? props.initialLibrarySnapshot : undefined} ownerKey={ownerKey} isCurrent={isCurrent}
+        verificationState={verificationState} retryVerification={retryVerification} />;
 }
 
 function VerifiedAskClientPage({
@@ -144,7 +145,11 @@ function VerifiedAskClientPage({
     initialLibrarySnapshot,
     ownerKey,
     isCurrent,
-}: AskClientPageProps & { ownerKey: string; isCurrent: (key: string) => boolean }) {
+    verificationState,
+    retryVerification,
+}: AskClientPageProps & { ownerKey: string; isCurrent: (key: string) => boolean;
+    verificationState: ChatSessionVerification; retryVerification: () => void }) {
+    const blocked = verificationState !== "verified";
     const recovery = useLibraryChatRecovery(ownerKey, isCurrent);
     const pendingQuestion = useRef<string | null>(null);
     const activeChat = useRef(true);
@@ -239,7 +244,7 @@ function VerifiedAskClientPage({
             content: getMessageText(message as { parts?: Array<{ type: string; text?: string }>; content?: unknown }),
         }))
         .filter((message) => message.role === "user" || message.content.trim().length > 0);
-    const findSaved = useSavedReplies(ownerKey, "library", resolvedScope === "library" && completedMessages.some(turn => turn.role === "assistant"));
+    const findSaved = useSavedReplies(ownerKey, "library", !blocked && resolvedScope === "library" && completedMessages.some(turn => turn.role === "assistant"));
     const lastDisplayMessage = displayMessages[displayMessages.length - 1];
     const {
         containerRef: messagesContainerRef,
@@ -305,11 +310,11 @@ function VerifiedAskClientPage({
             assistantLabel="Ask My Library"
             scopeSummary={libraryComposerLabel}
             messages={displayMessages}
-            disabled={isStreaming || hasError}
+            disabled={blocked || isStreaming || hasError}
         />
     ) : null;
     const renderNewChatButton = () => (
-        <button type="button" onClick={startNewChat} disabled={isStreaming}
+        <button type="button" onClick={startNewChat} disabled={blocked || isStreaming}
             className="rounded-full border border-border/70 bg-card/60 px-3 py-2 text-xs font-medium text-foreground/88 disabled:opacity-50">
             Start new chat
         </button>
@@ -406,7 +411,7 @@ function VerifiedAskClientPage({
                                                                         key={prompt}
                                                                         onClick={() => void sendPrompt(prompt)}
                                                                         className="rounded-full border border-border/70 bg-background/75 px-3 py-1.5 text-[0.72rem] text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-xs"
-                                                                        disabled={isStreaming}
+                                                                        disabled={blocked || isStreaming}
                                                                     >
                                                                         {prompt}
                                                                     </button>
@@ -421,7 +426,7 @@ function VerifiedAskClientPage({
                                                 const followUpActions = message.followups === null ? FOLLOW_UP_ACTIONS
                                                     : message.followups.questions.map(question => ({ label: question, prompt: question }));
                                                 const isLatestAnswer = message.role === "assistant" && message.id === latestAssistantMessageId;
-                                                const showFollowUpActions = !isStreaming && !hasError && isLatestAnswer
+                                                const showFollowUpActions = !blocked && !isStreaming && !hasError && isLatestAnswer
                                                     && message.followups?.status !== 'pending' && followUpActions.length > 0;
 
                                                 return (
@@ -469,7 +474,7 @@ function VerifiedAskClientPage({
                                                             )}
                                                         </div>
 
-                                                        {message.role === "assistant" && completedMessages.some(turn => turn.id === message.id) && (
+                                                        {!blocked && message.role === "assistant" && completedMessages.some(turn => turn.id === message.id) && (
                                                             <SaveInsight ownerKey={ownerKey} known={findSaved(displayMessages[index - 1], message)} message={message} question={displayMessages[index - 1]}
                                                                 source={{ kind: "library" }}/>
                                                         )}
@@ -516,7 +521,7 @@ function VerifiedAskClientPage({
                                                         <p className="text-[0.9rem] font-medium text-destructive sm:text-sm">
                                                             {displayErrorMessage}
                                                         </p>
-                                                        <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={isStreaming}>Try again</button>
+                                                        <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={blocked || isStreaming}>Try again</button>
                                                     </div>
                                                 </div>
                                             )}
@@ -546,7 +551,8 @@ function VerifiedAskClientPage({
                                         </div>
                                     </div>
 
-                                    {!isStreaming && <InsightFollowUp ownerKey={ownerKey}
+                                    {blocked && <ChatSessionStatus state={verificationState} onRetry={retryVerification}/>}
+                                    {!blocked && !isStreaming && <InsightFollowUp ownerKey={ownerKey}
                                         source={{ kind: "library" }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
                                     <form
                                         onSubmit={onSubmit}
@@ -560,7 +566,7 @@ function VerifiedAskClientPage({
                                             className="flex-1 max-h-40 min-h-[52px] max-[375px]:min-h-[68px] w-full resize-none overflow-y-auto bg-transparent px-4 py-3 text-[0.92rem] outline-none placeholder:text-muted-foreground sm:py-3.5 sm:text-[0.95rem]"
                                             rows={1}
                                             onKeyDown={(e) => {
-                                                if (e.key === "Enter" && !e.shiftKey) {
+                                                if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                                                     e.preventDefault();
                                                     void onSubmit();
                                                 }
@@ -570,7 +576,7 @@ function VerifiedAskClientPage({
                                         <div className="mb-2 mr-2">
                                             <button
                                                 type="submit"
-                                                disabled={!input.trim() || isStreaming}
+                                                disabled={!input.trim() || blocked || isStreaming}
                                                 className="touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                                 aria-label="Send message"
                                             >

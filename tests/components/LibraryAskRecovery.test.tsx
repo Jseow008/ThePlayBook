@@ -262,3 +262,11 @@ it('starts a fresh chat explicitly, confirms draft discard, and does not restore
     expect(screen.queryByText('First conversation question')).not.toBeInTheDocument();
     expect(streamFetch).toHaveBeenCalledOnce();
 });
+
+it('does not submit the Library draft when Enter confirms text composition', async () => {
+    render(<AskClientPage />);
+    fireEvent.change(composer(), { target: { value: exact } });
+    await act(async () => { fireEvent.keyDown(composer(), { key: 'Enter', isComposing: true }); });
+    expect(streamFetch).not.toHaveBeenCalled();
+    expect(composer()).toHaveValue(exact);
+});

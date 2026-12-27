@@ -575,3 +575,11 @@ it('recovers a missing intermediate attempt only after another explicit Send',as
     expect(request.messages[0].parts[0].text).toBe(multiline.trim());
     await finish();
 });
+
+it.each(['sidebar', 'page'] as const)('does not submit the %s draft when Enter confirms text composition', async variant => {
+    render(<NotesAskPanel variant={variant} currentScope={scope} onClose={vi.fn()} />);
+    fireEvent.change(composer(), { target: { value: multiline } });
+    await act(async () => { fireEvent.keyDown(composer(), { key: 'Enter', isComposing: true }); });
+    expect(streamFetch).not.toHaveBeenCalled();
+    expect(composer()).toHaveValue(multiline);
+});
