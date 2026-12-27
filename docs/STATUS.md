@@ -1,3 +1,13 @@
+## 2026-12-27 | Phase 2 reading progress and audio
+
+Worktree `netflux-phase2-reading` on `codex/phase2-reading-integrity`. Baseline main `f844130f` (#458). The local checkout at `6f69d012` has the identical tree `37adc78c`. Publish the reviewed tree with the actual main commit as parent. Direct Git DNS is unavailable.
+
+The Reader merges pending section edits over a late library read and keeps Finish and Undo scoped to this visit. Display buffered, device-only, pending, confirmed and failed changes separately. Browse filters out position-only rows before selecting three candidates. Audio completion requires playback across a section boundary. Collapse and Finish suspend Follow, including during buffering. Stale receipts reconcile through the library and unbased offline edits require review. No database, provider, AI request or production changes.
+
+Reproduced the 3/3 to 1/3 regression with the real provider and accordion. Tests cover one write, acknowledgement and reload, partial changes, Undo, reset, storage refusal, seeks, restored playback, rounded and omitted narration, explicit Follow, Browse eligibility, reconnect and concurrent sessions. Reviewed the Reader source pin separately from unchanged historical AI evidence.
+
+TypeScript, lint, the 34 capacity checks and whitespace checks passed. Vitest passed 3,256 cases with 328 skipped and zero failed. Excluded the two local listener suites (start-supabase-ci and launch-validation-scripts) in the restricted workstation. Reused the existing dependency installation. Check the clean-install CI matrix and run the three signed-in journeys with disposable services before release. Record results on the PR. The prior production exception applied only to #458.
+
 ## 2026-12-27 | Phase 1 shared-browser account isolation
 
 Worktree `netflux-phase1-isolation` on `codex/phase1-account-isolation`. Baseline `e05b4e11` (#457). The local clone uses the identical source tree `320ecea3` at `81ca1176`. Publish the verified tree through GitHub with the actual main commit as parent because direct Git DNS was unavailable.

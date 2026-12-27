@@ -82,11 +82,36 @@ function wait(ms: number) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
+type SectionEdit = "complete" | "incomplete" | "listened";
+interface ProgressEdits {
+    sections: Map<string, SectionEdit>;
+    maxIndex: number;
+}
+
+// A late library read supplies the baseline, never a replacement for this
+// visit's edits. Audio must also respect an earlier manual "incomplete".
+function mergeProgress(saved: ReadingProgressData | null, ids: Set<string>, edits: ProgressEdits | null) {
+    const completed = new Set((saved?.completed ?? []).filter(id => ids.has(id)));
+    const incomplete = new Set((saved?.manuallyIncomplete ?? []).filter(id => ids.has(id) && !completed.has(id)));
+    for (const [id, edit] of edits?.sections ?? []) {
+        if (!ids.has(id) || (edit === "listened" && incomplete.has(id))) continue;
+        if (edit === "incomplete") {
+            completed.delete(id);
+            incomplete.add(id);
+        } else {
+            completed.add(id);
+            incomplete.delete(id);
+        }
+    }
+    const maxIndex = Math.min(ids.size - 1, Math.max(-1, saved?.maxSegmentIndex ?? saved?.lastSegmentIndex ?? -1, edits?.maxIndex ?? -1));
+    return { completed, incomplete, maxIndex };
+}
+
 export function ReaderView(props: ReaderViewProps) {
     const { storageScope, isResolvingOwner } = useReadingProgress();
     // Tear down the player, deferred saves and selections together. Cleanup
     // retains the old scope and cannot adopt the next reader's playhead.
-    return <ScopedReader key={isResolvingOwner ? "resolving" : storageScope} {...props} />;
+    return <ScopedReader key={JSON.stringify([isResolvingOwner ? "resolving" : storageScope, props.content.id, props.content.audio_url])} {...props} />;
 }
 
 function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: ReaderViewProps) {
@@ -131,8 +156,10 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
     const [isAudioPlaying, setIsAudioPlaying] = useState(false);
     const [isAudioMiniPlayerVisible, setIsAudioMiniPlayerVisible] = useState(false);
     const [audioMiniPlayerBottomInset, setAudioMiniPlayerBottomInset] = useState(0);
-    const [hasCompletedAudioPlayback, setHasCompletedAudioPlayback] = useState(false);
+    const [listened, setListened] = useState<{ from: number; continuousFrom: number; to: number; ended: boolean } | null>(null);
+    const creditedInterval = useRef<typeof listened>(null);
     const [hasPendingProgressSave, setHasPendingProgressSave] = useState(false);
+    const [saveRefused, setSaveRefused] = useState(false);
     const [segmentScrollRequest, setSegmentScrollRequest] = useState<{
         segmentId: string;
         initialScrollY: number;
@@ -149,7 +176,12 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
     const openedContentIdRef = useRef<string | null>(null);
     const handledReaderEntryRef = useRef<string | null>(null);
     const lastPersistedAudioTimeRef = useRef<number | null>(null);
-    const pendingProgressSaveRef = useRef(false);
+    const pendingEdits = useRef<ProgressEdits | null>(null);
+    const finishUndo = useRef<{
+        previous: ReadingProgressData | null;
+        edits: ProgressEdits | null;
+        submitted: boolean;
+    } | null>(null);
     const progressSnapshotRef = useRef<ReadingProgressData | null>(null);
     const {
         saveReadingProgress,
@@ -241,7 +273,14 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
             durationSec: metadata?.durationSec ?? 0,
         };
         setHasSyncedAudioPosition(true);
-        setHasCompletedAudioPlayback(Boolean(metadata?.isEnded));
+        if (metadata?.playedFromSec !== undefined) {
+            setListened({
+                from: metadata.playedFromSec,
+                continuousFrom: metadata.continuousFromSec ?? metadata.playedFromSec,
+                to: metadata.isEnded ? Math.max(timeSec, metadata.durationSec) : timeSec,
+                ended: metadata.isEnded,
+            });
+        }
         setAudioCurrentTimeSec(timeSec);
         setAudioDurationSec(metadata?.durationSec ?? 0);
         if (metadata?.source === "hero-seek") {
@@ -257,29 +296,29 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
         }
         setIsAudioPlaying(isPlaying);
     }, [readerEntryKey]);
-    const handleExpandedSegmentChange = useCallback((segmentId: string | null) => {
-        setExpandedSegmentId(segmentId);
-
-        if (
-            !segmentId
-            || !hasSyncedAudioPosition
-            || !isAudioFollowEnabled
-            || !activeNarrationSegmentId
-            || segmentId === activeNarrationSegmentId
-        ) {
-            return;
-        }
-
+    // The playhead still records listening progress. Only explicit Follow
+    // can move the accordion again after a passage interaction.
+    const suspendAudioFollow = useCallback(() => {
+        if (!content.audio_url) return;
         setIsAudioFollowEnabled(false);
-    }, [activeNarrationSegmentId, hasSyncedAudioPosition, isAudioFollowEnabled]);
+        setSegmentScrollRequest(null);
+    }, [content.audio_url]);
+    const handleExpandedSegmentChange = useCallback((segmentId: string | null) => {
+        handledReaderEntryRef.current = readerEntryKey;
+        setExpandedSegmentId(segmentId);
+        if (!segmentId || (hasSyncedAudioPosition && activeNarrationSegmentId && segmentId !== activeNarrationSegmentId)) {
+            suspendAudioFollow();
+        }
+    }, [activeNarrationSegmentId, hasSyncedAudioPosition, readerEntryKey, suspendAudioFollow]);
+    const nextScrollRequest = useRef(0);
     const requestSegmentScroll = useCallback((segmentId: string, initialScrollY = window.scrollY, options?: { focusAfterScroll?: boolean; explicitFollow?: boolean }) => {
-        setSegmentScrollRequest((previous) => ({
+        setSegmentScrollRequest({
             segmentId,
             initialScrollY,
             focusAfterScroll: options?.focusAfterScroll,
             explicitFollow: options?.explicitFollow,
-            requestId: (previous?.requestId ?? 0) + 1,
-        }));
+            requestId: ++nextScrollRequest.current,
+        });
     }, []);
     const handleProgressChosen = useCallback((progress: ReadingProgressData | null) => {
         const completed = new Set((progress?.completed ?? []).filter((id) => segmentIdSet.has(id)));
@@ -291,6 +330,9 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
         setCompletedSegments(completed);
         setManuallyIncompleteSegments(manuallyIncomplete);
         setMaxSegmentIndex(Math.min(content.segments.length - 1, Math.max(-1, savedIndex)));
+        pendingEdits.current = null;
+        finishUndo.current = null;
+        setSaveRefused(false);
         setHasPendingProgressSave(false);
         setSegmentScrollRequest(null);
 
@@ -308,17 +350,10 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
             setInitialAudioTimeSec(segmentAudioStart);
             setAudioCurrentTimeSec(segmentAudioStart);
             latestAudioStateRef.current = { timeSec: segmentAudioStart, durationSec: 0 };
-            setHasCompletedAudioPlayback(false);
+            setListened(null);
             setIsAudioFollowEnabled(true);
         }
     }, [content.audio_url, content.segments, readerEntryKey, segmentIdSet]);
-    // The playhead still records listening progress. Only explicit Follow
-    // can move the accordion again after a passage interaction.
-    const suspendAudioFollow = useCallback(() => {
-        if (!content.audio_url) return;
-        setIsAudioFollowEnabled(false);
-        setSegmentScrollRequest(null);
-    }, [content.audio_url]);
     const handleSelecting = useCallback((active: boolean) => {
         if (active) setSegmentScrollRequest(null);
         setSelectingPassage(active);
@@ -360,7 +395,7 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
     const buildProgressSnapshot = useCallback((
         completedSegmentIds: Set<string>,
         lastSegmentIndex: number,
-        manuallyIncompleteSegmentIds = manuallyIncompleteSegments,
+        manuallyIncompleteSegmentIds: Set<string>,
     ): ReadingProgressData | null => {
         const hasMeaningfulProgress = completedSegmentIds.size > 0 || lastSegmentIndex >= 0;
         if (!hasMeaningfulProgress) {
@@ -382,20 +417,31 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
             itemId: content.id,
             totalSegments: content.segments.length,
         };
-    }, [content.id, content.segments, manuallyIncompleteSegments]);
+    }, [content.id, content.segments]);
     const progressSnapshot = useMemo<ReadingProgressData | null>(
-        () => buildProgressSnapshot(completedSegments, maxSegmentIndex),
-        [buildProgressSnapshot, completedSegments, maxSegmentIndex]
+        () => buildProgressSnapshot(completedSegments, maxSegmentIndex, manuallyIncompleteSegments),
+        [buildProgressSnapshot, completedSegments, maxSegmentIndex, manuallyIncompleteSegments]
     );
-    const persistReadingProgress = useCallback((progressData: ReadingProgressData | null = progressSnapshotRef.current) => {
-        if (!readingProgressLoaded || !progressData) {
-            return false;
-        }
+    const queueEdit = useCallback((index: number, id?: string, edit?: SectionEdit) => {
+        finishUndo.current = null;
+        const sections = new Map(pendingEdits.current?.sections);
+        if (id && edit) sections.set(id, edit);
+        pendingEdits.current = { sections, maxIndex: Math.max(pendingEdits.current?.maxIndex ?? -1, index) };
+        setHasPendingProgressSave(true);
+    }, []);
 
-        saveReadingProgress(content.id, progressData);
+    const persistReadingProgress = useCallback(() => {
+        if (!pendingEdits.current || !progressSnapshotRef.current || isResolvingOwner) return;
+        const refused = saveReadingProgress(content.id, progressSnapshotRef.current) === false;
+        setSaveRefused(refused);
+        if (!refused) {
+            pendingEdits.current = null;
+            if (finishUndo.current) finishUndo.current.submitted = true;
+        }
         setHasPendingProgressSave(false);
-        return true;
-    }, [content.id, readingProgressLoaded, saveReadingProgress]);
+    }, [content.id, isResolvingOwner, saveReadingProgress]);
+    const flushProgress = useRef(persistReadingProgress);
+    useLayoutEffect(() => { flushProgress.current = persistReadingProgress; }, [persistReadingProgress]);
 
     const persistAudioResume = useCallback((timeSec: number, durationSec: number, force = false) => {
         if (isResolvingOwner || typeof window === "undefined" || !content.audio_url) {
@@ -430,41 +476,24 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
         lastPersistedAudioTimeRef.current = roundedTimeSec;
     }, [content.audio_url, content.id, isResolvingOwner, storageScope]);
 
-    // Load progress from scoped storage on mount and account changes
-    useEffect(() => {
+    useLayoutEffect(() => {
         progressSnapshotRef.current = progressSnapshot;
     }, [progressSnapshot]);
 
     useEffect(() => {
-        pendingProgressSaveRef.current = hasPendingProgressSave;
-    }, [hasPendingProgressSave]);
-
-    useEffect(() => {
-        if (!savedProgress) {
-            setCompletedSegments(new Set());
-            setManuallyIncompleteSegments(new Set());
-            setMaxSegmentIndex(-1);
-            setHasPendingProgressSave(false);
-            return;
+        const state = mergeProgress(savedProgress, segmentIdSet, pendingEdits.current);
+        setCompletedSegments(state.completed);
+        setManuallyIncompleteSegments(state.incomplete);
+        setMaxSegmentIndex(state.maxIndex);
+        const undo = finishUndo.current;
+        if (undo && !undo.submitted) {
+            const prior = mergeProgress(savedProgress, segmentIdSet, undo.edits);
+            undo.previous = buildProgressSnapshot(prior.completed, prior.maxIndex, prior.incomplete);
+        } else if (undo && !savedProgress?.isCompleted) {
+            // Another session has already superseded this Finish.
+            finishUndo.current = null;
         }
-
-        const sanitizedCompletedSegments = (savedProgress.completed || []).filter((segmentId) => segmentIdSet.has(segmentId));
-        setCompletedSegments(new Set(sanitizedCompletedSegments));
-        setManuallyIncompleteSegments(new Set((savedProgress.manuallyIncomplete ?? [])
-            .filter((segmentId) => segmentIdSet.has(segmentId) && !sanitizedCompletedSegments.includes(segmentId))));
-        setMaxSegmentIndex(
-            Math.min(
-                content.segments.length - 1,
-                Math.max(
-                    -1,
-                    typeof savedProgress.maxSegmentIndex === "number"
-                        ? savedProgress.maxSegmentIndex
-                        : savedProgress.lastSegmentIndex ?? -1,
-                )
-            ),
-        );
-        setHasPendingProgressSave(false);
-    }, [content.segments.length, savedProgress, segmentIdSet]);
+    }, [buildProgressSnapshot, savedProgress, segmentIdSet]);
 
     useEffect(() => {
         const shouldPreserveEntryDecision = handledReaderEntryRef.current === readerEntryKey;
@@ -474,7 +503,7 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
             setAudioDurationSec(0);
             setInitialAudioTimeSec(0);
             setHasSyncedAudioPosition(false);
-            setHasCompletedAudioPlayback(false);
+            setListened(null);
             setIsAudioFollowEnabled(true);
             setSelectingPassage(false);
             setIsAudioPlaying(false);
@@ -485,7 +514,6 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
         }
 
         setCelebrationRequest(null);
-        setHasPendingProgressSave(false);
     }, [readerEntryKey, storageScope]);
 
     useEffect(() => {
@@ -525,7 +553,7 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
             setInitialAudioTimeSec(segmentAudioStart);
             setAudioCurrentTimeSec(segmentAudioStart);
             latestAudioStateRef.current = { timeSec: segmentAudioStart, durationSec: 0 };
-            setHasCompletedAudioPlayback(false);
+            setListened(null);
             setIsAudioFollowEnabled(true);
         }
     }, [
@@ -607,7 +635,8 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
     const handleSegmentOpen = (segmentId: string, index: number) => {
         // Update max opened index
         setMaxSegmentIndex((prev) => Math.max(prev, index));
-        setHasPendingProgressSave(true);
+        handledReaderEntryRef.current = readerEntryKey;
+        queueEdit(index);
     };
 
     // Handle explicit segment completion
@@ -631,7 +660,8 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
 
         // Update max opened index just in case
         setMaxSegmentIndex((prev) => Math.max(prev, index));
-        setHasPendingProgressSave(true);
+        handledReaderEntryRef.current = readerEntryKey;
+        queueEdit(index, segmentId, "complete");
     };
 
     const handleSegmentIncomplete = (segmentId: string, index: number) => {
@@ -643,7 +673,8 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
         });
         setManuallyIncompleteSegments((prev) => new Set(prev).add(segmentId));
         setMaxSegmentIndex((prev) => Math.max(prev, index));
-        setHasPendingProgressSave(true);
+        handledReaderEntryRef.current = readerEntryKey;
+        queueEdit(index, segmentId, "incomplete");
     };
 
     const handleFinishReading = useCallback(() => {
@@ -651,13 +682,16 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
             return;
         }
 
-        const previousCompletedSegments = new Set(completedSegments);
-        const previousManuallyIncompleteSegments = new Set(manuallyIncompleteSegments);
-        const previousMaxSegmentIndex = maxSegmentIndex;
-        const previousProgress = buildProgressSnapshot(previousCompletedSegments, previousMaxSegmentIndex, previousManuallyIncompleteSegments);
-        const finalCompletedSegments = new Set(content.segments.map((segment) => segment.id));
-        const finalMaxSegmentIndex = content.segments.length - 1;
-        const finalProgress = buildProgressSnapshot(finalCompletedSegments, finalMaxSegmentIndex, new Set());
+        handledReaderEntryRef.current = readerEntryKey;
+        suspendAudioFollow();
+        const undo = { previous: progressSnapshot, edits: pendingEdits.current, submitted: false };
+        finishUndo.current = undo;
+        const finalCompletedSegments = new Set(segmentIds);
+        const finalMaxSegmentIndex = segmentIds.length - 1;
+        pendingEdits.current = {
+            sections: new Map(segmentIds.map(id => [id, "complete"])),
+            maxIndex: finalMaxSegmentIndex,
+        };
 
         setCelebrationRequest(celebrationScopeKey);
         setCompletedSegments(finalCompletedSegments);
@@ -665,57 +699,43 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
         setMaxSegmentIndex(finalMaxSegmentIndex);
         setExpandedSegmentId(null);
         setProgressChoiceDestination({ kind: "completion", afterCollapse: true, scopeKey: celebrationScopeKey });
-        progressSnapshotRef.current = finalProgress;
-
-        if (finalProgress && readingProgressLoaded) {
-            saveReadingProgress(content.id, finalProgress);
-            setHasPendingProgressSave(false);
-        } else {
-            setHasPendingProgressSave(true);
-        }
+        progressSnapshotRef.current = buildProgressSnapshot(finalCompletedSegments, finalMaxSegmentIndex, new Set());
+        if (readingProgressLoaded) persistReadingProgress();
+        else setHasPendingProgressSave(true);
 
         toast.success("Marked as finished", {
             action: {
                 label: "Undo",
                 onClick: () => {
+                    if (finishUndo.current !== undo) return;
+                    finishUndo.current = null;
+                    setSaveRefused(false);
                     setCelebrationRequest(null);
                     setProgressChoiceDestination(null);
-                    setCompletedSegments(new Set(previousCompletedSegments));
-                    setManuallyIncompleteSegments(new Set(previousManuallyIncompleteSegments));
-                    setMaxSegmentIndex(previousMaxSegmentIndex);
-                    progressSnapshotRef.current = previousProgress;
-
-                    if (!readingProgressLoaded) {
-                        setHasPendingProgressSave(Boolean(previousProgress));
-                        return;
+                    const prior = mergeProgress(undo.previous, segmentIdSet, null);
+                    setCompletedSegments(prior.completed);
+                    setManuallyIncompleteSegments(prior.incomplete);
+                    setMaxSegmentIndex(prior.maxIndex);
+                    progressSnapshotRef.current = undo.previous;
+                    // Before submission, cancel only Finish. Keep earlier edits
+                    // queued and never delete an account row we have not read.
+                    pendingEdits.current = undo.submitted ? null : undo.edits;
+                    setHasPendingProgressSave(Boolean(pendingEdits.current));
+                    if (undo.submitted) {
+                        if (undo.previous) saveReadingProgress(content.id, undo.previous);
+                        else removeFromProgress(content.id);
                     }
-
-                    if (previousProgress) {
-                        saveReadingProgress(content.id, previousProgress);
-                    } else {
-                        removeFromProgress(content.id);
-                    }
-
-                    setHasPendingProgressSave(false);
                     toast.success("Reading progress restored");
                 },
             },
         });
     }, [
-        buildProgressSnapshot,
-        celebrationScopeKey,
-        completedSegments,
-        manuallyIncompleteSegments,
-        content.id,
-        content.segments,
-        maxSegmentIndex,
-        readingProgressLoaded,
-        removeFromProgress,
-        saveReadingProgress,
+        buildProgressSnapshot, celebrationScopeKey, content.id, content.segments.length,
+        persistReadingProgress, progressSnapshot, readerEntryKey, readingProgressLoaded,
+        removeFromProgress, saveReadingProgress, segmentIds, segmentIdSet, suspendAudioFollow,
     ]);
 
-    // Derive book completion state
-    const isBookCompleted = content.segments.length > 0 && content.segments.every((segment) => completedSegments.has(segment.id));
+    const isBookCompleted = content.segments.length > 0 && content.segments.every(segment => completedSegments.has(segment.id));
 
     useEffect(() => {
         if (!progressChoiceDestination) return;
@@ -773,20 +793,31 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
             return;
         }
 
-        const flushPendingProgress = () => {
-            if (!pendingProgressSaveRef.current) {
-                return;
-            }
-
-            persistReadingProgress();
+        // Do not flush on a callback identity change (including hydration).
+        // On exit the provider journals unbased changes for explicit review.
+        const flushPendingProgress = () => flushProgress.current();
+        const resetProgress = (event: Event) => {
+            if ((event as CustomEvent).detail?.scope !== storageScope) return;
+            pendingEdits.current = null;
+            finishUndo.current = null;
+            progressSnapshotRef.current = null;
+            setSaveRefused(false);
+            setCompletedSegments(new Set());
+            setManuallyIncompleteSegments(new Set());
+            setMaxSegmentIndex(-1);
+            setHasPendingProgressSave(false);
+            setCelebrationRequest(null);
+            setProgressChoiceDestination(null);
         };
-
+        window.addEventListener("netflux_library_reset", resetProgress);
         window.addEventListener("pagehide", flushPendingProgress);
         return () => {
             flushPendingProgress();
+            finishUndo.current = null;
             window.removeEventListener("pagehide", flushPendingProgress);
+            window.removeEventListener("netflux_library_reset", resetProgress);
         };
-    }, [persistReadingProgress]);
+    }, [storageScope]);
 
     useEffect(() => {
         if (!hasSyncedAudioPosition || !content.audio_url) {
@@ -1116,56 +1147,25 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
     }, [activeNarrationSegmentId, expandedSegmentId, hasSyncedAudioPosition, isAudioFollowEnabled, requestSegmentScroll, selectingPassage]);
 
     useEffect(() => {
-        if (!hasSyncedAudioPosition) {
-            return;
+        if (!listened || creditedInterval.current === listened) return;
+        creditedInterval.current = listened;
+        const passed = new Set(findCompletedSegmentIdsForPlaybackTime(content.segments, listened.to, listened));
+        if (!passed.size) return;
+        const next = new Set(completedSegments);
+        let furthest = -1;
+        for (const [index, segment] of content.segments.entries()) {
+            const id = segment.id;
+            if (next.has(id) || manuallyIncompleteSegments.has(id)) continue;
+            if (!passed.has(id)) continue;
+            next.add(id);
+            furthest = index;
+            queueEdit(index, id, "listened");
         }
-
-        const completedByAudio = hasCompletedAudioPlayback
-            ? content.segments.map((segment) => segment.id)
-            : findCompletedSegmentIdsForPlaybackTime(content.segments, audioCurrentTimeSec);
-        const eligibleCompletedByAudio = completedByAudio.filter((id) => !manuallyIncompleteSegments.has(id));
-        if (eligibleCompletedByAudio.length === 0) {
-            return;
-        }
-
-        const nextCompletedSegments = new Set(completedSegments);
-        for (const segmentId of eligibleCompletedByAudio) {
-            nextCompletedSegments.add(segmentId);
-        }
-
-        const didAdvanceCompletedSegments = nextCompletedSegments.size !== completedSegments.size;
-
-        const completedSegmentIdSet = new Set(eligibleCompletedByAudio);
-        const furthestCompletedIndex = content.segments.reduce((maxIndex, segment, index) => {
-            if (!completedSegmentIdSet.has(segment.id)) {
-                return maxIndex;
-            }
-
-            return Math.max(maxIndex, index);
-        }, -1);
-
-        const nextMaxSegmentIndex = furthestCompletedIndex >= 0
-            ? Math.max(maxSegmentIndex, furthestCompletedIndex)
-            : maxSegmentIndex;
-        const didAdvanceMaxSegmentIndex = nextMaxSegmentIndex !== maxSegmentIndex;
-
-        if (!didAdvanceCompletedSegments && !didAdvanceMaxSegmentIndex) {
-            return;
-        }
-
-        if (didAdvanceCompletedSegments) {
-            if (content.segments.every(segment => nextCompletedSegments.has(segment.id))) {
-                setCelebrationRequest(celebrationScopeKey);
-            }
-            setCompletedSegments(nextCompletedSegments);
-        }
-
-        if (didAdvanceMaxSegmentIndex) {
-            setMaxSegmentIndex(nextMaxSegmentIndex);
-        }
-
-        setHasPendingProgressSave(true);
-    }, [audioCurrentTimeSec, completedSegments, content.segments, hasCompletedAudioPlayback, hasSyncedAudioPosition, manuallyIncompleteSegments, maxSegmentIndex, celebrationScopeKey]);
+        if (furthest < 0) return;
+        if (next.size === content.segments.length) setCelebrationRequest(celebrationScopeKey);
+        setCompletedSegments(next);
+        setMaxSegmentIndex(previous => Math.max(previous, furthest));
+    }, [celebrationScopeKey, completedSegments, content.segments, listened, manuallyIncompleteSegments, queueEdit]);
 
     return (
         <div className={`min-h-screen bg-background font-sans text-foreground transition-colors duration-300 reader-${readerTheme} reader-font-${fontFamily} reader-spacing-${lineHeight}`}>
@@ -1208,7 +1208,8 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
                     onAudioPlaybackStarted={handleAudioPlaybackStarted}
                 />
 
-                <ReaderSyncStatus itemId={content.id} hasProgress={Boolean(savedProgress)} saveQueued={hasPendingProgressSave} />
+                <ReaderSyncStatus itemId={content.id} hasProgress={Boolean(savedProgress)}
+                    saveQueued={hasPendingProgressSave} retrySave={saveRefused ? persistReadingProgress : undefined} />
 
                 <GuestProgressChoice
                     contentId={content.id}

@@ -32,7 +32,8 @@ const reviewedSources = new Map([
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
     // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
     // Account changes reset the player and activity timer. No AI request changes.
-    ["components/reader/ReaderView.tsx", "462fa8063eaec6fb7d0a88c78f9bc6a3831a42e277d267ee1d7da34645714cec"],
+    // Only progress tracking, save status and audio navigation changed in Phase 2.
+    ["components/reader/ReaderView.tsx", "c271da28d2cf257950422f80fd8ab24b5dc626b4e2b857dfd27a061e8d34581d"],
 ]);
 
 describe("Luna recorded decisions remain bound to evaluated requests and adapter", () => {

@@ -51,14 +51,26 @@ export function findSegmentIdForPlaybackTime(
 
 export function findCompletedSegmentIdsForPlaybackTime(
     segments: TimedSegmentLike[],
-    currentTimeSec: number
+    currentTimeSec: number,
+    interval?: { from: number; continuousFrom: number; ended: boolean },
 ) {
+    const from = interval?.from ?? 0;
+    const start = interval?.continuousFrom ?? 0;
+    // The narration generator stores rounded seconds. Only a real ending
+    // can bridge the final fraction. Never infer omitted narration from a gap.
+    const through = interval?.ended ? currentTimeSec + 0.5 : currentTimeSec;
+    const entirelyUntimed = interval?.ended && start === 0 && segments.every(
+        segment => segment.start_time_sec === null && segment.end_time_sec === null
+    );
     return segments
-        .filter(
-            (segment) =>
-                typeof segment.end_time_sec === "number"
-                && currentTimeSec >= segment.end_time_sec
-        )
+        .filter(segment => {
+            if (entirelyUntimed) return true;
+            if (start > 0 && (segment.start_time_sec === null || segment.start_time_sec < start)) return false;
+            if (segment.end_time_sec === null) {
+                return interval?.ended && segment.start_time_sec !== null && segment.start_time_sec < currentTimeSec;
+            }
+            return from < segment.end_time_sec && through >= segment.end_time_sec;
+        })
         .sort((a, b) => a.order_index - b.order_index)
-        .map((segment) => segment.id);
+        .map(segment => segment.id);
 }

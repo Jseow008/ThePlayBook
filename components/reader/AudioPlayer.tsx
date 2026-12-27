@@ -7,7 +7,7 @@
  * Displays in the Reader header when audio is available.
  */
 
-import { useState, useRef, useEffect, useImperativeHandle, type Ref } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useImperativeHandle, type Ref } from "react";
 import { createPortal } from "react-dom";
 import { Headphones, Pause, Play, RotateCcw, RotateCw, Volume2, VolumeX, X } from "lucide-react";
 import { APP_NAME } from "@/lib/brand";
@@ -17,6 +17,10 @@ import { useVisualViewportGeometry } from "@/hooks/useVisualViewportGeometry";
 export interface AudioTimeChangeMetadata {
     durationSec: number;
     isEnded: boolean;
+    // Only native playback can provide a listened interval. A position alone
+    // (seeking, restoring, or an ended event after a scrub) conveys no credit.
+    playedFromSec?: number;
+    continuousFromSec?: number;
     source?: "hero-seek" | "mini-seek" | "skip";
 }
 
@@ -63,9 +67,17 @@ export function AudioPlayer({
 }: AudioPlayerProps) {
     const playerContainerRef = useRef<HTMLDivElement>(null);
     const audioRef = useRef<HTMLAudioElement>(null);
+    const playbackStarted = useRef(onPlaybackStarted);
+    useLayoutEffect(() => { playbackStarted.current = onPlaybackStarted; }, [onPlaybackStarted]);
+    const playback = useRef({ playing: false, seeking: false, start: 0, through: 0, lastFrom: null as number | null });
+    const movePlayhead = (audio: HTMLAudioElement, time: number) => {
+        playback.current.start = playback.current.through = time;
+        playback.current.lastFrom = null;
+        audio.currentTime = time;
+    };
     useImperativeHandle(inlineControls, () => ({
         seek(seconds) {
-            if (audioRef.current) audioRef.current.currentTime = seconds;
+            if (audioRef.current) movePlayhead(audioRef.current, seconds);
         },
     }), []);
     useEffect(() => {
@@ -122,6 +134,7 @@ export function AudioPlayer({
     }, [mediaArtworkUrl, mediaAuthor, mediaTitle, title]);
 
     useEffect(() => {
+        playback.current = { playing: false, seeking: false, start: 0, through: 0, lastFrom: null as number | null };
         hasAppliedInitialTimeRef.current = false;
         setIsPlaying(false);
         setCurrentTime(0);
@@ -156,7 +169,21 @@ export function AudioPlayer({
         const audio = audioRef.current;
         if (!audio) return;
 
+        const resetInterval = (seeking: boolean) => {
+            playback.current.seeking = seeking;
+            playback.current.start = playback.current.through = audio.currentTime;
+            playback.current.lastFrom = null;
+        };
+        const handleSeeking = () => resetInterval(true);
+        const handleSeeked = () => resetInterval(false);
         const handleTimeUpdate = () => {
+            const run = playback.current;
+            const from = run.through;
+            const advanced = run.playing && !run.seeking && !audio.seeking && audio.currentTime > from;
+            if (advanced) {
+                run.lastFrom = from;
+                run.through = audio.currentTime;
+            }
             setCurrentTime(audio.currentTime);
             if (audio.currentTime < audio.duration) {
                 setHasEnded(false);
@@ -164,6 +191,7 @@ export function AudioPlayer({
             onTimeChange?.(audio.currentTime, {
                 durationSec: Number.isFinite(audio.duration) ? audio.duration : 0,
                 isEnded: false,
+                ...(advanced ? { playedFromSec: from, continuousFromSec: run.start } : {}),
             });
         };
         const handleLoadedMetadata = () => {
@@ -176,15 +204,26 @@ export function AudioPlayer({
             onTimeChange?.(audio.currentTime, {
                 durationSec: Number.isFinite(audio.duration) ? audio.duration : 0,
                 isEnded: true,
+                // Browsers may pause before ended. Only round the final
+                // fraction if this interval actually advanced.
+                ...(playback.current.lastFrom !== null && !playback.current.seeking && !audio.seeking
+                    ? { playedFromSec: playback.current.lastFrom, continuousFromSec: playback.current.start } : {}),
             });
+            playback.current.playing = false;
+            resetInterval(false);
         };
         const handlePlay = () => {
+            playback.current.playing = true;
+            // A pause does not break listening continuity. A new starting
+            // position, including replay or a restored playhead, does.
+            if (audio.seeking || audio.currentTime !== playback.current.through) resetInterval(audio.seeking);
             setIsPlaying(true);
             setIsMiniPlayerDismissed(false);
             setHasEnded(false);
             onPlaybackStateChange?.(true);
         };
         const handlePause = () => {
+            playback.current.playing = false;
             setIsPlaying(false);
             onPlaybackStateChange?.(false);
         };
@@ -215,6 +254,8 @@ export function AudioPlayer({
             }
         };
 
+        audio.addEventListener("seeking", handleSeeking);
+        audio.addEventListener("seeked", handleSeeked);
         audio.addEventListener("timeupdate", handleTimeUpdate);
         audio.addEventListener("loadedmetadata", handleLoadedMetadata);
         audio.addEventListener("ended", handleEnded);
@@ -228,6 +269,8 @@ export function AudioPlayer({
         }
 
         return () => {
+            audio.removeEventListener("seeking", handleSeeking);
+            audio.removeEventListener("seeked", handleSeeked);
             audio.removeEventListener("timeupdate", handleTimeUpdate);
             audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
             audio.removeEventListener("ended", handleEnded);
@@ -255,7 +298,7 @@ export function AudioPlayer({
             return;
         }
 
-        audio.currentTime = safeResumeTime;
+        movePlayhead(audio, safeResumeTime);
         setCurrentTime(safeResumeTime);
         hasAppliedInitialTimeRef.current = true;
         onTimeChange?.(safeResumeTime, {
@@ -279,8 +322,9 @@ export function AudioPlayer({
             setIsMiniPlayerDismissed(false);
             setHasEnded(false);
             await audio.play();
+            if (audioRef.current !== audio) return;
             setIsPlaying(true);
-            onPlaybackStarted?.(audio.currentTime);
+            playbackStarted.current?.(audio.currentTime);
         } catch (error) {
             const message = error instanceof Error && error.message.trim().length > 0
                 ? error.message
@@ -303,7 +347,7 @@ export function AudioPlayer({
         if (!audio) return;
 
         const newTime = parseFloat(e.target.value);
-        audio.currentTime = newTime;
+        movePlayhead(audio, newTime);
         setCurrentTime(newTime);
         setHasEnded(false);
         onTimeChange?.(newTime, {
@@ -319,7 +363,7 @@ export function AudioPlayer({
 
         const maxTime = Number.isFinite(audio.duration) ? audio.duration : duration;
         const nextTime = Math.min(Math.max(0, audio.currentTime + deltaSeconds), Math.max(0, maxTime || 0));
-        audio.currentTime = nextTime;
+        movePlayhead(audio, nextTime);
         setCurrentTime(nextTime);
         setHasEnded(false);
         onTimeChange?.(nextTime, {
