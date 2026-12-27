@@ -1,3 +1,11 @@
+## 2026-12-27 | Phase 4 Admin publishing and versions
+
+Worktree `netflux-phase4-admin`, branch `codex/phase4-admin-publishing`, local implementation `f71da43e`. GitHub main `6035db2a` (#460) and the local base `1db8fd5f` share tree `e9974979`. Direct Git DNS unavailable. Publish the inspected tree with the actual GitHub parent.
+
+Draft saves return the exact locked timestamp. A second save uses that revision. Recheck the saved draft at review and both summaries at publication. Editing, an unresolved upload or uncertain confirmation prevents a stale publish. Keep the two actions separate. Clear obsolete audio timings in the same write and surface publication warnings. Preserve the original and personal records.
+
+Ten regression cases failed before the fix. Final focused suite passed 88 tests. The broader local run passed 3,302 with 329 skipped before the final focused additions, excluding two listener suites that require loopback access. Types, lint, 34 capacity checks, migration versions and whitespace passed. Local Docker and listening are restricted. Next verify the disposable CI replay, revision conflicts, desktop and mobile publication, then check the release target. The owner authorised one hosted verification exception for this release only. No paid branch. Reconcile any version assigned by the migration connector before merge. Record release evidence in the PR.
+
 ## 2026-12-27 | Phase 3 report-only header follow-up
 
 Same worktree and branch. PR #460 at `29c0d675` (local `38554d0a`) passed scope, security, quota, clean CI and 18 compiled public cases. Signed-in Library, mobile Save and Send, edited citation, CSP, guest reload and interrupted Save passed on disposable services. Retry after losing an acknowledged insert confirmed the same row in 422 ms. No live AI. See the PR for evidence.

@@ -4,6 +4,38 @@ import { describe, expect, it } from "vitest";
 const url = process.env.CONTENT_CONTINUITY_DATABASE_URL;
 const suite = url ? describe : describe.skip;
 suite("edition admission on an explicitly disposable database", () => {
+    it("returns the locked revision, permits the next save and rejects stale editors without losing timing changes", async () => {
+        const host = new URL(url!).hostname;
+        if (!["localhost", "127.0.0.1", "[::1]"].includes(host) && process.env.CONTENT_CONTINUITY_DISPOSABLE !== "1") {
+            throw new Error("Explicit disposable database required");
+        }
+        const db = new Client({ connectionString: url });
+        const id = randomUUID();
+        await db.connect();
+        try {
+            await db.query("SELECT set_config('request.jwt.claim.role','service_role',false)");
+            await db.query("INSERT INTO public.content_item(id,title,type,status,audio_url) VALUES($1,'Two editors','article','draft','https://example.invalid/old.mp3')", [id]);
+            await db.query("INSERT INTO public.segment(item_id,order_index,markdown_body,start_time_sec,end_time_sec) VALUES($1,0,'First passage',2,10)", [id]);
+            const stamp = async () => (await db.query("SELECT updated_at::text AS stamp FROM public.content_item WHERE id=$1", [id])).rows[0].stamp;
+            const save = async (base: string, patch: Record<string,string>) =>
+                (await db.query("SELECT public.admin_save_content_revision($1,$2,NULL,NULL,$3) AS receipt", [id, patch, base])).rows[0].receipt;
+            const before = await stamp();
+            const first = await save(before, { title: "First save" });
+            expect(first.content_id).toBe(id);
+            expect(typeof first.updated_at).toBe("string");
+            const next = await save(first.updated_at, { title: "Second save", audio_url: "https://example.invalid/new.mp3" });
+            expect(next.updated_at).not.toBe(first.updated_at);
+            await expect(save(first.updated_at, { title: "Stale edit" })).rejects.toMatchObject({ code: "40001" });
+            const state = await db.query(`SELECT c.title, c.audio_url, c.updated_at = $2::timestamptz AS exact_stamp,
+                s.start_time_sec, s.end_time_sec FROM public.content_item c JOIN public.segment s ON c.id=s.item_id WHERE c.id=$1`, [id, next.updated_at]);
+            expect(state.rows).toEqual([{ title: "Second save", audio_url: "https://example.invalid/new.mp3",
+                exact_stamp: true, start_time_sec: null, end_time_sec: null }]);
+        } finally {
+            try { await db.query("DELETE FROM public.content_item WHERE id=$1", [id]); }
+            finally { await db.end(); }
+        }
+    });
+
     it("keeps unrelated saves independent and bounds contention on either replacement ID", async () => {
         const parsed = new URL(url!);
         if (!["localhost", "127.0.0.1", "[::1]"].includes(parsed.hostname) && process.env.CONTENT_CONTINUITY_DISPOSABLE !== "1") {

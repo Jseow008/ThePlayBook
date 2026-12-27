@@ -53,6 +53,7 @@ vi.mock("next/cache", () => ({
 
 describe("Admin content series support", () => {
     const seriesId = "123e4567-e89b-12d3-a456-426614174111";
+    const sourceStamp = "2026-12-27T02:00:00.000001+00:00";
 
     beforeEach(() => {
         vi.clearAllMocks();
@@ -804,12 +805,31 @@ describe("Admin content series support", () => {
             rpc,
         } as unknown as ReturnType<typeof getAdminClient>);
         const res = await updateAdminContent(new NextRequest("http://localhost/api/admin/content/" + id, {
-            method: "PUT", body: JSON.stringify({ title: "Draft", duration_seconds: 900, segments: sections }),
+            method: "PUT", body: JSON.stringify({ source_updated_at: sourceStamp, title: "Draft", duration_seconds: 900, segments: sections }),
         }), { params: Promise.resolve({ id }) });
         expect(res.status).toBe(200);
         const patch = rpc.mock.calls[0][1].p_content_patch;
         if (expected === undefined) expect(patch).not.toHaveProperty("duration_seconds");
         else expect(patch.duration_seconds).toBe(expected);
+    });
+
+    it("requires a revision and returns the exact transaction timestamp without rereading the row", async () => {
+        const id = "123e4567-e89b-12d3-a456-426614174000";
+        const updatedAt = "2026-12-27T02:00:00.000002+00:00";
+        const rpc = vi.fn().mockResolvedValue({ data: { content_id: id, created_version: false, updated_at: updatedAt }, error: null });
+        const from = vi.fn(() => ({ select: () => ({ eq: () => ({ single: async () => ({
+            data: { status: "draft", series_id: null }, error: null,
+        }) }) }) }));
+        vi.mocked(getAdminClient).mockReturnValue({ from, rpc } as unknown as ReturnType<typeof getAdminClient>);
+        const save = (stamp?: string) => updateAdminContent(new NextRequest("http://localhost/api/admin/content/" + id, {
+            method: "PUT", body: JSON.stringify({ title: "Saved", source_updated_at: stamp }),
+        }), { params: Promise.resolve({ id }) });
+        expect((await save()).status).toBe(400);
+        expect(rpc).not.toHaveBeenCalled();
+        const result = await save(sourceStamp);
+        expect((await result.json()).data.updated_at).toBe(updatedAt);
+        expect(rpc).toHaveBeenCalledExactlyOnceWith("admin_save_content_revision", expect.objectContaining({ p_source_updated_at: sourceStamp }));
+        expect(from).toHaveBeenCalledTimes(1);
     });
 
     it("forwards series updates through the graph RPC and revalidates the series page", async () => {
@@ -849,6 +869,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Matthew 5-7: Sermon on the Mount",
                 series_id: seriesId,
                 series_order: 2,
@@ -922,6 +943,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 status: "verified",
                 segments: [],
             }),
@@ -1023,6 +1045,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Gospel of Matthew",
             }),
         });
@@ -1097,6 +1120,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 segments: [{
                     id: "11111111-1111-1111-1111-111111111111",
                     order_index: 0,
@@ -1189,6 +1213,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 segments: [{
                     order_index: 0,
                     title: "Current segment",
@@ -1272,6 +1297,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 segments: [{
                     id: "11111111-1111-1111-1111-111111111111",
                     order_index: 0,
@@ -1355,6 +1381,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 audio_url: "https://example.com/audio/current.mp3",
                 segments: [{
                     order_index: 0,
@@ -1438,6 +1465,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Updated title only",
                 audio_url: "https://example.com/audio/current.mp3",
             }),
@@ -1552,6 +1580,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 status: "verified",
             }),
         });
@@ -1644,6 +1673,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 status: "verified",
             }),
         });
@@ -1736,6 +1766,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Minor verified edit",
             }),
         });
@@ -1811,6 +1842,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Matthew 5-7: Sermon on the Mount",
                 series_id: seriesId,
                 series_order: 2,
@@ -1855,6 +1887,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Matthew 5-7: Sermon on the Mount",
                 series_id: seriesId,
                 series_order: 2,
@@ -1908,6 +1941,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Matthew 5-7: Sermon on the Mount",
                 series_id: seriesId,
                 series_order: 2,
@@ -1961,6 +1995,7 @@ describe("Admin content series support", () => {
             new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
                 method: "PUT",
                 body: JSON.stringify({
+                    source_updated_at: sourceStamp,
                     title: "Matthew 5-7: Sermon on the Mount",
                     series_id: seriesId,
                     series_order: 2,
@@ -2095,6 +2130,7 @@ describe("Admin content series support", () => {
         const req = new NextRequest(new URL("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000"), {
             method: "PUT",
             body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 title: "Timing Validation",
                 segments: [
                     {
@@ -2165,6 +2201,7 @@ describe("Admin content series support", () => {
         } as unknown as ReturnType<typeof getAdminClient>);
         const res = await updateAdminContent(new NextRequest("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000", {
             method: "PUT", body: JSON.stringify({
+                source_updated_at: sourceStamp,
                 cover_image_url: "https://example.com/new.jpg", status: "verified",
                 ...(mode === "omitted" ? {} : { quick_mode_json: { ...quick, ...(mode === "untrusted metadata" ? { category: "Overwrite", notebook_id: "Overwrite" } : {}) } }),
             }),
@@ -2190,7 +2227,7 @@ describe("Admin content series support", () => {
             rpc,
         } as unknown as ReturnType<typeof getAdminClient>);
         const res = await updateAdminContent(new NextRequest("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000", {
-            method: "PUT", body: JSON.stringify({ status, quick_mode_json: { ...quick, big_idea: "Rewritten" }, segments: [{ order_index: 0, markdown_body: "Original" }] }),
+            method: "PUT", body: JSON.stringify({ source_updated_at: sourceStamp, status, quick_mode_json: { ...quick, big_idea: "Rewritten" }, segments: [{ order_index: 0, markdown_body: "Original" }] }),
         }), { params: Promise.resolve({ id: "123e4567-e89b-12d3-a456-426614174000" }) });
         expect(res.status).toBe(409);
         expect((await res.json()).error.message).toContain("Highlights or notes protect this reading text");
@@ -2205,7 +2242,7 @@ describe("Admin content series support", () => {
             rpc,
         } as unknown as ReturnType<typeof getAdminClient>);
         const res = await updateAdminContent(new NextRequest("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000", {
-            method:"PUT",body:JSON.stringify({status:"draft"}),
+            method:"PUT",body:JSON.stringify({ source_updated_at: sourceStamp, status:"draft"}),
         }),{params:Promise.resolve({id:"123e4567-e89b-12d3-a456-426614174000"})});
         expect(res.status).toBe(409);
         expect((await res.json()).error.code).toBe("CONFLICT");
@@ -2218,7 +2255,7 @@ describe("Admin content series support", () => {
         const from = vi.fn(() => ({select: () => ({eq: () => ({single: async () => ({data:{status:"draft"},error:null})})})}));
         vi.mocked(getAdminClient).mockReturnValue({ from, rpc } as unknown as ReturnType<typeof getAdminClient>);
         const res = await updateAdminContent(new NextRequest("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000", {
-            method:"PUT", body: JSON.stringify({status:"draft", quick_mode_json: {hook:"Revision",big_idea:"Idea",key_takeaways:["One"]}}),
+            method:"PUT", body: JSON.stringify({ source_updated_at: sourceStamp, status:"draft", quick_mode_json: {hook:"Revision",big_idea:"Idea",key_takeaways:["One"]}}),
         }),{params:Promise.resolve({id:"123e4567-e89b-12d3-a456-426614174000"})});
         expect(res.status).toBe(200);
         expect(await res.json()).toMatchObject({success:true,data:{id:draftId,version_draft:true}});
@@ -2231,7 +2268,7 @@ describe("Admin content series support", () => {
         const rpc = vi.fn().mockResolvedValue({ data:null,error:{code:"40001",message:"Open the existing draft",hint:draftId} });
         vi.mocked(getAdminClient).mockReturnValue({from: () => ({select: () => ({eq: () => ({single: async () => ({data:{status:"draft"},error:null})})})}),rpc} as unknown as ReturnType<typeof getAdminClient>);
         const res = await updateAdminContent(new NextRequest("http://localhost/api/admin/content/123e4567-e89b-12d3-a456-426614174000", {
-            method:"PUT",body:JSON.stringify({status:"draft"}),
+            method:"PUT",body:JSON.stringify({ source_updated_at: sourceStamp, status:"draft"}),
         }),{params:Promise.resolve({id:"123e4567-e89b-12d3-a456-426614174000"})});
         expect(res.status).toBe(409);
         expect(await res.json()).toMatchObject({error:{code:"CONFLICT",details:{draftId}}});

@@ -63,6 +63,7 @@ const seriesOptions = [
 function createInitialData() {
     return {
         id: "22222222-2222-2222-2222-222222222222",
+        source_updated_at: "2026-12-27T01:00:00.000001+00:00",
         title: "Existing Content",
         author: "Test Author",
         type: "podcast" as const,
@@ -88,6 +89,17 @@ function createInitialData() {
         segments: [],
         artifacts: [],
     };
+}
+
+const savedAt = "2026-12-27T01:00:00.000002+00:00";
+const saveReview = () => fireEvent.click(screen.getByRole("button", { name: "Save and review updated version" }));
+const publishVersion = () => screen.queryByRole("button", { name: "Publish updated version" });
+function reviewOf(id: string, stamp = savedAt) {
+    return Response.json({
+        source: { id: "original", title: "Old", updated_at: "2026-12-26T10:00:00Z" },
+        replacement: { id, title: "Updated", updated_at: stamp },
+        preserved: { libraryRecords: 1, highlights: 1, reflections: 1 },
+    });
 }
 
 describe("ContentForm", () => {
@@ -125,7 +137,7 @@ describe("ContentForm", () => {
             },
             segments: [{ id: "33333333-3333-4333-8333-333333333333", order_index: 0, title: "Original", markdown_body: "Original passage" }],
         };
-        vi.mocked(fetch).mockResolvedValue({ json: async () => ({ success: true }) } as Response);
+        vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({ success: true }) } as Response);
         render(<ContentForm initialData={item} isEditing />);
         fireEvent.change(screen.getByPlaceholderText("Or paste image URL directly..."), {
             target: { value: "https://example.com/new-cover.jpg" },
@@ -141,7 +153,7 @@ describe("ContentForm", () => {
     });
 
     it("submits a published text edit and displays the version-protection conflict", async () => {
-        vi.mocked(fetch).mockResolvedValue({ json: async () => ({
+        vi.mocked(fetch).mockResolvedValue({ ok: true, json: async () => ({
             success: false, error: { message: "Published reading text is protected." },
         }) } as Response);
         render(<ContentForm initialData={createInitialData()} isEditing />);
@@ -158,8 +170,8 @@ describe("ContentForm", () => {
         vi.mocked(fetch).mockImplementation(async (url) => ({
             ok: true,
             json: async () => String(url).endsWith("/version")
-                ? { source: { id: "old", title: "Old", updated_at: "old-time" }, replacement: { id: item.id, title: "New", updated_at: "new-time" }, preserved: { libraryRecords: 0, highlights: 0, reflections: 0 } }
-                : { success: true },
+                ? { source: { id: "old", title: "Old", updated_at: "old-time" }, replacement: { id: item.id, title: "New", updated_at: savedAt }, preserved: { libraryRecords: 0, highlights: 0, reflections: 0 } }
+                : { success: true, data: { id: item.id, updated_at: savedAt } },
         }) as Response);
         render(<ContentForm initialData={item} isEditing isVersionDraft />);
         fireEvent.change(screen.getByLabelText("Big Idea"), { target: { value: "Draft rewrite" } });
@@ -170,6 +182,7 @@ describe("ContentForm", () => {
         await waitFor(() => expect(routerPushMock).toHaveBeenCalled());
         const saves = vi.mocked(fetch).mock.calls.filter(([, options]) => options?.method === "PUT");
         expect(saves).toHaveLength(2);
+        expect(JSON.parse(String(saves[1][1]?.body)).source_updated_at).toBe(savedAt);
         expect(JSON.parse(String(saves[1][1]?.body)).quick_mode_json.big_idea).toBe(item.quick_mode_json.big_idea);
     });
 
@@ -389,8 +402,8 @@ describe("ContentForm", () => {
 
     it("saves an updated version privately before review and invalidates review when editing resumes", async () => {
         const item = createInitialData();
-        vi.mocked(fetch).mockResolvedValueOnce({json: async () => ({success:true})} as Response)
-            .mockResolvedValueOnce({ok:true,json:async () => ({source:{id:"old",title:"Old",updated_at:"old-time"},replacement:{id:item.id,title:"New",updated_at:"new-time"},preserved:{libraryRecords:1,highlights:1,reflections:0}})} as Response);
+        vi.mocked(fetch).mockResolvedValueOnce({ok:true,json: async () => ({success:true,data:{id:item.id,updated_at:savedAt}})} as Response)
+            .mockResolvedValueOnce({ok:true,json:async () => ({source:{id:"old",title:"Old",updated_at:"old-time"},replacement:{id:item.id,title:"New",updated_at:savedAt},preserved:{libraryRecords:1,highlights:1,reflections:0}})} as Response);
         render(<ContentForm initialData={item} isEditing isVersionDraft />);
         fireEvent.change(screen.getByLabelText("Big Idea"),{target:{value:"Unpublished rewrite"}});
         fireEvent.click(screen.getByRole("button",{name:"Save and review updated version"}));
@@ -403,4 +416,91 @@ describe("ContentForm", () => {
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 
+    it("retains newer edits while advancing only the confirmed revision for a delayed save", async () => {
+        const item = createInitialData();
+        let finish!: (response: Response) => void;
+        vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+            .mockResolvedValueOnce(Response.json({ success: false, error: { message: "Another editor saved first." } }, { status: 409 }));
+        render(<ContentForm initialData={item} isEditing isVersionDraft />);
+        const editor = screen.getByLabelText("Big Idea");
+        fireEvent.change(editor, { target: { value: "First revision" } });
+        saveReview();
+        fireEvent.change(editor, { target: { value: "Later edit" } });
+        finish(Response.json({ success: true, data: { id: item.id, updated_at: savedAt } }));
+        expect(await screen.findByText(/newer edits/i)).toBeVisible();
+        expect(publishVersion()).toBeNull();
+        expect(fetch).toHaveBeenCalledTimes(1);
+        saveReview();
+        expect(await screen.findByText(/Another editor saved first/)).toBeVisible();
+        expect(JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body))).toMatchObject({
+            source_updated_at: savedAt, quick_mode_json: { big_idea: "Later edit" },
+        });
+        expect(editor).toHaveValue("Later edit");
+        expect(routerPushMock).not.toHaveBeenCalled();
+    });
+
+    it.each(["missing", "other draft", "other revision"])("refuses a %s save or review receipt", async problem => {
+        const item = createInitialData();
+        vi.mocked(fetch).mockResolvedValueOnce(Response.json({ success: true, data: {
+            id: item.id, updated_at: problem === "missing" ? undefined : savedAt,
+        }})).mockResolvedValueOnce(reviewOf(problem === "other draft" ? "other" : item.id,
+            problem === "other revision" ? "2026-12-27T01:00:00.000003+00:00" : savedAt));
+        render(<ContentForm initialData={item} isEditing isVersionDraft />);
+        saveReview();
+        expect(await screen.findByRole("alert")).toBeVisible();
+        expect(publishVersion()?.hasAttribute("disabled") ?? true).toBe(true);
+        expect(fetch).toHaveBeenCalledTimes(problem === "missing" ? 1 : 2);
+        expect(routerPushMock).not.toHaveBeenCalled();
+    });
+
+    it.each(["cover", "hero", "audio"])("blocks both actions while a %s upload is unsettled", async zone => {
+        const item = { ...createInitialData(), is_featured: true, audio_url: "https://example.com/old.mp3" };
+        let finish!: (response: Response) => void;
+        vi.mocked(fetch).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+        render(<ContentForm initialData={item} isEditing />);
+        const file = zone === "audio" ? new File(["new"], "new.mp3", { type: "audio/mpeg" })
+            : new File(["new"], "new.png", { type: "image/png" });
+        const drop = () => fireEvent.drop(screen.getByTestId(zone + "-upload-dropzone"), { dataTransfer: { files: [file] } });
+        drop();
+        drop();
+        const publish = screen.getByRole("button", { name: "Publish" });
+        expect(publish).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Save as Draft" })).toBeDisabled();
+        fireEvent.click(publish);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        finish(new Response("", { status: 503 }));
+        await screen.findByRole("alert");
+        expect(publish).toBeDisabled();
+        expect(screen.getByDisplayValue(item.audio_url)).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: /Keep current|Continue without/ }));
+        expect(publish).toBeEnabled();
+    });
+
+    it("invalidates pending publication on upload and requires review of the new audio", async () => {
+        const item = { ...createInitialData(), audio_url: "https://example.com/old.mp3" };
+        const next = "2026-12-27T01:01:00+00:00";
+        const url = "https://example.com/new.mp3";
+        let finish!: (response: Response) => void;
+        vi.mocked(fetch).mockResolvedValueOnce(Response.json({ success: true, data: { id: item.id, updated_at: savedAt } }))
+            .mockResolvedValueOnce(reviewOf(item.id))
+            .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
+            .mockResolvedValueOnce(Response.json({ success: true, data: { id: item.id, updated_at: next } }))
+            .mockResolvedValueOnce(reviewOf(item.id, next));
+        render(<ContentForm initialData={item} isEditing isVersionDraft />);
+        saveReview();
+        await waitFor(() => expect(publishVersion()).toBeEnabled());
+        fireEvent.drop(screen.getByTestId("audio-upload-dropzone"), { dataTransfer: {
+            files: [new File(["new"], "new.mp3", { type: "audio/mpeg" })],
+        } });
+        expect(publishVersion()).toBeNull();
+        expect(screen.getByDisplayValue(item.audio_url)).toBeDisabled();
+        finish(Response.json({ url }));
+        await screen.findByDisplayValue(url);
+        expect(publishVersion()).toBeNull();
+        saveReview();
+        await waitFor(() => expect(publishVersion()).toBeEnabled());
+        expect(JSON.parse(String(vi.mocked(fetch).mock.calls[3][1]?.body))).toMatchObject({
+            audio_url: url, source_updated_at: savedAt, status: "draft",
+        });
+    });
 });
