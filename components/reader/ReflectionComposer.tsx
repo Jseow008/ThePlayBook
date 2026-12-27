@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Lightbulb, Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
+import { useAuthUser } from "@/hooks/useAuthUser";
+import { getStorageScope } from "@/lib/local-user-storage";
 import { useOverlayInteractions } from "@/hooks/useOverlayInteractions";
 import type { ReaderTheme } from "@/hooks/useReaderSettings";
 import {
@@ -19,10 +21,6 @@ import { OVERLAY_LAYER_CLASS } from "@/lib/overlay-layers";
 const REFLECTION_PROMPT = "What idea do you want to remember from this?";
 const REFLECTION_MAX_LENGTH = 1_000;
 
-function getDraftKey(contentId: string) {
-    return `netflux_reflection_draft:v1:${contentId}`;
-}
-
 interface ReflectionComposerProps {
     contentRevision?: string | null;
     contentId: string;
@@ -36,7 +34,28 @@ interface ReflectionComposerProps {
     onSaved: () => void;
 }
 
-export function ReflectionComposer({
+export function ReflectionComposer(props: ReflectionComposerProps) {
+    const user = useAuthUser();
+    if (!props.isOpen || user === undefined || Boolean(user) !== props.isAuthenticated) return null;
+
+    const suffix = `${props.contentId}:${props.contentRevision ?? "original"}`;
+    const draftKey = `netflux_reflection_draft:v2:${getStorageScope(user?.id)}:${suffix}`;
+    return (
+        <OpenReflectionComposer
+            {...props}
+            key={draftKey}
+            ownerId={user?.id ?? null}
+            draftKey={draftKey}
+            guestKey={`netflux_reflection_draft:v2:guest:${suffix}`}
+            existingReflection={user && props.existingReflection?.user_id === user.id ? props.existingReflection : null}
+        />
+    );
+}
+
+function OpenReflectionComposer({
+    draftKey,
+    guestKey,
+    ownerId,
     contentRevision,
     contentId,
     contentTitle,
@@ -47,11 +66,11 @@ export function ReflectionComposer({
     returningFromSignIn = false,
     onClose,
     onSaved,
-}: ReflectionComposerProps) {
+}: ReflectionComposerProps & { draftKey: string; guestKey: string; ownerId: string | null }) {
     const dialogRef = useRef<HTMLDivElement | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-    const [draft, setDraft] = useState("");
-    const [hasLoadedDraft, setHasLoadedDraft] = useState(false);
+    const [edit, setEdit] = useState<string | null>(null);
+    const draft = edit ?? existingReflection?.reflection_text ?? "";
     const [isDraftStored, setIsDraftStored] = useState(false);
     const [showSignInPrompt, setShowSignInPrompt] = useState(false);
     const [isDeleteArmed, setIsDeleteArmed] = useState(false);
@@ -66,10 +85,10 @@ export function ReflectionComposer({
     const persistDraft = useCallback((nextDraft: string) => {
         try {
             if (nextDraft) {
-                window.sessionStorage.setItem(getDraftKey(contentId), nextDraft);
+                window.sessionStorage.setItem(draftKey, nextDraft);
                 setIsDraftStored(true);
             } else {
-                window.sessionStorage.removeItem(getDraftKey(contentId));
+                window.sessionStorage.removeItem(draftKey);
                 setIsDraftStored(false);
             }
             return true;
@@ -78,15 +97,11 @@ export function ReflectionComposer({
             setIsDraftStored(false);
             return false;
         }
-    }, [contentId]);
+    }, [draftKey]);
 
     const closeWithDraft = useCallback(() => {
         if (saveReflection.isPending) {
             return;
-        }
-
-        if (draft) {
-            persistDraft(draft);
         }
 
         captureAnalyticsEvent("reflection_skipped", {
@@ -95,7 +110,7 @@ export function ReflectionComposer({
             user_state: isAuthenticated ? "authenticated" : "anonymous",
         });
         onClose();
-    }, [contentId, draft, isAuthenticated, onClose, persistDraft, saveReflection.isPending]);
+    }, [contentId, isAuthenticated, onClose, saveReflection.isPending]);
 
     useOverlayInteractions({
         enabled: isOpen && mounted,
@@ -107,42 +122,31 @@ export function ReflectionComposer({
     });
 
     useEffect(() => {
-        setIsDraftStored(false);
         try {
-            const storedDraft = window.sessionStorage.getItem(getDraftKey(contentId));
-            if (storedDraft !== null) {
-                setDraft(storedDraft);
-                setIsDraftStored(storedDraft.length > 0);
-            } else if (existingReflection?.reflection_text) {
-                setDraft(existingReflection.reflection_text);
+            const storage = window.sessionStorage;
+            let saved = storage.getItem(draftKey);
+            // Only the explicit sign-in action can arm a one-time guest handoff.
+            if (ownerId && returningFromSignIn && storage.getItem("netflux_reflection_handoff") === guestKey) {
+                storage.removeItem("netflux_reflection_handoff");
+                const guest = storage.getItem(guestKey);
+                if (saved === null && guest) {
+                    storage.setItem(draftKey, guest);
+                    storage.removeItem(guestKey);
+                    saved = guest;
+                }
+            }
+            if (saved !== null) {
+                setEdit(saved);
+                setIsDraftStored(true);
             }
         } catch {
-            // Private browsing or disabled storage should not block reflection writing.
-        } finally {
-            setHasLoadedDraft(true);
+            // Writing still works when browser storage is disabled.
         }
-    }, [contentId, existingReflection?.reflection_text]);
-
-    useEffect(() => {
-        if (!hasLoadedDraft) {
-            return;
-        }
-
-        const timeoutId = window.setTimeout(() => {
-            persistDraft(draft);
-        }, 300);
-
-        return () => window.clearTimeout(timeoutId);
-    }, [draft, hasLoadedDraft, persistDraft]);
+    }, [draftKey, guestKey, ownerId, returningFromSignIn]);
 
     const discardDraft = () => {
-        setDraft("");
-        setIsDraftStored(false);
-        try {
-            window.sessionStorage.removeItem(getDraftKey(contentId));
-        } catch {
-            // Ignore unavailable session storage.
-        }
+        setEdit("");
+        persistDraft("");
     };
 
     const handleSave = async () => {
@@ -161,6 +165,12 @@ export function ReflectionComposer({
                 toast.error("Your browser could not keep this draft. Copy it before signing in.");
                 return;
             }
+            try {
+                window.sessionStorage.setItem("netflux_reflection_handoff", guestKey);
+            } catch {
+                toast.error("Copy this draft before signing in. Browser storage is unavailable.");
+                return;
+            }
             const returnUrl = new URL(window.location.href);
             returnUrl.searchParams.set(REFLECTION_RESUME_PARAM, "1");
             const returnTo = `${returnUrl.pathname}${returnUrl.search}`;
@@ -169,7 +179,9 @@ export function ReflectionComposer({
         }
 
         try {
+            if (!ownerId) return;
             await saveReflection.mutateAsync({
+                expected_user_id: ownerId,
                 content_item_id: contentId,
                 content_revision: contentRevision ?? null,
                 prompt: REFLECTION_PROMPT,
@@ -267,8 +279,8 @@ export function ReflectionComposer({
                             aria-describedby="reflection-composer-help"
                             value={draft}
                             onChange={(event) => {
-                                setDraft(event.target.value);
-                                setIsDraftStored(false);
+                                setEdit(event.target.value);
+                                persistDraft(event.target.value);
                             }}
                             maxLength={REFLECTION_MAX_LENGTH}
                             placeholder="A few sentences is enough."

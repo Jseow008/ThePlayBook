@@ -165,6 +165,9 @@ export function useOverlayInteractions({
             }
 
             const container = containerRef.current;
+            // A keyboard or pointer interaction may have already moved focus
+            // into the overlay while this frame was waiting to run.
+            if (document.activeElement !== activeElement && container?.contains(document.activeElement)) return;
             const focusTarget =
                 initialFocusRef?.current
                 ?? getOverlayFocusableElements(container)[0]

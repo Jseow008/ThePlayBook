@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import type { StorageScope } from "@/lib/local-user-storage";
 import { useQueryClient } from "@tanstack/react-query";
 import { browseReadingDaysKey, type ActivityDay } from "@/lib/browse-reading-days";
 
@@ -87,26 +88,30 @@ async function getAnonymousActivitySession() {
  * Hook to track reading time and send heartbeats to the server.
  * Tracks time only when the window is focused and user is "active" (optional).
  */
-export function useReadingTimer(contentId?: string) {
+export function useReadingTimer(contentId?: string, scope: StorageScope = "guest") {
     const queryClient = useQueryClient();
     const [secondsRead, setSecondsRead] = useState(0);
-    const intervalRef = useRef<NodeJS.Timeout | null>(null);
-    const pendingSecondsRef = useRef(0);
-    const trackingEnabledRef = useRef(true);
-    const heartbeatInFlightRef = useRef(false);
-
     useEffect(() => {
+        setSecondsRead(0);
         if (!contentId) return;
 
-        const startTimer = () => {
-            if (intervalRef.current) return;
+        // Old requests can finish after navigation or sign-in. Each effect
+        // owns its counters, including the final flush during cleanup.
+        const ownerId = scope === "guest" ? null : scope.slice("user:".length);
+        let interval: ReturnType<typeof setInterval> | null = null;
+        let pendingSeconds = 0;
+        let trackingEnabled = true;
+        let heartbeatInFlight = false;
 
-            intervalRef.current = setInterval(() => {
+        const startTimer = () => {
+            if (interval) return;
+
+            interval = setInterval(() => {
                 if (document.visibilityState === 'visible') {
                     setSecondsRead(prev => prev + 1);
-                    pendingSecondsRef.current += 1;
+                    pendingSeconds += 1;
 
-                    if (pendingSecondsRef.current >= HEARTBEAT_BATCH_SECONDS) {
+                    if (pendingSeconds >= HEARTBEAT_BATCH_SECONDS) {
                         void sendHeartbeat();
                     }
                 }
@@ -114,16 +119,16 @@ export function useReadingTimer(contentId?: string) {
         };
 
         const stopTimer = () => {
-            if (intervalRef.current) {
-                clearInterval(intervalRef.current);
-                intervalRef.current = null;
+            if (interval) {
+                clearInterval(interval);
+                interval = null;
             }
         };
 
         const sendHeartbeat = async (flushShortSession = false) => {
-            if (!trackingEnabledRef.current || heartbeatInFlightRef.current) return;
+            if (!trackingEnabled || heartbeatInFlight) return;
 
-            const toSend = pendingSecondsRef.current;
+            const toSend = pendingSeconds;
 
             if (toSend === 0) return;
 
@@ -131,17 +136,19 @@ export function useReadingTimer(contentId?: string) {
                 return;
             }
 
-            heartbeatInFlightRef.current = true;
+            heartbeatInFlight = true;
+            pendingSeconds = 0;
             try {
-                const anonymousSession = await getAnonymousActivitySession();
-                const visitorId = anonymousSession?.visitorId ?? getOrCreateVisitorId();
-                pendingSecondsRef.current = 0;
+                const anonymousSession = ownerId ? null : await getAnonymousActivitySession();
+                const visitorId = ownerId ? null : anonymousSession?.visitorId ?? getOrCreateVisitorId();
                 const payload: {
+                    expected_user_id: string | null;
                     duration_seconds: number;
                     content_id: string;
                     visitor_id?: string;
                     visitor_token?: string;
                 } = {
+                    expected_user_id: ownerId,
                     duration_seconds: toSend,
                     content_id: contentId,
                 };
@@ -161,8 +168,8 @@ export function useReadingTimer(contentId?: string) {
                     body: JSON.stringify(payload)
                 });
 
-                if (response.status === 401 || response.status === 403) {
-                    trackingEnabledRef.current = false;
+                if ([401, 403, 409].includes(response.status)) {
+                    trackingEnabled = false;
                     return;
                 }
 
@@ -188,9 +195,9 @@ export function useReadingTimer(contentId?: string) {
                 }
             } catch (error) {
                 console.error("Failed to send reading heartbeat", error);
-                pendingSecondsRef.current += toSend;
+                pendingSeconds += toSend;
             } finally {
-                heartbeatInFlightRef.current = false;
+                heartbeatInFlight = false;
             }
         };
 
@@ -221,7 +228,7 @@ export function useReadingTimer(contentId?: string) {
             window.removeEventListener('pagehide', flushSession);
             window.removeEventListener('beforeunload', flushSession);
         };
-    }, [contentId, queryClient]);
+    }, [contentId, scope, queryClient]);
 
     return { secondsRead, formattedTime: formatTime(secondsRead) };
 }

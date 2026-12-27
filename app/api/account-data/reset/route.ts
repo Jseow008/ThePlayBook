@@ -1,3 +1,4 @@
+import { matchesAccountConfirmation } from "@/lib/server/account-data-snapshot-auth";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { apiError, getRequestId, logApiError } from "@/lib/server/api";
@@ -12,6 +13,10 @@ export async function POST(request: NextRequest) {
         const supabase = await createClient();
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) return apiError("UNAUTHORIZED", "Sign in to reset your library.", 401, requestId);
+
+        if (!await matchesAccountConfirmation(request, supabase, user.id)) {
+            return apiError("CONFLICT", "Your session changed. Confirm again in Settings.", 409, requestId);
+        }
 
         const limit = await strictPublicRateLimit(request, {
             limit: 3,

@@ -225,6 +225,22 @@ describe("useReadingProgress", () => {
         expect(result.current.totalLibraryItems).toBe(3);
     });
 
+    it("rejects a stale guest save callback after sign-in", async () => {
+        const { result } = renderHook(() => useReadingProgress(), { wrapper });
+        await waitFor(() => expect(result.current.isLoaded).toBe(true));
+        const guestSave = result.current.saveReadingProgress;
+        act(() => {
+            currentAuthUser = { id: "user-b" };
+            authStateChangeHandler?.("SIGNED_IN", { user: currentAuthUser });
+        });
+        await waitFor(() => expect(result.current.user?.id).toBe("user-b"));
+        act(() => guestSave("item", {
+            itemId: "item", completed: ["seg-1"], lastSegmentIndex: 0, lastReadAt: new Date().toISOString(), isCompleted: false,
+        }));
+        expect(localStorage.getItem(progressKey("user:user-b", "item"))).toBeNull();
+        expect(result.current.getProgress("item")).toBeNull();
+    });
+
     it("saves new guest reading progress under the scoped guest key", async () => {
         const { result } = renderHook(() => useReadingProgress(), { wrapper });
 

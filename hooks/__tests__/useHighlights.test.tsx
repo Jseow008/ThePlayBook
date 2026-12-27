@@ -47,11 +47,47 @@ describe("useHighlights", () => {
     });
 
     it("does not request highlights for a guest or unresolved session", () => {
-        mockUser.mockReturnValue(undefined);
+        mockSessionIdentity.mockReturnValue({ user: undefined, sessionEpoch: 0 });
         const { rerender } = renderHook(() => useHighlights("content-1"), { wrapper: createWrapper() });
-        mockUser.mockReturnValue(null);
+        mockSessionIdentity.mockReturnValue({ user: null, sessionEpoch: 1 });
         rerender();
         expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("limits optimistic notes and failed-save rollbacks to the originating account and session", async () => {
+        const client = new QueryClient();
+        const own = ["highlights", "item", 50, "user-1", 0];
+        const other = ["highlights", "item", 50, "user-2", 0];
+        const prior = ["highlights", "item", 50, "user-1", -1];
+        const paged = ["highlights", "infinite", "user-2", 0, "item"];
+        for (const key of [own, other, prior, paged]) client.setQueryData(key, []);
+        let finish!: (response: Response) => void;
+        fetchMock.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+        const view = renderHook(() => useCreateHighlight(), {
+            wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+        });
+        act(() => view.result.current.mutate({
+            content_item_id: "item", content_revision: null, highlighted_text: "Quote", note_body: "Private",
+        }));
+        await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+        expect(client.getQueryData(own)).toMatchObject([{ user_id: "user-1", note_body: "Private" }]);
+        expect(client.getQueryData(other)).toEqual([]);
+        expect(client.getQueryData(prior)).toEqual([]);
+        mockSessionIdentity.mockReturnValue({ user: { id: "user-2" }, sessionEpoch: 1 });
+        view.rerender();
+        client.setQueryData(other, ["fresh"]);
+        client.setQueryData(paged, ["fresh page"]);
+        finish(new Response("{}", { status: 409 }));
+        await waitFor(() => expect(view.result.current.isError).toBe(true));
+        expect(client.getQueryData(own)).toEqual([]);
+        expect(client.getQueryData(other)).toEqual(["fresh"]);
+        expect(client.getQueryData(paged)).toEqual(["fresh page"]);
+    });
+
+    it("drops a late response carrying another account's rows", async () => {
+        fetchMock.mockResolvedValueOnce({ ok: true, json: async () => ({ data: [{ user_id: "user-2", note_body: "private" }] }) });
+        const view = renderHook(() => useHighlights("content-1"), { wrapper: createWrapper() });
+        await waitFor(() => expect(view.result.current.data).toEqual([]));
     });
 
     it("includes content item and limit query params when provided", async () => {

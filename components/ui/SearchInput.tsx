@@ -7,7 +7,9 @@ import { SearchBox } from "@/components/ui/SearchBox";
 import { cn } from "@/lib/utils";
 import { beginSearchJourney, resolveSearchFilterHref, resolveSearchQueryHref, setSearchDraftQuery } from "@/lib/search-journey-measurement";
 
-const RECENT_SEARCHES_KEY = "netflux_recent_searches";
+import { useAuthUser } from "@/hooks/useAuthUser";
+import { getStorageScope } from "@/lib/local-user-storage";
+
 const MAX_RECENT_SEARCHES = 5;
 const SEARCH_DEBOUNCE_MS = 600;
 
@@ -60,7 +62,10 @@ export function SearchInput({
 
     const [query, setQuery] = useState(initialQuery);
     const [isFocused, setIsFocused] = useState(false);
-    const [recentSearches, setRecentSearches] = useState<string[]>([]);
+    const user = useAuthUser();
+    const historyKey = user === undefined ? null : `netflux_recent_searches:v2:${getStorageScope(user?.id)}`;
+    const [history, setHistory] = useState<{ key: string; terms: string[] } | null>(null);
+    const recentSearches = history?.key === historyKey ? history.terms : [];
     const inputRef = useRef<HTMLInputElement>(null);
     const debounceRef = useRef<NodeJS.Timeout | null>(null);
     const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,22 +79,28 @@ export function SearchInput({
         setSearchDraftQuery(null);
     }, []);
 
-    // Load recent searches from localStorage
     useEffect(() => {
-        setRecentSearches(parseRecentSearches(localStorage.getItem(RECENT_SEARCHES_KEY)));
-    }, []);
+        if (!historyKey) return;
+        // The old, unscoped list has no provable owner. Never import it.
+        try {
+            setHistory({ key: historyKey, terms: parseRecentSearches(localStorage.getItem(historyKey)) });
+        } catch {
+            setHistory(null);
+        }
+    }, [historyKey]);
 
-    // Save search to recent history
-    const saveToRecent = useCallback((term: string) => {
-        if (!term.trim()) return;
-
-        setRecentSearches(prev => {
-            const filtered = prev.filter(s => s.toLowerCase() !== term.toLowerCase());
-            const updated = [term, ...filtered].slice(0, MAX_RECENT_SEARCHES);
-            localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
-            return updated;
-        });
-    }, []);
+    const updateHistory = useCallback((term: string, remove = false) => {
+        if (!historyKey || !term.trim()) return;
+        const current = history?.key === historyKey ? history.terms : [];
+        const filtered = current.filter(s => s.toLowerCase() !== term.toLowerCase());
+        const terms = remove ? filtered : [term, ...filtered].slice(0, MAX_RECENT_SEARCHES);
+        setHistory({ key: historyKey, terms });
+        try {
+            localStorage.setItem(historyKey, JSON.stringify(terms));
+        } catch {
+            // Search remains usable without persistent storage.
+        }
+    }, [history, historyKey]);
 
     useEffect(() => {
         const normalizedInitialQuery = normalizeQuery(initialQuery);
@@ -155,7 +166,7 @@ export function SearchInput({
             : normalizedSearchQuery;
 
         if (saveHistory && normalizedSearchQuery) {
-            saveToRecent(normalizedSearchQuery);
+            updateHistory(normalizedSearchQuery);
         }
 
         const href = resolveSearchQueryHref(buildSearchHref(searchQuery), searchQuery);
@@ -168,7 +179,7 @@ export function SearchInput({
         }
 
         router.push(href);
-    }, [buildSearchHref, initialQuery, router, saveToRecent]);
+    }, [buildSearchHref, initialQuery, router, updateHistory]);
 
     // Debounced search on input change
     useEffect(() => {
@@ -220,11 +231,7 @@ export function SearchInput({
     // Clear a specific recent search
     const removeRecentSearch = (term: string, e: React.MouseEvent) => {
         e.stopPropagation();
-        setRecentSearches(prev => {
-            const updated = prev.filter(s => s !== term);
-            localStorage.setItem(RECENT_SEARCHES_KEY, JSON.stringify(updated));
-            return updated;
-        });
+        updateHistory(term, true);
     };
 
     const showRecent = isFocused && !query.trim() && recentSearches.length > 0;

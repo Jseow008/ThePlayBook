@@ -44,6 +44,23 @@ describe("useReadingTimer", () => {
         vi.restoreAllMocks();
     });
 
+    it("separates partial batches and elapsed time at an account change", async () => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+        let scope: `user:${string}` = "user:a";
+        const view = renderHook(() => useReadingTimer("item", scope));
+        act(() => { vi.advanceTimersByTime(55_000); });
+        scope = "user:b";
+        view.rerender();
+        expect(view.result.current.secondsRead).toBe(0);
+        act(() => { vi.advanceTimersByTime(5_000); });
+        view.unmount();
+        const batches = vi.mocked(fetch).mock.calls.map(([, options]) => JSON.parse(String(options?.body)));
+        expect(batches).toEqual([
+            { content_id: "item", duration_seconds: 55, expected_user_id: "a" },
+            { content_id: "item", duration_seconds: 5, expected_user_id: "b" },
+        ]);
+    });
+
     it("increments secondsRead when document is visible", () => {
         // Mock visibilityState
         Object.defineProperty(document, "visibilityState", {
@@ -108,6 +125,7 @@ describe("useReadingTimer", () => {
         const bodyObj = JSON.parse(reqOpts?.body as string);
 
         expect(bodyObj.duration_seconds).toBe(60);
+        expect(bodyObj.expected_user_id).toBeNull();
         expect(bodyObj.content_id).toBe("test-content-id");
         expect(bodyObj.visitor_id).toBe("123e4567-e89b-12d3-a456-426614174111");
         expect(bodyObj.visitor_token).toBe("signed-token");
@@ -125,7 +143,7 @@ describe("useReadingTimer", () => {
             vi.advanceTimersByTime(30 * 1000); // 30 seconds
         });
 
-        // unmounting should NOT trigger heartbeat
+        // Flush the short session under its original guest identity.
         await act(async () => {
             unmount();
             await Promise.resolve();

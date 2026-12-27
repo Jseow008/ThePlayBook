@@ -56,7 +56,7 @@ vi.mock("@/lib/account-data-export-client", () => ({
 }));
 
 vi.mock("@/hooks/useReadingProgress", () => ({
-    useReadingProgress: () => ({ refresh: state.refresh, storageScope: "user:test-user" }),
+    useReadingProgress: () => ({ refresh: state.refresh, storageScope: state.currentUser ? `user:${state.currentUser.id}` : "guest" }),
 }));
 
 vi.mock("@tanstack/react-query", () => ({
@@ -196,12 +196,43 @@ describe("settings data export delivery", () => {
             vi.useRealTimers();
         }
 
-        expect(state.clearScopedReadingHistory).toHaveBeenCalledWith(localStorage, "user:test-user");
-        expect(state.clearCachedRecommendations).toHaveBeenCalledWith(localStorage, "user:test-user");
-        expect(state.clearCachedBrowseRecommendations).toHaveBeenCalledWith(localStorage, "user:test-user");
-        expect(state.clearRecentRecommendations).toHaveBeenCalledWith(localStorage, "user:test-user");
+        expect(state.clearScopedReadingHistory).toHaveBeenCalledWith(localStorage, "guest");
+        expect(state.clearCachedRecommendations).toHaveBeenCalledWith(localStorage, "guest");
+        expect(state.clearCachedBrowseRecommendations).toHaveBeenCalledWith(localStorage, "guest");
+        expect(state.clearRecentRecommendations).toHaveBeenCalledWith(localStorage, "guest");
         expect(state.refresh).toHaveBeenCalled();
         expect(state.toastSuccess).toHaveBeenCalledWith("Reading history cleared");
+    });
+
+    it.each(["logout", "switch", "replacement", "refresh"])("binds both destructive confirmations to a verified session on %s", async change => {
+        await renderAuthenticatedSettings();
+        fireEvent.click(screen.getByRole("button", { name: /clear reading history/i }));
+        fireEvent.click(screen.getByRole("button", { name: /delete all notes/i }));
+        fireEvent.change(screen.getByLabelText("Type DELETE to confirm"), { target: { value: "DELETE" } });
+        expect(screen.getByRole("button", { name: "Delete permanently" })).toBeEnabled();
+
+        state.currentUser = change === "logout" ? null : change === "switch" ? accountB : accountA;
+        if (change === "replacement") {
+            state.getClaims.mockResolvedValueOnce({ data: { claims: { sub: accountA.id, session_id: "new-session" } }, error: null });
+        }
+        await act(async () => {
+            state.authListener?.(change === "refresh" ? "TOKEN_REFRESHED" : state.currentUser ? "SIGNED_IN" : "SIGNED_OUT",
+                state.currentUser ? { user: state.currentUser } : null);
+        });
+        if (change === "refresh") {
+            expect(screen.getByText("Click again to confirm")).toBeVisible();
+            fireEvent.click(screen.getByRole("button", { name: "Delete permanently" }));
+            await waitFor(() => expect(state.fetch).toHaveBeenCalledWith("/api/library/highlights", {
+                method: "DELETE",
+                headers: { "x-netflux-account": accountA.id, "x-netflux-session": accountASessionId },
+            }));
+        } else {
+            expect(screen.queryByText("Click again to confirm")).toBeNull();
+            expect(screen.queryByLabelText("Type DELETE to confirm")).toBeNull();
+            expect(screen.queryByRole("button", { name: "Delete permanently" })).toBeNull();
+            expect(state.fetch).not.toHaveBeenCalledWith("/api/library/highlights", expect.anything());
+            expect(state.fetch).not.toHaveBeenCalledWith("/api/account-data/reset", expect.anything());
+        }
     });
 
     it("resets the authenticated library before clearing local state", async () => {
@@ -219,8 +250,11 @@ describe("settings data export delivery", () => {
             vi.useRealTimers();
         }
 
-        expect(state.fetch).toHaveBeenCalledWith("/api/account-data/reset", { method: "POST" });
-        expect(state.clearScopedReadingHistory).toHaveBeenCalledWith(localStorage, "user:test-user");
+        expect(state.fetch).toHaveBeenCalledWith("/api/account-data/reset", {
+            method: "POST",
+            headers: { "x-netflux-account": accountA.id, "x-netflux-session": accountASessionId },
+        });
+        expect(state.clearScopedReadingHistory).toHaveBeenCalledWith(localStorage, "user:account-a");
         expect(state.refresh).toHaveBeenCalled();
         expect(state.toastSuccess).toHaveBeenCalledWith("Reading history cleared");
     });

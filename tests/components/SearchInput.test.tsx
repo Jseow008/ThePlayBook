@@ -8,6 +8,9 @@ const { routerPushMock, routerReplaceMock } = vi.hoisted(() => ({
     routerReplaceMock: vi.fn(),
 }));
 
+const identity = vi.hoisted(() => ({ user: null as { id: string } | null | undefined }));
+vi.mock("@/hooks/useAuthUser", () => ({ useAuthUser: () => identity.user }));
+
 vi.mock("next/navigation", () => ({
     useRouter: () => ({
         push: routerPushMock,
@@ -18,8 +21,46 @@ vi.mock("next/navigation", () => ({
 describe("SearchInput", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        identity.user = null;
         vi.useRealTimers();
         window.history.replaceState(null, "", "/");
+    });
+
+    it("isolates an open dropdown across unresolved, guest and account changes", () => {
+        const entries: Record<string, string> = {
+            "netflux_recent_searches": "legacy",
+            "netflux_recent_searches:v2:guest": "guest term",
+            "netflux_recent_searches:v2:user:a": "private term",
+        };
+        vi.mocked(localStorage.getItem).mockImplementation(key => JSON.stringify([entries[key]]));
+        identity.user = undefined;
+        const view = render(<SearchInput />);
+        fireEvent.focus(screen.getByRole("searchbox"));
+        expect(screen.queryByText("Recent Searches")).toBeNull();
+        identity.user = { id: "a" };
+        view.rerender(<SearchInput />);
+        expect(screen.getByText("private term")).toBeVisible();
+        identity.user = { id: "b" };
+        view.rerender(<SearchInput />);
+        expect(screen.queryByText("Recent Searches")).toBeNull();
+        identity.user = null;
+        view.rerender(<SearchInput />);
+        expect(screen.getByText("guest term")).toBeVisible();
+        expect(screen.queryByText("private term")).toBeNull();
+        expect(localStorage.getItem).not.toHaveBeenCalledWith("netflux_recent_searches");
+    });
+
+    it("still navigates when storage is disabled", () => {
+        vi.mocked(localStorage.getItem).mockImplementationOnce(() => { throw new Error("blocked"); });
+        vi.mocked(localStorage.setItem).mockImplementationOnce(() => { throw new Error("blocked"); });
+        render(<SearchInput />);
+        const input = screen.getByRole("searchbox");
+        fireEvent.change(input, { target: { value: "Books" } });
+        fireEvent.submit(input.closest("form")!);
+        expect(routerPushMock).toHaveBeenCalledWith("/search?q=Books");
+        // End the simulated navigation before the next filter test.
+        window.history.replaceState(null, "", "/search");
+        beginSearchJourney("/search", "query", "clear");
     });
 
     it("enables passage search with the current query and filters and drops the old cursor", () => {
@@ -58,7 +99,7 @@ describe("SearchInput", () => {
 
         expect(routerPushMock).toHaveBeenCalledWith("/search?q=Deep+Work");
         expect(window.localStorage.setItem).toHaveBeenCalledWith(
-            "netflux_recent_searches",
+            "netflux_recent_searches:v2:guest",
             JSON.stringify(["Deep Work"])
         );
     });
@@ -131,7 +172,7 @@ describe("SearchInput", () => {
         expect(screen.getByText("Essentialism")).toBeInTheDocument();
         expect(routerPushMock).not.toHaveBeenCalled();
         expect(window.localStorage.setItem).toHaveBeenCalledWith(
-            "netflux_recent_searches",
+            "netflux_recent_searches:v2:guest",
             JSON.stringify(["Deep Work", "Outlive", "The Almanack", "Essentialism"])
         );
     });

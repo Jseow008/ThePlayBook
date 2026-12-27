@@ -33,8 +33,6 @@ import { consumeConfirmedFocusRead } from "@/lib/focus-read-attribution";
 import { cn } from "@/lib/utils";
 import {
     clearScopedAudioResume,
-    getStorageScope,
-    migrateScopedAudioResume,
     readScopedAudioResume,
     writeScopedAudioResume,
 } from "@/lib/local-user-storage";
@@ -84,7 +82,14 @@ function wait(ms: number) {
     return new Promise((resolve) => window.setTimeout(resolve, ms));
 }
 
-export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice }: ReaderViewProps) {
+export function ReaderView(props: ReaderViewProps) {
+    const { storageScope, isResolvingOwner } = useReadingProgress();
+    // Tear down the player, deferred saves and selections together. Cleanup
+    // retains the old scope and cannot adopt the next reader's playhead.
+    return <ScopedReader key={isResolvingOwner ? "resolving" : storageScope} {...props} />;
+}
+
+function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: ReaderViewProps) {
     const quickMode = content.quick_mode_json as QuickMode | null;
     const segmentIdSet = useMemo(() => new Set(content.segments.map((segment) => segment.id)), [content.segments]);
     const segmentIds = useMemo(() => content.segments.map((segment) => segment.id), [content.segments]);
@@ -152,8 +157,8 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
         getProgress,
         isLoaded: readingProgressLoaded,
         storageScope,
+        isResolvingOwner,
     } = useReadingProgress();
-    const previousStorageScopeRef = useRef(storageScope);
     const { data: listedHighlights = [], isLoading: highlightsLoading, error: highlightsError } = useHighlights(content.id, { limit: 50 });
     const { readerTheme, fontFamily, fontSize, lineHeight } = useReaderSettings();
     const isReaderInteractionDesktop = useMediaQuery(VIEWPORT_QUERIES.readerInteractionDesktop);
@@ -349,7 +354,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
     }, [content.segments, isAudioFollowEnabled, requestSegmentScroll, selectingPassage]);
 
     // Continue tracking reading activity for analytics without displaying a live timer.
-    useReadingTimer(content.id);
+    useReadingTimer(isResolvingOwner ? undefined : content.id, storageScope);
 
     const savedProgress = getProgress(content.id);
     const buildProgressSnapshot = useCallback((
@@ -393,7 +398,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
     }, [content.id, readingProgressLoaded, saveReadingProgress]);
 
     const persistAudioResume = useCallback((timeSec: number, durationSec: number, force = false) => {
-        if (typeof window === "undefined" || !content.audio_url) {
+        if (isResolvingOwner || typeof window === "undefined" || !content.audio_url) {
             return;
         }
 
@@ -423,7 +428,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             audioSource: content.audio_url,
         });
         lastPersistedAudioTimeRef.current = roundedTimeSec;
-    }, [content.audio_url, content.id, storageScope]);
+    }, [content.audio_url, content.id, isResolvingOwner, storageScope]);
 
     // Load progress from scoped storage on mount and account changes
     useEffect(() => {
@@ -477,7 +482,6 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             latestAudioStateRef.current = { timeSec: 0, durationSec: 0 };
             setExpandedSegmentId(null);
             setSegmentScrollRequest(null);
-            previousStorageScopeRef.current = storageScope;
         }
 
         setCelebrationRequest(null);
@@ -539,17 +543,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
     ]);
 
     useEffect(() => {
-        if (typeof window === "undefined" || !content.audio_url) {
-            previousStorageScopeRef.current = storageScope;
-            return;
-        }
-
-        const scopeChanged = previousStorageScopeRef.current !== storageScope;
-        previousStorageScopeRef.current = storageScope;
-
-        if (scopeChanged && hasSyncedAudioPosition) {
-            const { timeSec, durationSec } = latestAudioStateRef.current;
-            persistAudioResume(timeSec, durationSec, true);
+        if (isResolvingOwner || typeof window === "undefined" || !content.audio_url) {
             return;
         }
 
@@ -561,11 +555,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
             return;
         }
 
-        const guestScope = getStorageScope(null);
-        const hydratedResume =
-            storageScope === guestScope
-                ? readScopedAudioResume(localStorage, storageScope, content.id)
-                : migrateScopedAudioResume(localStorage, guestScope, storageScope, content.id);
+        const hydratedResume = readScopedAudioResume(localStorage, storageScope, content.id);
 
         if (hydratedResume && hydratedResume.audioSource !== content.audio_url) {
             clearScopedAudioResume(localStorage, storageScope, content.id);
@@ -593,7 +583,7 @@ export function ReaderView({ content, archiveVersionNotice, earlierVersionNotice
         content.id,
         content.segments,
         hasSyncedAudioPosition,
-        persistAudioResume,
+        isResolvingOwner,
         readerEntryKey,
         storageScope,
     ]);

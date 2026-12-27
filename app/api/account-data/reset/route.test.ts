@@ -17,21 +17,21 @@ describe("POST /api/account-data/reset", () => {
 
     beforeEach(() => {
         vi.clearAllMocks();
-        (createClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ auth: { getUser } });
+        (createClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ auth: { getUser, getClaims: async () => ({ data: { claims: { sub: "account-a", session_id: "current" } } }) } });
         getUser.mockResolvedValue({ data: { user: { id: "account-a" } } });
         (strictPublicRateLimit as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true });
         (resetLibraryForAccount as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ resetEpoch: 2, currentRevision: 9 });
     });
 
     it("uses only the authenticated account when recording a reset epoch", async () => {
-        const response = await POST(new NextRequest("http://localhost/api/account-data/reset", { method: "POST" }));
+        const response = await POST(new NextRequest("http://localhost/api/account-data/reset", { method: "POST", headers: { "x-netflux-account": "account-a", "x-netflux-session": "current" } }));
         expect(response.status).toBe(200);
         expect(resetLibraryForAccount).toHaveBeenCalledWith("account-a");
     });
 
     it("does not run a reset for an unauthenticated request", async () => {
         getUser.mockResolvedValue({ data: { user: null } });
-        const response = await POST(new NextRequest("http://localhost/api/account-data/reset", { method: "POST" }));
+        const response = await POST(new NextRequest("http://localhost/api/account-data/reset", { method: "POST", headers: { "x-netflux-account": "account-a", "x-netflux-session": "current" } }));
         expect(response.status).toBe(401);
         expect(resetLibraryForAccount).not.toHaveBeenCalled();
     });

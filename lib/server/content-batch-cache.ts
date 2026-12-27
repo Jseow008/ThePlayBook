@@ -4,7 +4,7 @@ import { createPublicServerClient } from "@/lib/supabase/public-server";
 import { toContentCardData } from "@/lib/server/content-card-data";
 import { SEARCH_CATALOG_CACHE_TAG } from "@/lib/server/search-cache-config";
 
-const SELECT = "id, type, title, source_url, status, quick_mode_json, duration_seconds, author, cover_image_url, category, audio_url, created_at";
+const SELECT = "id, reading_revision, type, title, source_url, status, quick_mode_json, duration_seconds, author, cover_image_url, category, audio_url, created_at";
 const MAX_AGE_MS = 60_000;
 
 async function readCards(ids: string[]) {

@@ -99,9 +99,13 @@ export default function SettingsPage() {
 
     const [isSigningOut, setIsSigningOut] = useState(false);
     const [isClearing, setIsClearing] = useState(false);
-    const [confirmClear, setConfirmClear] = useState(false);
+    const [clearGeneration, setClearGeneration] = useState<number | null>(null);
+    const clearTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const confirmClear = clearGeneration !== null;
+    const resolvingIdentity = useRef(true);
     const [isDeletingNotes, setIsDeletingNotes] = useState(false);
-    const [isConfirmingNotesDeletion, setIsConfirmingNotesDeletion] = useState(false);
+    const [notesGeneration, setNotesGeneration] = useState<number | null>(null);
+    const isConfirmingNotesDeletion = notesGeneration !== null;
     const [notesDeletionConfirmation, setNotesDeletionConfirmation] = useState("");
 
     useEffect(() => {
@@ -159,6 +163,12 @@ export default function SettingsPage() {
                 authGenerationRef.current += 1;
                 authenticatedAccountRef.current = nextAccountId;
                 authenticatedSessionRef.current = nextSessionId;
+                if (clearTimer.current !== null) clearTimeout(clearTimer.current);
+                setClearGeneration(null);
+                setNotesGeneration(null);
+                setNotesDeletionConfirmation("");
+                setIsClearing(false);
+                setIsDeletingNotes(false);
                 cancelActiveExport();
                 if (!isInitialAuthentication) {
                     clearResumableExportSnapshotId();
@@ -169,6 +179,7 @@ export default function SettingsPage() {
             }
             setUser(nextAccountId ? nextUser : null);
             setDisplayName(nextAccountId ? nextUser?.user_metadata?.full_name || "" : "");
+            resolvingIdentity.current = false;
             hasResolvedInitialAuthRef.current = true;
             setIsLoadingAuth(false);
         };
@@ -187,11 +198,21 @@ export default function SettingsPage() {
 
         const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
             const resolutionSequence = ++authResolutionSequenceRef.current;
+            resolvingIdentity.current = true;
+            if ((session?.user?.id ?? null) !== authenticatedAccountRef.current) {
+                setIsLoadingAuth(true);
+                setUser(null);
+                setDisplayName("");
+                setNotesGeneration(null);
+                setNotesDeletionConfirmation("");
+                setClearGeneration(null);
+            }
             void applyAuthenticatedUser(session?.user ?? null, resolutionSequence);
         });
 
         return () => {
             mounted = false;
+            if (clearTimer.current !== null) clearTimeout(clearTimer.current);
             authGenerationRef.current += 1;
             authResolutionSequenceRef.current += 1;
             const activeExport = activeExportRef.current;
@@ -434,28 +455,33 @@ export default function SettingsPage() {
         }
     };
 
+    function confirmationHeaders() {
+        return {
+            "x-netflux-account": authenticatedAccountRef.current ?? "",
+            "x-netflux-session": authenticatedSessionRef.current ?? "",
+        };
+    }
+
     const handleClearHistory = async () => {
-        if (!confirmClear) {
-            setConfirmClear(true);
-            setTimeout(() => setConfirmClear(false), 3000); // Reset after 3s if not confirmed
+        if (resolvingIdentity.current || isClearing) return;
+        const generation = authGenerationRef.current;
+        if (storageScope !== (user ? `user:${user.id}` : "guest")) return;
+        if (clearGeneration !== generation) {
+            setClearGeneration(generation);
+            if (clearTimer.current !== null) clearTimeout(clearTimer.current);
+            clearTimer.current = setTimeout(() => setClearGeneration(null), 3000);
             return;
         }
 
         setIsClearing(true);
         try {
-            const { data: { user: authenticatedUser }, error: authError } = await supabase.auth.getUser();
-            if (authError) {
-                throw authError;
-            }
-
-            const activeUser = authenticatedUser ?? user;
-
-            if (activeUser) {
-                const response = await fetch("/api/account-data/reset", { method: "POST" });
+            if (user) {
+                const response = await fetch("/api/account-data/reset", { method: "POST", headers: confirmationHeaders() });
                 const payload = await response.json().catch(() => null) as {
                     data?: { resetEpoch?: number; currentRevision?: number };
                     error?: { message?: string };
                 } | null;
+                if (authGenerationRef.current !== generation) return;
                 if (!response.ok) throw new Error(payload?.error?.message || "Failed to reset library");
                 const reset = payload?.data ?? null;
                 window.dispatchEvent(new CustomEvent("netflux_library_reset", {
@@ -472,18 +498,21 @@ export default function SettingsPage() {
             clearCachedRecommendations(localStorage, storageScope);
             clearCachedBrowseRecommendations(localStorage, storageScope);
             refresh();
-            setConfirmClear(false);
+            setClearGeneration(null);
             toast.success("Reading history cleared");
         } catch (err: any) {
-            toast.error(err?.message || "Failed to clear reading history");
+            if (authGenerationRef.current === generation) toast.error(err?.message || "Failed to clear reading history");
         } finally {
-            setIsClearing(false);
+            if (authGenerationRef.current === generation) setIsClearing(false);
         }
     };
 
     const handleDeleteNotesAndHighlights = async () => {
-        if (!isConfirmingNotesDeletion) {
-            setIsConfirmingNotesDeletion(true);
+        if (!user || resolvingIdentity.current || isDeletingNotes) return;
+        const generation = authGenerationRef.current;
+        if (notesGeneration !== generation) {
+            setNotesGeneration(generation);
+            setNotesDeletionConfirmation("");
             return;
         }
 
@@ -491,7 +520,7 @@ export default function SettingsPage() {
 
         setIsDeletingNotes(true);
         try {
-            const response = await fetch("/api/library/highlights", { method: "DELETE" });
+            const response = await fetch("/api/library/highlights", { method: "DELETE", headers: confirmationHeaders() });
             const payload = await response.json() as {
                 deletedCount?: number;
                 error?: { message?: string };
@@ -501,8 +530,10 @@ export default function SettingsPage() {
                 throw new Error(payload.error?.message || "Failed to delete notes and highlights");
             }
 
+            if (authGenerationRef.current !== generation) return;
             await queryClient.invalidateQueries({ queryKey: ["highlights"] });
-            setIsConfirmingNotesDeletion(false);
+            if (authGenerationRef.current !== generation) return;
+            setNotesGeneration(null);
             setNotesDeletionConfirmation("");
 
             const deletedCount = payload.deletedCount ?? 0;
@@ -512,15 +543,15 @@ export default function SettingsPage() {
                     : `Deleted ${deletedCount} notes and highlights`
             );
         } catch (err: any) {
-            toast.error(err?.message || "Failed to delete notes and highlights");
+            if (authGenerationRef.current === generation) toast.error(err?.message || "Failed to delete notes and highlights");
         } finally {
-            setIsDeletingNotes(false);
+            if (authGenerationRef.current === generation) setIsDeletingNotes(false);
         }
     };
 
     const cancelNotesAndHighlightsDeletion = () => {
         if (isDeletingNotes) return;
-        setIsConfirmingNotesDeletion(false);
+        setNotesGeneration(null);
         setNotesDeletionConfirmation("");
     };
 

@@ -21,14 +21,18 @@ const reviewedSources = new Map([
     // matching, private note exclusion and the ordinary author request path.
     ["app/api/chat/author/route.ts", "dbe9d67060fd44fd90f63e68c7f954577455b2519daf9543f8af1a8f5b9fc829"],
     // Phase 7.4 separates list and create rate limits only. No retrieval or indexing changes.
-    ["app/api/library/highlights/route.ts", "d0018e4849f9824404fb3c3447b010e6d8d1f0f9a295f5698fe5146a39500902"],
+    // Require the original verified session before deleting all notes.
+    ["app/api/library/highlights/route.ts", "156d518b9052366a551930b4dad4fd354032acf797e7291af9e55e741d5d0f8e"],
+    // Bind reflection reads and saves to the reader. Indexing and retrieval are unchanged.
+    ["app/api/library/reflections/route.ts", "ce29efb917d8f23f31668c83a028de5d912efe501602b9ef480dc129c547b8a6"],
     // The Reader opens a source-scoped preview. Only an explicit follow-up
     // attaches a saved reply ID. Recovery includes the reading revision.
     // Phase 7.4 compact buttons insert the same two full questions. No request changes.
     ["components/reader/AuthorChat.tsx", "0853e83275667bd599efd232007a542178c1f2d656ebe110240a9cf3e1a24687"],
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
     // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
-    ["components/reader/ReaderView.tsx", "0f17e6fa25f2bd324e21edd4516143538b06a93c114d10cdae524e594e677f37"],
+    // Account changes reset the player and activity timer. No AI request changes.
+    ["components/reader/ReaderView.tsx", "462fa8063eaec6fb7d0a88c78f9bc6a3831a42e277d267ee1d7da34645714cec"],
 ]);
 
 describe("Luna recorded decisions remain bound to evaluated requests and adapter", () => {

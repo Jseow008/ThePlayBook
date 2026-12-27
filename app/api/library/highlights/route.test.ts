@@ -23,7 +23,7 @@ describe("DELETE /api/library/highlights", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         (createClient as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
-            auth: { getUser: mockGetUser },
+            auth: { getUser: mockGetUser, getClaims: async () => ({ data: { claims: { sub: "user-123", session_id: "current" } } }) },
             from: mockFrom,
         });
         (rateLimit as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ success: true });
@@ -35,14 +35,14 @@ describe("DELETE /api/library/highlights", () => {
     it("requires authentication", async () => {
         mockGetUser.mockResolvedValueOnce({ data: { user: null } });
 
-        const response = await DELETE(new NextRequest("http://localhost/api/library/highlights", { method: "DELETE" }));
+        const response = await DELETE(new NextRequest("http://localhost/api/library/highlights", { method: "DELETE", headers: { "x-netflux-account": "user-123", "x-netflux-session": "current" } }));
 
         expect(response.status).toBe(401);
         expect(mockFrom).not.toHaveBeenCalled();
     });
 
     it("deletes only the authenticated user's notes and highlights", async () => {
-        const response = await DELETE(new NextRequest("http://localhost/api/library/highlights", { method: "DELETE" }));
+        const response = await DELETE(new NextRequest("http://localhost/api/library/highlights", { method: "DELETE", headers: { "x-netflux-account": "user-123", "x-netflux-session": "current" } }));
 
         expect(response.status).toBe(200);
         await expect(response.json()).resolves.toEqual({ success: true, deletedCount: 2 });
@@ -54,7 +54,7 @@ describe("DELETE /api/library/highlights", () => {
     it("does not delete records when counting fails", async () => {
         mockCountByUser.mockResolvedValueOnce({ count: null, error: new Error("Database unavailable") });
 
-        const response = await DELETE(new NextRequest("http://localhost/api/library/highlights", { method: "DELETE" }));
+        const response = await DELETE(new NextRequest("http://localhost/api/library/highlights", { method: "DELETE", headers: { "x-netflux-account": "user-123", "x-netflux-session": "current" } }));
 
         expect(response.status).toBe(500);
         expect(mockDelete).not.toHaveBeenCalled();
