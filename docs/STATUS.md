@@ -1,3 +1,9 @@
+## 2026-12-27 | Phase 4 migration applied once
+
+Same worktree and branch, PR #461 at `9ce58c06` (local `965484a7`). PR scope, catalog and Security Validation passed. The disposable replay included the new function and all 24 continuity and concurrent version tests passed. Vercel preview served login, Browse, Reader and shallow health and blocked anonymous Admin access.
+
+Verified scheduled backup metadata and retained the original function definition. Read-only preflight matched all 133 recorded migrations and isolated one pending function. Applied `20261227144527_return_admin_revision_receipt.sql` once via the migration connector and reconciled the assigned version with no SQL changes. All 134 versions and statement sets matched afterwards. All 14 expected schema fingerprints and five permission checks matched. The single informational security advisor finding is unchanged. Do not replay. Run the full checks on the final name, inspect scope, squash and confirm production. The release record belongs in #461.
+
 ## 2026-12-27 | Phase 4 Admin publishing and versions
 
 Worktree `netflux-phase4-admin`, branch `codex/phase4-admin-publishing`, local implementation `f71da43e`. GitHub main `6035db2a` (#460) and the local base `1db8fd5f` share tree `e9974979`. Direct Git DNS unavailable. Publish the inspected tree with the actual GitHub parent.
