@@ -7,7 +7,7 @@ export class HighlightWaitError extends Error {
     }
 }
 
-export function checkWriteLimit(response: Response) {
+export function checkHighlightLimit(response: Response) {
     if (response.status === 429 || (response.status === 503 && response.headers?.has("Retry-After"))) {
         throw new HighlightWaitError(Date.now() + (retryAfterMs(response) ?? 60_000));
     }

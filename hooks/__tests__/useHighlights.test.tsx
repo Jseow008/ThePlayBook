@@ -271,4 +271,49 @@ describe("useHighlights", () => {
         }
         expect(fetchMock).toHaveBeenCalledTimes(1);
     });
+
+    it("uses the receipt for the active Reader without a second list request, then revalidates on return", async () => {
+        const wrapper = createWrapper();
+        const view = renderHook(() => ({
+            create: useCreateHighlight(), title: useHighlights("item", { limit: 50 }),
+            other: useHighlights("another", { limit: 50 }),
+        }), { wrapper });
+        await waitFor(() => expect(view.result.current.other.isSuccess && view.result.current.title.isSuccess).toBe(true));
+        fetchMock.mockClear();
+        fetchMock.mockResolvedValueOnce(Response.json({ disposition: "created", data: row }));
+        await act(async () => { await view.result.current.create.mutateAsync(input); });
+        await waitFor(() => expect(view.result.current.title.data).toMatchObject([{ id: "row", note_body: "Draft" }]));
+        expect(view.result.current.other.data).toEqual([]);
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+        expect(fetchMock.mock.calls[0][1].method).toBe("POST");
+        view.unmount();
+        fetchMock.mockResolvedValueOnce(Response.json({ data: [{ ...row, note_body: "Another tab" }] }));
+        const next = renderHook(() => useHighlights("item", { limit: 50 }), { wrapper });
+        await waitFor(() => expect(next.result.current.data?.[0]?.note_body).toBe("Another tab"));
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not refetch or undo another save when a delayed create is rate limited", async () => {
+        const pending = Promise.withResolvers<Response>();
+        const view = renderHook(() => ({
+            create: useCreateHighlight(), title: useHighlights("item", { limit: 50 }),
+        }), { wrapper: createWrapper() });
+        await waitFor(() => expect(view.result.current.title.isSuccess).toBe(true));
+        fetchMock.mockClear();
+        fetchMock.mockReturnValueOnce(pending.promise).mockResolvedValueOnce(Response.json({ disposition: "created", data: row }));
+        const first = view.result.current.create.mutateAsync({ ...input, anchor_start: 0, anchor_end: 3 });
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+        await act(async () => { await view.result.current.create.mutateAsync(input); });
+        pending.resolve(new Response(null, { status: 429 }));
+        await expect(first).rejects.toThrow("wait");
+        await waitFor(() => expect(view.result.current.title.data).toMatchObject([{ id: "row" }]));
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([403, 404, 429, 503])("does not automatically retry rejected or deferred list reads (%s)", async status => {
+        fetchMock.mockImplementation(async () => new Response(null, { status, headers: { "Retry-After": "120" } }));
+        const view = renderHook(() => useHighlights("item"), { wrapper: createWrapper() });
+        await waitFor(() => expect(view.result.current.isError).toBe(true));
+        expect(fetchMock).toHaveBeenCalledTimes(1);
+    });
 });
