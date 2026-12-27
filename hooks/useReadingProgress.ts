@@ -210,6 +210,8 @@ function useReadingProgressController(initialUser?: User | null) {
     const [syncNeedsAttention, setSyncNeedsAttention] = useState(false);
     const [journalVersion, setJournalVersion] = useState(0);
     const [journalError, setJournalError] = useState(false);
+    const [failedProgressItems, setFailedProgressItems] = useState<ReadonlySet<string>>(() => new Set());
+    const mountedRef = useRef(true);
     const retryPendingRef = useRef<() => Promise<void>>(async () => {});
     const activeWritesRef = useRef(new Set<AbortController>());
     const snapshotReadRef = useRef<AbortController | null>(null);
@@ -256,15 +258,45 @@ function useReadingProgressController(initialUser?: User | null) {
         setJournalVersion(value => value + 1);
     }, []);
 
+    // A pending edit overlays snapshots until the server confirms its revision.
+    // A receipt older than the installed copy must not leave this overlay
+    // labelled as saved. Reconcile through normal hydration, preserving any
+    // edits queued after this one and the complete-snapshot boundary checks.
+    const reconcileLateReceipt = useCallback((mutation: LocalLibraryMutation) => {
+        const receipt = mutation.acknowledgement;
+        const installed = installedSnapshotStateRef.current.get(mutation.scope);
+        if (snapshotReadyRef.current && installed && receipt && mutation.status === "acknowledged"
+            && installed.resetEpoch === receipt.resetEpoch && installed.boundaryRevision > receipt.libraryRevision
+            && ![...localMutationsRef.current.values()].some(other => other.itemId === mutation.itemId
+                && other.sequence > mutation.sequence)) {
+            refreshLibraryRef.current();
+        }
+    }, []);
+
     const restoreJournal = useCallback((accountId: string) => {
         try {
             const { entries, unreadableKeys } = readLibraryIntents(localStorage, accountId);
             setJournalError(unreadableKeys.length > 0);
+            const settled: LocalLibraryMutation[] = [];
             for (const entry of entries) {
                 if (entry.guestImport && entry.acknowledgement && (entry.acknowledgement.outcome !== "skipped" || entry.acknowledgement.reason === "source_already_imported")) {
                     consumeGuestSource(localStorage, { itemId: entry.itemId, isBookmarked: entry.isBookmarked, progress: entry.progress });
                 }
-                if (localMutationsRef.current.has(entry.id)) continue;
+                const existing = localMutationsRef.current.get(entry.id);
+                if (existing) {
+                    // Preserve object identity for queued children. A tab that
+                    // was offline or lost its response can learn the outcome
+                    // from the tab that successfully retried this same intent.
+                    if (existing.status !== "pending" || existing.itemId !== entry.itemId || existing.createdAt !== entry.createdAt) continue;
+                    existing.request ??= entry.request;
+                    if (entry.status === "pending" || (entry.status === "acknowledged" && !entry.acknowledgement)) continue;
+                    existing.status = entry.status;
+                    existing.needsAttention = entry.status === "needs_attention";
+                    existing.acknowledgement = entry.acknowledgement;
+                    if (entry.acknowledgement) existing.predecessor = undefined;
+                    settled.push(existing);
+                    continue;
+                }
                 localMutationsRef.current.set(entry.id, { ...entry, scope: getStorageScope(accountId), sessionGeneration: authenticationGenerationRef.current });
                 mutationSequenceRef.current = Math.max(mutationSequenceRef.current, entry.sequence);
             }
@@ -280,8 +312,9 @@ function useReadingProgressController(initialUser?: User | null) {
                 .filter(m => m.accountId === accountId && m.status !== "needs_attention")
                 .sort((a,b) => a.sequence-b.sequence).at(-1);
             setJournalVersion(value => value + 1);
+            for (const mutation of settled) reconcileLateReceipt(mutation);
         } catch { setJournalError(true); }
-    }, []);
+    }, [reconcileLateReceipt]);
 
     const recordLocalMutation = useCallback((
         scope: StorageScope,
@@ -464,14 +497,16 @@ function useReadingProgressController(initialUser?: User | null) {
         if (!mutation) return false;
         const commit = async () => {
             let requestSent = false;
-            const isCurrent = () => mutation.sessionGeneration === authenticationGenerationRef.current
-                && currentUser.id === userRef.current?.id && scope === scopeRef.current;
-            if (!isCurrent()) return false;
+            const isCurrent = () => mountedRef.current && mutation.sessionGeneration === authenticationGenerationRef.current
+                && currentUser.id === userRef.current?.id && scope === scopeRef.current
+                && localMutationsRef.current.get(mutation.id) === mutation;
+            if (!isCurrent() || mutation.status === "needs_attention") return false;
             const controller = new AbortController();
             activeWritesRef.current.add(controller);
             try {
                 if (mutation.acknowledgement) return mutation.status === "acknowledged";
                 if (mutation.predecessor && !mutation.predecessor.acknowledgement && !mutation.predecessor.needsAttention) return false;
+                if (!mutation.base) throw new LibrarySyncUnavailableError();
                 if (navigator.onLine === false) {
                     toast.info("Change pending. It will retry when you reconnect.");
                     return false;
@@ -506,8 +541,10 @@ function useReadingProgressController(initialUser?: User | null) {
                 const data = await commitUserLibraryMutation({ ...mutation.request, expectedAccountId: mutation.accountId }, controller.signal, () => {
                     if (isCurrent()) toast.info("Your changes are saved on this device. Sync will retry shortly.", { id: "library-sync-wait" });
                 });
-                if (!isCurrent() || mutation.needsAttention || localMutationsRef.current.get(mutation.id) !== mutation) return false;
+                if (!isCurrent() || controller.signal.aborted) return false;
+                if (mutation.status !== "pending") return mutation.status === "acknowledged";
                 acknowledgeMutation(mutationId, data);
+                reconcileLateReceipt(mutation);
                 logLibrarySyncDiagnostic("acknowledged", {
                     sequence: mutation.sequence, requestSent,
                     outgoingRevision: mutation.request?.baseRevision ?? null,
@@ -516,7 +553,8 @@ function useReadingProgressController(initialUser?: User | null) {
                 });
                 return data.outcome !== "skipped";
             } catch (error) {
-                if (!isCurrent() || localMutationsRef.current.get(mutation.id) !== mutation) return false;
+                if (!isCurrent() || controller.signal.aborted) return false;
+                if (mutation.status !== "pending") return mutation.status === "acknowledged";
                 const terminal = error instanceof LibraryMutationConflictError || error instanceof LibraryMutationReceiptError
                     || error instanceof LibrarySyncUnavailableError;
                 mutation.needsAttention = terminal;
@@ -550,7 +588,7 @@ function useReadingProgressController(initialUser?: User | null) {
         const result = mutationTailRef.current.then(commit, commit);
         mutationTailRef.current = result;
         return result;
-    }, [acknowledgeMutation, persistMutation]);
+    }, [acknowledgeMutation, persistMutation, reconcileLateReceipt]);
 
     const retryPending = useCallback(async () => {
         const currentUser = userRef.current;
@@ -667,7 +705,11 @@ function useReadingProgressController(initialUser?: User | null) {
 
         let superseded = false;
         for (const mutation of localMutationsRef.current.values()) {
-            if (mutation.scope === scope && mutation.base && mutation.base.resetEpoch < snapshot.manifest.resetEpoch) {
+            // A reader can close after journaling an edit, before it has a
+            // verified base or its queued commit can flag it for review.
+            if (mutation.scope === scope && (mutation.base
+                ? mutation.base.resetEpoch < snapshot.manifest.resetEpoch
+                : mutation.status === "pending")) {
                 mutation.needsAttention = true;
                 mutation.status = "needs_attention";
                 persistMutation(mutation);
@@ -786,6 +828,8 @@ function useReadingProgressController(initialUser?: User | null) {
             retryAfterRef.current = 0;
             activeWritesRef.current.forEach(controller => controller.abort());
             authenticationGenerationRef.current += 1;
+            setFailedProgressItems(new Set());
+            setJournalError(false);
             localMutationsRef.current.clear();
             confirmedBoundaryRef.current = undefined;
             snapshotReadyRef.current = false;
@@ -868,7 +912,11 @@ function useReadingProgressController(initialUser?: User | null) {
                     userRef.current?.id === nextUser.id
                     && localMutationGenerationRef.current !== mutationGeneration
                 ) {
-                    window.setTimeout(() => void hydrateForUser(nextUser, true), 0);
+                    window.setTimeout(() => {
+                        if (runId === hydrateRunRef.current && !snapshotController.signal.aborted) {
+                            void hydrateForUser(nextUser, true);
+                        }
+                    }, 0);
                 }
             })
             .catch((error) => {
@@ -919,7 +967,9 @@ function useReadingProgressController(initialUser?: User | null) {
 
     useEffect(() => {
         const activeWrites = activeWritesRef.current;
+        mountedRef.current = true;
         return () => {
+            mountedRef.current = false;
             // A same-account auth refresh must not invalidate in-flight hydration.
             // Account changes are invalidated by hydrateForUser; only unmount
             // cancels here. Clear readiness so Strict Mode can restart setup.
@@ -971,6 +1021,7 @@ function useReadingProgressController(initialUser?: User | null) {
             const hasResetReceipt = typeof detail.resetEpoch === "number" && typeof detail.boundaryRevision === "number";
             snapshotReadyRef.current = hasResetReceipt;
             setHasLocalBoundary(hasResetReceipt);
+            setFailedProgressItems(new Set());
             const prior = installedSnapshotStateRef.current.get(detail.scope);
             installedSnapshotStateRef.current.set(detail.scope, {
                 resetEpoch: detail.resetEpoch ?? (prior?.resetEpoch ?? 0) + 1,
@@ -1206,7 +1257,7 @@ function useReadingProgressController(initialUser?: User | null) {
     const saveReadingProgress = useCallback((itemId: string, data: ReadingProgressData) => {
         // A debounced callback from an unmounted reader must never adopt
         // the account that has since replaced it in the shared provider.
-        if (typeof window === "undefined" || !accountMatches || scopeRef.current !== storageScope) return;
+        if (typeof window === "undefined" || !accountMatches || scopeRef.current !== storageScope) return false;
 
         const scope = scopeRef.current;
         const currentProgress = readProgressFromScope(scope, itemId);
@@ -1223,8 +1274,21 @@ function useReadingProgressController(initialUser?: User | null) {
                 return inProgressData;
             })();
         const nextData = clearArchiveForCurrentList(nextProgressData);
-        localStorage.setItem(progressKey(scope, itemId), JSON.stringify(nextData));
-
+        let isBookmarked: boolean;
+        try {
+            isBookmarked = readScopedMyList(localStorage, scope).includes(itemId);
+            localStorage.setItem(progressKey(scope, itemId), JSON.stringify(nextData));
+        } catch {
+            setFailedProgressItems(previous => new Set(previous).add(itemId));
+            toast.error("This device could not save your reading progress. Check browser storage and try again.");
+            return false;
+        }
+        setFailedProgressItems(previous => {
+            if (!previous.has(itemId)) return previous;
+            const next = new Set(previous);
+            next.delete(itemId);
+            return next;
+        });
         setProgressMap((prev) => ({ ...prev, [itemId]: nextData }));
 
         if (nextData.isCompleted) {
@@ -1235,9 +1299,11 @@ function useReadingProgressController(initialUser?: User | null) {
             setCompletedIds((prev) => prev.filter((id) => id !== itemId));
         }
 
-        const isBookmarked = readScopedMyList(localStorage, scope).includes(itemId);
-        void syncItemToCloud(userRef.current, scope, itemId, isBookmarked, nextData,
-            recordLocalMutation(scope, itemId, isBookmarked, nextData))
+        const mutationId = recordLocalMutation(scope, itemId, isBookmarked, nextData);
+        // The progress row is durable even when the separate sync journal
+        // failed. Offer journal recovery without duplicating this mutation.
+        if (mutationId && localMutationsRef.current.get(mutationId)?.status === "needs_attention") return;
+        void syncItemToCloud(userRef.current, scope, itemId, isBookmarked, nextData, mutationId)
             .then((didSync) => {
                 if (!didSync || !nextData.isCompleted || currentProgress?.isCompleted) {
                     return;
@@ -1307,8 +1373,8 @@ function useReadingProgressController(initialUser?: User | null) {
     const getProgress = useCallback((itemId: string) => accountMatches ? progressMap[itemId] || null : null, [accountMatches, progressMap]);
     const getItemSyncStatus = useCallback((itemId: string) => {
         if (!accountMatches) return "pending" as const;
+        if (failedProgressItems.has(itemId) || recovery.storageError) return "storage_error" as const;
         if (!user) return "guest" as const;
-        if (recovery.storageError) return "storage_error" as const;
         const hasPending = [...localMutationsRef.current.values()].some(mutation => mutation.accountId === user.id
             && mutation.itemId === itemId && mutation.status === "pending");
         if (hasPending) return "pending" as const;
@@ -1316,7 +1382,7 @@ function useReadingProgressController(initialUser?: User | null) {
         if (hydrationStatus === "error") return "unavailable" as const;
         if (hydrationStatus !== "ready") return "pending" as const;
         return "saved" as const;
-    }, [accountMatches, hydrationStatus, recovery, user]);
+    }, [accountMatches, failedProgressItems, hydrationStatus, recovery, user]);
     const totalLibraryItems = useMemo(
         () => new Set([...inProgressIds, ...completedIds, ...myListIds]).size,
         [inProgressIds, completedIds, myListIds],

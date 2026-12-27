@@ -46,3 +46,33 @@ it("shows both versions before offering an explicit reapply", () => {
     fireEvent.click(screen.getByRole("button", { name: "Apply device progress" }));
     expect(state.reapplyIntent).toHaveBeenCalledWith("intent");
 });
+
+it.each(["guest", "saved", "pending"])("does not announce a buffered edit as durable (%s)", status => {
+    state.status = status;
+    const view = render(<ReaderSyncStatus itemId="article" hasProgress saveQueued />);
+    expect(screen.getByRole("status")).toHaveTextContent("Saving");
+    expect(screen.getByRole("status")).not.toHaveTextContent(/saved|on this device/i);
+    view.rerender(<ReaderSyncStatus itemId="article" hasProgress saveQueued={false} />);
+    expect(screen.getByRole("status")).toHaveTextContent(status === "guest" ? "Progress saved on this device"
+        : status === "pending" ? "Pending sync" : "Saved");
+});
+
+it("distinguishes a failed first save from a cached copy or a pending upload", () => {
+    state.status = "storage_error";
+    const view = render(<ReaderSyncStatus itemId="article" hasProgress={false} saveQueued={false} />);
+    expect(screen.getByRole("status")).toHaveTextContent("Needs attention");
+    state.status = "unavailable";
+    view.rerender(<ReaderSyncStatus itemId="article" hasProgress={false} saveQueued />);
+    expect(screen.getByRole("status")).toHaveTextContent("Not saved");
+    expect(screen.getByRole("status")).not.toHaveTextContent(/on this device|has a progress copy/);
+    expect(screen.getByRole("button", { name: "Refresh library" })).toBeEnabled();
+});
+
+it("lets the reader retry a refused device write without leaving the article", () => {
+    state.status = "storage_error";
+    const retry = vi.fn();
+    render(<ReaderSyncStatus itemId="article" hasProgress={false} saveQueued={false} retrySave={retry} />);
+    fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+    expect(retry).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("link")).toBeNull();
+});

@@ -3,7 +3,9 @@ import { ReaderView } from '@/components/reader/ReaderView';
 import { AudioPlayer } from '@/components/reader/AudioPlayer';
 import { vi } from 'vitest';
 import type { ContentItemWithSegments } from '@/types/domain';
-import { audioResumeKey } from '@/lib/local-user-storage';
+import * as progressModule from '@/hooks/useReadingProgress';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { audioResumeKey, progressKey } from '@/lib/local-user-storage';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { Suspense, useState } from 'react';
 
@@ -82,7 +84,7 @@ vi.mock('next/link', () => ({
 
 vi.mock('sonner', () => ({
     toast: {
-        success: toastSuccessMock,
+        success: toastSuccessMock, dismiss: vi.fn(), error: vi.fn(),
     },
 }));
 
@@ -105,35 +107,35 @@ vi.mock('@/components/reader/ReaderHeroHeader', () => ({
                     data-testid="sync-audio-seg-1"
                     onClick={() => {
                         props.onAudioPlaybackStateChange?.(true);
-                        props.onAudioTimeChange?.(5, { durationSec: 90, isEnded: false });
+                        props.onAudioTimeChange?.(5, { durationSec: 90, playedFromSec: 0, isEnded: false });
                     }}
                 />
                 <button
                     data-testid="sync-audio-seg-2"
                     onClick={() => {
                         props.onAudioPlaybackStateChange?.(true);
-                        props.onAudioTimeChange?.(35, { durationSec: 90, isEnded: false });
+                        props.onAudioTimeChange?.(35, { durationSec: 90, playedFromSec: 0, isEnded: false });
                     }}
                 />
                 <button
                     data-testid="sync-audio-seg-3"
                     onClick={() => {
                         props.onAudioPlaybackStateChange?.(true);
-                        props.onAudioTimeChange?.(65, { durationSec: 90, isEnded: false });
+                        props.onAudioTimeChange?.(65, { durationSec: 90, playedFromSec: 0, isEnded: false });
                     }}
                 />
                 <button
                     data-testid="sync-audio-ended"
                     onClick={() => {
                         props.onAudioPlaybackStateChange?.(false);
-                        props.onAudioTimeChange?.(90, { durationSec: 90, isEnded: true });
+                        props.onAudioTimeChange?.(90, { durationSec: 90, playedFromSec: 0, isEnded: true });
                     }}
                 />
                 <button
                     data-testid="sync-audio-ended-short"
                     onClick={() => {
                         props.onAudioPlaybackStateChange?.(false);
-                        props.onAudioTimeChange?.(89.4, { durationSec: 90, isEnded: true });
+                        props.onAudioTimeChange?.(89.4, { durationSec: 90, playedFromSec: 0, isEnded: true });
                     }}
                 />
                 <button data-testid="pause-audio" onClick={() => props.onAudioPlaybackStateChange?.(false)} />
@@ -290,6 +292,16 @@ vi.mock('@/components/reader/AuthorChat', () => ({
     ),
 }));
 
+const { fetchLibrary, commitProgress } = vi.hoisted(() => ({
+    fetchLibrary: vi.fn(), commitProgress: vi.fn(),
+}));
+vi.mock('@/hooks/useAuthUser', () => {
+    const user = { id: '11111111-1111-4111-8111-111111111111' };
+    return { useAuthUser: () => user };
+});
+vi.mock('@/lib/live-library-client', () => ({ fetchLibraryForHydration: fetchLibrary }));
+vi.mock('@/lib/user-library-mutation-client', () => ({ commitUserLibraryMutation: commitProgress }));
+
 vi.mock('@/hooks/useReadingProgress', () => ({
     useReadingProgress: () => ({
         saveReadingProgress: saveReadingProgressMock,
@@ -428,7 +440,7 @@ describe('ReaderView', () => {
             })),
         };
 
-        function renderAudio(content = timedContent, loadMetadata = true) {
+        function renderAudio(content: ContentItemWithSegments = timedContent, loadMetadata = true) {
             realAudioState.value = true;
             const view = render(<ReaderView content={content} />);
             const audio = view.container.querySelector('audio')!;
@@ -451,6 +463,239 @@ describe('ReaderView', () => {
         }
 
         afterEach(() => { vi.useRealTimers(); });
+
+        it.each([true, false])('persists Finish exactly once across late account hydration and reload (prior row=%s)', async prior => {
+            vi.useFakeTimers();
+            const real = await vi.importActual<typeof progressModule>('@/hooks/useReadingProgress');
+            vi.spyOn(progressModule, 'useReadingProgress').mockImplementation(real.useReadingProgress);
+            const scope = 'user:11111111-1111-4111-8111-111111111111';
+            const key = progressKey(scope, timedContent.id);
+            Object.defineProperty(localStorage, 'length', { configurable: true, get: () => localStorageState.size });
+            localStorage.key = (i: number) => Array.from(localStorageState.keys())[i] ?? null;
+            const hydration = Promise.withResolvers<unknown>();
+            const acknowledgement = Promise.withResolvers<unknown>();
+            fetchLibrary.mockReturnValueOnce(hydration.promise);
+            commitProgress.mockReturnValueOnce(acknowledgement.promise);
+            realAccordionState.value = true;
+            realAudioState.value = true;
+            const mount = () => render(<QueryClientProvider client={new QueryClient()}>
+                <real.ReadingProgressProvider><ReaderView content={timedContent} /></real.ReadingProgressProvider>
+            </QueryClientProvider>);
+            const view = mount();
+            const row = (completed: string[], revision: number) => ({
+                content_id: timedContent.id, is_bookmarked: true, library_revision: revision,
+                progress: { itemId: timedContent.id, completed, lastSegmentIndex: completed.length - 1,
+                    maxSegmentIndex: completed.length - 1, isCompleted: completed.length === 3,
+                    totalSegments: 3, lastReadAt: new Date().toISOString() },
+            });
+            fireEvent.click(view.container.querySelector('[data-reader-segment-id="seg-3"] button[aria-expanded]')!);
+            fireEvent.click(screen.getByRole('button', { name: 'Finish Reading' }));
+            expect(readerHeroHeaderSpy.mock.lastCall?.[0].segmentsCompleted).toBe(3);
+            expect(commitProgress).not.toHaveBeenCalled();
+            expect(localStorage.getItem(key)).toBeNull();
+            expect(screen.queryByText('Saved')).toBeNull();
+            await act(async () => hydration.resolve({
+                manifest: { resetEpoch: 1, boundaryLibraryRevision: 1 }, records: prior ? [row(['seg-1'], 1)] : [],
+            }));
+            await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+            expect(readerHeroHeaderSpy.mock.lastCall?.[0].segmentsCompleted).toBe(3);
+            expect(commitProgress).toHaveBeenCalledOnce();
+            expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ isCompleted: true });
+            expect(screen.getByText('Pending sync')).toBeInTheDocument();
+            await act(async () => acknowledgement.resolve({ resetEpoch: 1, libraryRevision: 2, outcome: 'applied' }));
+            expect(screen.getByText('Saved')).toBeInTheDocument();
+            const stored = JSON.parse(localStorage.getItem(key)!);
+            view.unmount();
+            fetchLibrary.mockResolvedValueOnce({ manifest: { resetEpoch: 1, boundaryLibraryRevision: 2 },
+                records: [row(stored.completed, 2)] });
+            const reload = mount();
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+            expect(readerHeroHeaderSpy.mock.lastCall?.[0].segmentsCompleted).toBe(3);
+            expect(commitProgress).toHaveBeenCalledOnce();
+            reload.unmount();
+        });
+
+        it('merges only touched sections when a late read arrives during editing', async () => {
+            vi.useFakeTimers();
+            progressState.isLoaded = false;
+            const view = renderAudio();
+            fireEvent.click(screen.getByTestId('manual-complete-seg-2'));
+            progressState.value = { completed: ['seg-1'], maxSegmentIndex: 2 };
+            progressState.isLoaded = true;
+            view.rerender(<ReaderView content={timedContent} />);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+            expect(saveReadingProgressMock).toHaveBeenCalledExactlyOnceWith(timedContent.id,
+                expect.objectContaining({ completed: ['seg-1', 'seg-2'], maxSegmentIndex: 2, isCompleted: false }));
+        });
+
+        it.each([true, false])('Undo restores the server baseline when Finish preceded loading (undo early=%s)', async early => {
+            vi.useFakeTimers();
+            progressState.isLoaded = false;
+            const view = renderAudio();
+            fireEvent.click(screen.getByTestId('finish-reading'));
+            const undo = toastSuccessMock.mock.calls[0][1].action.onClick;
+            if (early) act(undo);
+            progressState.value = { completed: ['seg-1'], maxSegmentIndex: 0 };
+            progressState.isLoaded = true;
+            view.rerender(<ReaderView content={timedContent} />);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+            if (!early) act(undo);
+            expect(readerHeroHeaderSpy.mock.lastCall?.[0].segmentsCompleted).toBe(1);
+            expect(removeFromProgressMock).not.toHaveBeenCalled();
+            if (early) expect(saveReadingProgressMock).not.toHaveBeenCalled();
+            else expect(saveReadingProgressMock).toHaveBeenLastCalledWith(timedContent.id,
+                expect.objectContaining({ completed: ['seg-1'], isCompleted: false }));
+        });
+
+        it('discards stale Undo after changing accounts', () => {
+            const view = renderAudio();
+            fireEvent.click(screen.getByTestId('finish-reading'));
+            const undo = toastSuccessMock.mock.calls[0][1].action.onClick;
+            storageScopeState.value = 'user:another';
+            view.rerender(<ReaderView content={timedContent} />);
+            act(undo);
+            expect(removeFromProgressMock).not.toHaveBeenCalled();
+            expect(saveReadingProgressMock).toHaveBeenCalledOnce();
+        });
+
+        it('does not remove a title when Undo follows a refused device write', () => {
+            saveReadingProgressMock.mockReturnValueOnce(false);
+            renderAudio();
+            fireEvent.click(screen.getByTestId('finish-reading'));
+            act(() => toastSuccessMock.mock.calls[0][1].action.onClick());
+            expect(removeFromProgressMock).not.toHaveBeenCalled();
+            expect(readerHeroHeaderSpy.mock.lastCall?.[0].segmentsCompleted).toBe(0);
+        });
+
+        it('flushes once across pagehide, timer and unmount', async () => {
+            vi.useFakeTimers();
+            const view = renderAudio();
+            fireEvent.click(screen.getByTestId('manual-complete-seg-1'));
+            act(() => { window.dispatchEvent(new Event('pagehide')); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+            view.unmount();
+            expect(saveReadingProgressMock).toHaveBeenCalledOnce();
+        });
+
+        it('does not replay a buffered edit or Finish undo after a library reset', async () => {
+            vi.useFakeTimers();
+            renderAudio();
+            fireEvent.click(screen.getByTestId('finish-reading'));
+            fireEvent.click(screen.getByTestId('manual-incomplete-seg-1'));
+            act(() => { window.dispatchEvent(new CustomEvent('netflux_library_reset', { detail: { scope: 'guest' } })); });
+            act(() => toastSuccessMock.mock.calls[0][1].action.onClick());
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+            expect(saveReadingProgressMock).toHaveBeenCalledOnce();
+            expect(removeFromProgressMock).not.toHaveBeenCalled();
+            expect(readerHeroHeaderSpy.mock.lastCall?.[0].segmentsCompleted).toBe(0);
+        });
+
+        it.each([true, false])('does not credit a seek to the end (playing=%s), even with native ended', async playing => {
+            vi.useFakeTimers();
+            const view = renderAudio();
+            if (playing) fireEvent.play(view.audio);
+            fireEvent.change(screen.getByLabelText('Seek timeline'), { target: { value: '90' } });
+            view.advance(90);
+            fireEvent.pause(view.audio);
+            fireEvent.ended(view.audio);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+            expect(readerHeroHeaderSpy.mock.lastCall?.[0].segmentsCompleted).toBe(0);
+            expect(saveReadingProgressMock).not.toHaveBeenCalled();
+        });
+
+        it('credits only the section heard after an external seek, including the rounded final boundary', async () => {
+            vi.useFakeTimers();
+            const view = renderAudio();
+            fireEvent.play(view.audio);
+            view.advance(4);
+            fireEvent.seeking(view.audio);
+            view.advance(60);
+            fireEvent.seeked(view.audio);
+            view.advance(89.4);
+            fireEvent.pause(view.audio);
+            fireEvent.ended(view.audio);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+            expect(saveReadingProgressMock).toHaveBeenCalledExactlyOnceWith(timedContent.id,
+                expect.objectContaining({ completed: ['seg-3'], isCompleted: false }));
+        });
+
+        it('handles rounded narration ends without crediting sections omitted from synthesis', async () => {
+            vi.useFakeTimers();
+            const partialNarration = { ...timedContent, segments: timedContent.segments.map((segment, index) =>
+                index === 1 ? { ...segment, start_time_sec: null, end_time_sec: null } : segment) };
+            const view = renderAudio(partialNarration);
+            Object.defineProperty(view.audio, 'duration', { configurable: true, value: 89.7 });
+            fireEvent.play(view.audio);
+            view.advance(89.7);
+            fireEvent.pause(view.audio);
+            fireEvent.ended(view.audio);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+            expect(saveReadingProgressMock).toHaveBeenCalledExactlyOnceWith(timedContent.id,
+                expect.objectContaining({ completed: ['seg-1', 'seg-3'], isCompleted: false }));
+        });
+
+        it('does not credit the skipped portion when only the last fraction plays', async () => {
+            vi.useFakeTimers();
+            const view = renderAudio();
+            fireEvent.play(view.audio);
+            fireEvent.change(screen.getByLabelText('Seek timeline'), { target: { value: '89' } });
+            view.advance(90);
+            fireEvent.ended(view.audio);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+            expect(saveReadingProgressMock).not.toHaveBeenCalled();
+        });
+
+        it('honours Finish while play() is waiting for audio to buffer', async () => {
+            const view = renderAudio();
+            const starting = Promise.withResolvers<void>();
+            vi.spyOn(view.audio, 'play').mockReturnValue(starting.promise);
+            fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+            fireEvent.click(screen.getByTestId('finish-reading'));
+            await act(async () => starting.resolve());
+            expect(segmentAccordionSpy.mock.lastCall?.[0].expandedSegmentId).toBeNull();
+            expect(segmentAccordionSpy.mock.lastCall?.[0].scrollRequest).toBeNull();
+        });
+
+        it('preserves listening across pause and resume without granting the skipped section', async () => {
+            vi.useFakeTimers();
+            const view = renderAudio();
+            fireEvent.play(view.audio);
+            view.advance(12);
+            fireEvent.pause(view.audio);
+            fireEvent.play(view.audio);
+            view.advance(31);
+            fireEvent.change(screen.getByLabelText('Seek timeline'), { target: { value: '60' } });
+            view.advance(90);
+            fireEvent.ended(view.audio);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1200); });
+            expect(saveReadingProgressMock).toHaveBeenCalledExactlyOnceWith(timedContent.id,
+                expect.objectContaining({ completed: ['seg-1', 'seg-3'], isCompleted: false }));
+        });
+
+        it('restores a paused playhead without marking skipped sections complete', async () => {
+            vi.useFakeTimers();
+            localStorageState.set(audioResumeKey('guest', timedContent.id), JSON.stringify({
+                currentTimeSec: 65, audioSource: timedContent.audio_url, lastUpdatedAt: new Date().toISOString(),
+            }));
+            const view = renderAudio();
+            view.advance(65);
+            await act(async () => { await vi.advanceTimersByTimeAsync(1500); });
+            expect(view.audio.currentTime).toBe(65);
+            expect(saveReadingProgressMock).not.toHaveBeenCalled();
+        });
+
+        it.each(['collapse', 'finish'])('holds a manual %s through playback until explicit Follow', action => {
+            const view = renderAudio();
+            fireEvent.play(view.audio);
+            view.advance(4);
+            if (action === 'collapse') act(() => segmentAccordionSpy.mock.lastCall?.[0].onExpandedSegmentChange(null));
+            else fireEvent.click(screen.getByTestId('finish-reading'));
+            view.advance(34);
+            expect(segmentAccordionSpy.mock.lastCall?.[0].expandedSegmentId).toBeNull();
+            expect(segmentAccordionSpy.mock.lastCall?.[0].scrollRequest).toBeNull();
+            act(() => readerHeroHeaderSpy.mock.lastCall?.[0].onResumeAudioFollow());
+            expect(segmentAccordionSpy.mock.lastCall?.[0].expandedSegmentId).toBe('seg-2');
+        });
 
         it('cannot derive account progress from paused guest audio without consent', async () => {
             vi.useFakeTimers();

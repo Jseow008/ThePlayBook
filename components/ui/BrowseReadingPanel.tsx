@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight, BookOpen } from "lucide-react";
 import { useReadingProgress } from "@/hooks/useReadingProgress";
@@ -16,9 +17,26 @@ export function BrowseReadingPanel() {
     const { getProgress, hydrationStatus, hydrationIssue, snapshotBuilding, inProgressIds, isLoaded, retryHydration, user } = useReadingProgress();
     const isAuthenticated = Boolean(authUser);
     const isReady = isAuthenticated && isLoaded && user?.id === authUser?.id;
-    const resumeIds = inProgressIds.slice(0, 3);
+    const resumeProgress = useMemo(() => {
+        const candidates = new Map<string, number | null>();
+        if (!isReady) return candidates;
+        // Opening a section saves a position. Only completed sections qualify
+        // a title for Browse, before the existing three-title batch limit.
+        for (const id of inProgressIds) {
+            const progress = getProgress(id);
+            if (!progress || progress.isCompleted || progress.archivedFromLists?.reading) continue;
+            const { completed, totalSegments } = progress;
+            if (!Array.isArray(completed) || !completed.length) continue;
+            const count = new Set(completed.filter(section => typeof section === "string" && section.trim())).size;
+            if (!count || (totalSegments !== undefined && count >= totalSegments)) continue;
+            candidates.set(id, totalSegments ? count * 100 / totalSegments : null);
+            if (candidates.size === 3) break;
+        }
+        return candidates;
+    }, [getProgress, inProgressIds, isReady]);
+    const resumeIds = [...resumeProgress.keys()];
     const { data: resumeItems = [], isError: resumeError, isPending: resumePending, isPlaceholderData: resumeIsPlaceholder, refetch: refetchResume } = useBatchContentItems(resumeIds, {
-        enabled: isReady,
+        enabled: resumeIds.length > 0,
     });
     const preferredResumeItem = resumeItems.find((item) => item.id === resumeIds[0]) ?? null;
     const fallbackResumeItem = !resumePending && !resumeIsPlaceholder && !resumeError
@@ -55,13 +73,10 @@ export function BrowseReadingPanel() {
         : hydrationIssue?.kind === "configuration" ? "Library sync needs service attention."
             : hydrationIssue?.kind === "preparing" ? "Your library is still preparing."
                 : "Could not check current reading progress.";
-    const progressPending = !isReady && !progressError;
-    const resumeProgress = resumeItem ? getProgress(resumeItem.id) : null;
-    const totalSegments = resumeProgress?.totalSegments ?? 0;
-    const progressPercent = totalSegments > 0
-        ? Math.min(100, Math.round((resumeProgress?.completed.length ?? 0) / totalSegments * 100))
-        : null;
-    const showResumeCard = Boolean(resumeItem) || (resumeIds.length > 0 && (resumePending || resumeIsPlaceholder || resumeError || progressPending || progressError));
+    const progressPercent = resumeItem ? resumeProgress.get(resumeItem.id) ?? null : null;
+    const progressLabel = progressPercent === null ? null
+        : progressPercent < 1 ? "<1" : progressPercent > 99 ? ">99" : Math.round(progressPercent);
+    const showResumeCard = Boolean(resumeItem) || (resumeIds.length > 0 && (resumePending || resumeIsPlaceholder || resumeError || progressError));
 
     return (
         <div className="px-4 md:px-6 lg:px-16" data-testid="browse-reading-panel">
@@ -109,7 +124,7 @@ export function BrowseReadingPanel() {
                                             <div role="progressbar" aria-label={`Reading progress for ${resumeItem.title}`} aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
                                                 <div className="h-full rounded-full bg-selection-ink" style={{ width: `${progressPercent}%` }} />
                                             </div>
-                                            <p className="mt-1 text-xs text-muted-foreground">{progressPercent}% complete{progressError ? " · Last known progress" : ""}</p>
+                                            <p className="mt-1 text-xs text-muted-foreground">{progressLabel}% complete{progressError ? " · Last known progress" : ""}</p>
                                         </>
                                     ) : <p className="mt-2 text-xs text-muted-foreground">{progressError ? "Last known progress" : "Pick up where you left off"}</p>}
                                     {progressError && <p className="mt-1 text-xs text-muted-foreground" role="status">{recoveryMessage} {!rateLimited && <button type="button" onClick={retryHydration} className="focus-ring rounded-sm font-medium text-foreground hover:underline">Retry</button>}</p>}

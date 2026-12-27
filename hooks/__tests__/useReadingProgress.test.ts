@@ -18,7 +18,7 @@ import {
     myListKey,
     progressKey,
 } from "@/lib/local-user-storage";
-import { readLibraryIntents, writeLibraryIntent, storeLibraryBoundary, storeLibrarySnapshotBoundary } from "@/lib/library-mutation-journal";
+import { journalKey, readLibraryIntents, writeLibraryIntent, storeLibraryBoundary, storeLibrarySnapshotBoundary } from "@/lib/library-mutation-journal";
 import { LibraryMutationConflictError } from "@/lib/user-library-mutation-contract";
 import { clearLibrarySnapshotIdempotencyKey, fetchCompleteLibrarySnapshot, LibrarySnapshotClientError } from "@/lib/account-data-client";
 
@@ -573,6 +573,145 @@ describe("useReadingProgress", () => {
             manifestHash: "hash", resetEpoch: epoch, boundaryLibraryRevision: revision, expiresAt: "2030-01-01T00:00:00.000Z" },
         records: saved ? [{ ordinal: 1, payloadHash: "hash", content_id: "new-local-item", is_bookmarked: true,
             progress: null, last_interacted_at: null, library_updated_at: "2026-01-01T00:00:00.000Z", library_revision: revision }] : [],
+    });
+
+    const readingUpdate = (completed: string[]): ReadingProgressData => ({
+        itemId: "new-local-item", completed, isCompleted: false,
+        lastSegmentIndex: completed.length - 1, lastReadAt: new Date().toISOString(),
+    });
+
+    it.each([null, "user-a"])("reports a failed progress write for %s until that item is saved successfully", async account => {
+        currentAuthUser = account ? { id: account } : null;
+        const { result } = renderHook(() => useReadingProgress(), { wrapper });
+        await waitFor(() => expect(result.current.isLoaded).toBe(true));
+        const edit = readingUpdate(["one"]);
+        localStorageMock.setItem.mockImplementationOnce(() => { throw new DOMException("full", "QuotaExceededError"); });
+        act(() => { expect(result.current.saveReadingProgress(edit.itemId, edit)).toBe(false); });
+        expect(result.current.getItemSyncStatus(edit.itemId)).toBe("storage_error");
+        expect(result.current.getItemSyncStatus("other")).toBe(account ? "saved" : "guest");
+        expect(result.current.getProgress(edit.itemId)).toBeNull();
+        expect(commitMutationMock).not.toHaveBeenCalled();
+        await act(async () => { result.current.saveReadingProgress(edit.itemId, edit); });
+        expect(result.current.getProgress(edit.itemId)).toEqual(edit);
+        expect(result.current.getItemSyncStatus(edit.itemId)).toBe(account ? "saved" : "guest");
+        expect(commitMutationMock).toHaveBeenCalledTimes(account ? 1 : 0);
+    });
+
+    it("reconciles a late progress receipt against a newer snapshot before reporting saved", async () => {
+        currentAuthUser = { id: "user-a" };
+        vi.mocked(fetchCompleteLibrarySnapshot).mockResolvedValue(snapshotAt(10) as never);
+        const { result } = renderHook(() => useReadingProgress(), { wrapper });
+        await waitFor(() => expect(result.current.isLoaded).toBe(true));
+        let resolveSave!: (value: unknown) => void;
+        commitMutationMock.mockImplementationOnce(() => new Promise(resolve => { resolveSave = resolve; }));
+        const local = readingUpdate(["one"]);
+        const newer = readingUpdate(["one", "two", "three"]);
+        act(() => { result.current.saveReadingProgress(local.itemId, local); });
+        await waitFor(() => expect(commitMutationMock).toHaveBeenCalledTimes(1));
+        const snapshot = snapshotAt(12, true);
+        vi.mocked(fetchCompleteLibrarySnapshot).mockResolvedValue({
+            ...snapshot, records: [{ ...snapshot.records[0], progress: newer }],
+        } as never);
+        await act(async () => { result.current.retryHydration(); });
+        expect(result.current.hydrationStatus).toBe("ready");
+        expect(result.current.getItemSyncStatus(local.itemId)).toBe("pending");
+        expect(result.current.getProgress(local.itemId)).toEqual(local);
+        await act(async () => resolveSave({ resetEpoch: 0, libraryRevision: 11 }));
+        expect(result.current.getItemSyncStatus(local.itemId)).toBe("saved");
+        expect(result.current.getProgress(local.itemId)).toEqual(newer);
+        expect(result.current.isInMyList(local.itemId)).toBe(true);
+        expect(commitMutationMock).toHaveBeenCalledTimes(1);
+    });
+
+    it("ignores an old hydration retry queued just before the account changes", async () => {
+        currentAuthUser = { id: "user-a" };
+        storeLibraryBoundary(localStorage, "user-a", { resetEpoch: 0, libraryRevision: 10 });
+        let resolveSnapshot!: (value: Awaited<ReturnType<typeof fetchCompleteLibrarySnapshot>>) => void;
+        vi.mocked(fetchCompleteLibrarySnapshot).mockImplementationOnce(() => new Promise(resolve => { resolveSnapshot = resolve; }))
+            .mockResolvedValue(snapshotAt(10) as never);
+        const { result } = renderHook(() => useReadingProgress(), { wrapper });
+        await waitFor(() => expect(result.current.hydrationStatus).toBe("hydrating"));
+        await act(async () => { await result.current.addToMyList("queued-a"); });
+        vi.useFakeTimers();
+        try {
+            await act(async () => resolveSnapshot(snapshotAt(10) as never));
+            currentAuthUser = { id: "user-b" };
+            await act(async () => { authStateChangeHandler?.("SIGNED_IN", { user: currentAuthUser }); });
+            await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+            expect(result.current.user?.id).toBe("user-b");
+            expect(result.current.myListIds).toEqual([]);
+            expect(commitMutationMock).not.toHaveBeenCalled();
+            expect(fetchCompleteLibrarySnapshot).toHaveBeenCalledTimes(2);
+        } finally { vi.useRealTimers(); }
+    });
+
+    it("keeps aborted saves replayable without draining the write queue after unmount", async () => {
+        currentAuthUser = { id: "user-a" };
+        vi.mocked(fetchCompleteLibrarySnapshot).mockResolvedValue(snapshotAt(10) as never);
+        let resolveSave!: (value: unknown) => void;
+        commitMutationMock.mockImplementationOnce(() => new Promise(resolve => { resolveSave = resolve; }));
+        const { result, unmount } = renderHook(() => useReadingProgress(), { wrapper });
+        await waitFor(() => expect(result.current.isLoaded).toBe(true));
+        act(() => { void result.current.addToMyList("one"); });
+        await waitFor(() => expect(commitMutationMock).toHaveBeenCalledTimes(1));
+        act(() => { void result.current.addToMyList("two"); });
+        unmount();
+        expect(commitMutationMock.mock.calls[0][1].aborted).toBe(true);
+        await act(async () => resolveSave({ resetEpoch: 0, libraryRevision: 11 }));
+        expect(commitMutationMock).toHaveBeenCalledTimes(1);
+        const entries = readLibraryIntents(localStorage, "user-a").entries;
+        expect(entries.map(entry => entry.status)).toEqual(["pending", "pending"]);
+        expect(entries[0].request?.baseRevision).toBe(10);
+        expect(entries[1].predecessorId).toBe(entries[0].id);
+    });
+
+    it("accepts another tab's durable receipt and ignores a later network failure for the same write", async () => {
+        currentAuthUser = { id: "user-a" };
+        vi.mocked(fetchCompleteLibrarySnapshot).mockResolvedValue(snapshotAt(10) as never);
+        let rejectSave!: (error: Error) => void;
+        commitMutationMock.mockImplementationOnce(() => new Promise((_, reject) => { rejectSave = reject; }));
+        const { result } = renderHook(() => useReadingProgress(), { wrapper });
+        await waitFor(() => expect(result.current.isLoaded).toBe(true));
+        let outcome!: Promise<boolean | undefined>;
+        act(() => { outcome = result.current.addToMyList("shared"); });
+        await waitFor(() => expect(commitMutationMock).toHaveBeenCalledTimes(1));
+        const [entry] = readLibraryIntents(localStorage, "user-a").entries;
+        writeLibraryIntent(localStorage, { ...entry, status: "acknowledged", acknowledgement: { resetEpoch: 0, libraryRevision: 11 } });
+        act(() => { window.dispatchEvent(new StorageEvent("storage", { key: journalKey("user-a", entry.id) })); });
+        expect(result.current.getItemSyncStatus("shared")).toBe("saved");
+        await act(async () => {
+            rejectSave(new Error("late network error"));
+            expect(await outcome).toBe(true);
+        });
+        await act(async () => { await result.current.retryPending(); });
+        expect(commitMutationMock).toHaveBeenCalledTimes(1);
+        expect(readLibraryIntents(localStorage, "user-a").entries[0].status).toBe("acknowledged");
+        expect(result.current.getItemSyncStatus("shared")).toBe("saved");
+    });
+
+    it("keeps an offline navigation flush without a base for review instead of covering verified progress", async () => {
+        currentAuthUser = { id: "user-a" };
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
+        const local = readingUpdate(["one"]);
+        // The provider closed after persisting the edit but before dispatch.
+        writeLibraryIntent(localStorage, {
+            version: 1, id: crypto.randomUUID(), accountId: "user-a", itemId: local.itemId,
+            sequence: 1, createdAt: new Date().toISOString(), isBookmarked: false, progress: local, status: "pending",
+        });
+        const verified = readingUpdate(["one", "two"]);
+        const snapshot = snapshotAt(12, true);
+        vi.mocked(fetchCompleteLibrarySnapshot).mockResolvedValue({
+            ...snapshot, records: [{ ...snapshot.records[0], progress: verified }],
+        } as never);
+        const { result } = renderHook(() => useReadingProgress(), { wrapper });
+        await waitFor(() => expect(result.current.isLoaded).toBe(true));
+        expect(result.current.getProgress(local.itemId)).toEqual(verified);
+        expect(result.current.getItemSyncStatus(local.itemId)).toBe("needs_review");
+        expect(result.current.recovery.attention[0]).toMatchObject({ localCompleted: 1, serverCompleted: 2, canReapply: true });
+        Object.defineProperty(navigator, "onLine", { configurable: true, value: true });
+        await act(async () => { await result.current.retryPending(); });
+        expect(commitMutationMock).not.toHaveBeenCalled();
+        expect(readLibraryIntents(localStorage, "user-a").entries[0].status).toBe("needs_attention");
     });
 
     it("keeps offline saves durable across reload and sends them only for the owning account", async () => {

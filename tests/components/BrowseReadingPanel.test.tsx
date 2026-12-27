@@ -39,6 +39,8 @@ describe("BrowseReadingPanel", () => {
     const completedId = "22222222-2222-2222-2222-222222222222";
     const secondCompletedId = "33333333-3333-3333-3333-333333333333";
 
+    const partialProgress = () => ({ completed: ["one"], totalSegments: 5 });
+
     beforeEach(() => {
         vi.clearAllMocks();
         mockUseAuthUser.mockReturnValue({ id: "reader-1" });
@@ -97,7 +99,7 @@ describe("BrowseReadingPanel", () => {
         mockUseReadingProgress.mockReturnValue({
             inProgressIds: [resumeId], isLoaded: true, hydrationStatus: "hydrating",
             retryHydration: mockRetryHydration, user: { id: "reader-1" },
-            getProgress: () => ({ completed: ["one"], totalSegments: 5 }),
+            getProgress: partialProgress,
         });
         render(<BrowseReadingPanel />);
         expect(screen.getByText("Deep Work")).toBeVisible();
@@ -123,7 +125,7 @@ describe("BrowseReadingPanel", () => {
         mockUseAuthUser.mockReturnValue({ id: "reader-1" });
         mockUseReadingProgress.mockReturnValue({
             completedIds: [completedId], inProgressIds: [resumeId], isLoaded: true,
-            user: { id: "reader-1" }, getProgress: vi.fn(),
+            user: { id: "reader-1" }, getProgress: partialProgress,
         });
         render(<BrowseReadingPanel />);
         expect(screen.getByTestId("browse-reading-panel")).toBeInTheDocument();
@@ -275,7 +277,7 @@ describe("BrowseReadingPanel", () => {
     it("keeps unfinished-read recovery in its own card when an item is known", () => {
         mockUseReadingProgress.mockReturnValue({
             completedIds: [], inProgressIds: [resumeId], isLoaded: true, user: { id: "reader-1" },
-            hydrationStatus: "error", retryHydration: mockRetryHydration, getProgress: vi.fn(),
+            hydrationStatus: "error", retryHydration: mockRetryHydration, getProgress: partialProgress,
         });
         mockUseBatchContentItems.mockReturnValue({ data: [], isPending: false, isError: false, refetch: mockRefetchResume });
         render(<BrowseReadingPanel />);
@@ -290,7 +292,7 @@ describe("BrowseReadingPanel", () => {
         mockUseReadingProgress.mockReturnValue({
             completedIds: [], inProgressIds: [resumeId], isLoaded: true, user: { id: "reader-1" },
             hydrationStatus: "error", retryHydration: mockRetryHydration,
-            getProgress: () => ({ completed: ["one"], totalSegments: 5 }),
+            getProgress: partialProgress,
         });
         render(<BrowseReadingPanel />);
 
@@ -317,7 +319,71 @@ describe("BrowseReadingPanel", () => {
         expect(screen.getAllByRole("link", { name: /continue reading/i })[0]).toBeInTheDocument();
     });
 
-    it("waits for the preferred item instead of showing an older 0% item while its batch loads", () => {
+    it("filters before taking three candidates and stops there even if the latest eligible title is unavailable", () => {
+        const positionOnly = { completed: [], lastSegmentIndex: 2, totalSegments: 5 };
+        const getProgress = vi.fn((id: string) => {
+            if (id === "opened") return positionOnly;
+            if (id === "missing") return null;
+            if (id === "hidden") return { ...partialProgress(), archivedFromLists: { reading: true } };
+            if (id === completedId) return { ...partialProgress(), isCompleted: true };
+            if (id === secondCompletedId) return { completed: ["one"], totalSegments: 1 };
+            return partialProgress();
+        });
+        mockUseReadingProgress.mockReturnValue({
+            inProgressIds: ["opened", "missing", "hidden", completedId, secondCompletedId, nextResumeId, resumeId, thirdResumeId, "older"],
+            isLoaded: true, hydrationStatus: "ready", user: { id: "reader-1" }, getProgress,
+        });
+
+        render(<BrowseReadingPanel />);
+
+        expect(mockUseBatchContentItems).toHaveBeenCalledExactlyOnceWith([nextResumeId, resumeId, thirdResumeId], { enabled: true });
+        expect(getProgress).not.toHaveBeenCalledWith("older");
+        expect(positionOnly).toEqual({ completed: [], lastSegmentIndex: 2, totalSegments: 5 });
+        expect(screen.getByText("Deep Work")).toBeVisible();
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "20");
+    });
+
+    it("removes the resume card when a reader undoes the only completion, even with cached content", () => {
+        const { rerender } = render(<BrowseReadingPanel />);
+        expect(screen.getByText("Deep Work")).toBeVisible();
+        mockUseReadingProgress.mockReturnValue({
+            inProgressIds: [resumeId], isLoaded: true, hydrationStatus: "ready",
+            user: { id: "reader-1" }, getProgress: () => ({ completed: [], totalSegments: 5, lastSegmentIndex: 2 }),
+        });
+        rerender(<BrowseReadingPanel />);
+        expect(mockUseBatchContentItems).toHaveBeenLastCalledWith([], { enabled: false });
+        expect(screen.queryByRole("heading", { name: "Continue reading" })).not.toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "Your reading" })).toBeInTheDocument();
+    });
+
+    it("counts distinct nonempty section IDs and permits legacy progress without a total", () => {
+        mockUseReadingProgress.mockReturnValue({
+            inProgressIds: ["empty", resumeId, nextResumeId], isLoaded: true, hydrationStatus: "ready", user: { id: "reader-1" },
+            getProgress: (id: string) => {
+                if (id === "empty") return { completed: [" "] };
+                if (id === nextResumeId) return { completed: ["one"] };
+                return { completed: ["one", "", "one"], totalSegments: 3 };
+            },
+        });
+        render(<BrowseReadingPanel />);
+        expect(mockUseBatchContentItems).toHaveBeenCalledExactlyOnceWith([resumeId, nextResumeId], { enabled: true });
+        expect(screen.getByText("33% complete")).toBeVisible();
+    });
+
+    it.each([
+        { count: 1, label: "<1% complete", value: "0.4" },
+        { count: 249, label: ">99% complete", value: "99.6" },
+    ])("does not round partial progress to an endpoint on long titles ($count of 250)", ({ count, label, value }) => {
+        mockUseReadingProgress.mockReturnValue({
+            inProgressIds: [resumeId], isLoaded: true, hydrationStatus: "ready", user: { id: "reader-1" },
+            getProgress: () => ({ completed: Array.from({ length: count }, (_, i) => String(i)), totalSegments: 250 }),
+        });
+        render(<BrowseReadingPanel />);
+        expect(screen.getByText(label)).toBeVisible();
+        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", value);
+    });
+
+    it("does not resume a position-only title before or during a new batch", () => {
         const olderItem = { id: resumeId, title: "Deep Work", cover_image_url: null };
         const preferredItem = { id: nextResumeId, title: "The Singapore Story", cover_image_url: null };
         const getProgress = (id: string) => ({
@@ -333,8 +399,9 @@ describe("BrowseReadingPanel", () => {
             refetch: mockRefetchResume,
         });
         const { rerender } = render(<BrowseReadingPanel />);
-        expect(screen.getByText("Deep Work")).toBeInTheDocument();
-        expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+        expect(screen.queryByText("Deep Work")).not.toBeInTheDocument();
+        expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+        expect(mockUseBatchContentItems).toHaveBeenCalledWith([], { enabled: false });
 
         mockUseReadingProgress.mockReturnValue({
             inProgressIds: [nextResumeId, resumeId], isLoaded: true, hydrationStatus: "ready",
@@ -345,6 +412,7 @@ describe("BrowseReadingPanel", () => {
             refetch: mockRefetchResume,
         });
         rerender(<BrowseReadingPanel />);
+        expect(mockUseBatchContentItems).toHaveBeenLastCalledWith([nextResumeId], { enabled: true });
         expect(screen.getByRole("heading", { name: "Continue reading" })).toBeInTheDocument();
         expect(screen.queryByText("Deep Work")).not.toBeInTheDocument();
         expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
@@ -382,7 +450,7 @@ describe("BrowseReadingPanel", () => {
         const olderItem = { id: resumeId, title: "Deep Work", cover_image_url: null };
         mockUseReadingProgress.mockReturnValue({
             inProgressIds: [nextResumeId, resumeId], isLoaded: true, hydrationStatus: "ready",
-            user: { id: "reader-1" }, getProgress: vi.fn(),
+            user: { id: "reader-1" }, getProgress: partialProgress,
         });
         mockUseBatchContentItems.mockReturnValue({
             data: [olderItem], isPending: false, isError: false, isPlaceholderData: true, refetch: mockRefetchResume,
@@ -392,7 +460,7 @@ describe("BrowseReadingPanel", () => {
 
         mockUseReadingProgress.mockReturnValue({
             inProgressIds: [thirdResumeId], isLoaded: true, hydrationStatus: "ready",
-            user: { id: "reader-1" }, getProgress: vi.fn(),
+            user: { id: "reader-1" }, getProgress: partialProgress,
         });
         rerender(<BrowseReadingPanel />);
         expect(screen.getByRole("heading", { name: "Continue reading" })).toBeInTheDocument();
@@ -404,7 +472,7 @@ describe("BrowseReadingPanel", () => {
         mockUseReadingProgress.mockReturnValue({
             inProgressIds: [nextResumeId, resumeId], isLoaded: true, hydrationStatus: "ready",
             user: { id: "reader-1" },
-            getProgress: (id: string) => id === resumeId ? { completed: [], totalSegments: 5 } : null,
+            getProgress: partialProgress,
         });
         mockUseBatchContentItems.mockReturnValue({
             data: [olderItem], isPending: false, isError: false, isPlaceholderData: true, refetch: mockRefetchResume,
@@ -423,7 +491,7 @@ describe("BrowseReadingPanel", () => {
     it("removes the continuation card when the completed batch contains no accessible items", () => {
         mockUseReadingProgress.mockReturnValue({
             inProgressIds: [nextResumeId], isLoaded: true, hydrationStatus: "ready",
-            user: { id: "reader-1" }, getProgress: vi.fn(),
+            user: { id: "reader-1" }, getProgress: partialProgress,
         });
         mockUseBatchContentItems.mockReturnValue({
             data: [], isPending: false, isError: false, isPlaceholderData: false, refetch: mockRefetchResume,
@@ -474,7 +542,7 @@ describe("BrowseReadingPanel", () => {
 
         mockUseReadingProgress.mockReturnValue({
             completedIds: [], inProgressIds: [resumeId], isLoaded: true, user: { id: "reader-1" },
-            hydrationStatus: "ready", retryHydration: mockRetryHydration, getProgress: vi.fn(),
+            hydrationStatus: "ready", retryHydration: mockRetryHydration, getProgress: partialProgress,
         });
         mockUseBatchContentItems.mockReturnValue({ data: [], isPending: true, isError: false, refetch: mockRefetchResume });
         rerender(<BrowseReadingPanel />);
