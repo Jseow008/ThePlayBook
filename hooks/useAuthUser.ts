@@ -8,6 +8,7 @@ import { resolveAuthUserResult } from "@/lib/supabase/auth-errors";
 import { clearAllNotesChatSessions } from "@/lib/notes-chat-session";
 import { clearLibraryChatSessions } from "@/lib/library-chat-session";
 
+import { clearInsightDrafts } from "@/lib/insight-note-draft";
 import { clearNoteDrafts } from "@/lib/note-draft";
 
 function clearReflectionDrafts(previousId?: string | null) {
@@ -79,6 +80,7 @@ export function AuthUserProvider({
             if (_event !== "INITIAL_SESSION") resetBrowserUserLookup();
             // This provider stays mounted when Notes is closed, including on Settings.
             if (_event === "SIGNED_OUT") { clearAllNotesChatSessions(); clearLibraryChatSessions(); clearNoteDrafts(); }
+            if (_event === "SIGNED_OUT" || (previousId && previousId !== session?.user.id)) clearInsightDrafts();
             if (previousId && previousId !== session?.user.id) clearReflectionDrafts(previousId);
             previousId = session?.user.id;
             setUser(session?.user ?? null);

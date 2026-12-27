@@ -77,8 +77,9 @@ function setQuerySnapshot(value: string) {
     window.history.replaceState(window.history.state, "", value ? `/notes?${value}` : "/notes");
 }
 
+const insightState = vi.hoisted(() => ({ failed: false }));
 vi.mock("@/hooks/useInsights", () => ({
-    useInsights: () => ({ rows: [], count: 0, loading: false, failed: false }),
+    useInsights: () => ({ rows: [], count: 0, loading: false, failed: insightState.failed }),
 }));
 
 vi.mock("@/hooks/useHighlights", () => ({
@@ -224,6 +225,7 @@ describe("BrainClientPage", () => {
     };
 
     beforeEach(() => {
+        insightState.failed = false;
         vi.clearAllMocks();
         notesAskPanelMock.mockClear();
         routerReplaceMock.mockClear();
@@ -330,6 +332,18 @@ describe("BrainClientPage", () => {
         reflectionsState.fetchStatus = "idle";
         rerender(<BrainClientPage initialPage={initialPage} initialReflections={null} />);
         expect(screen.getByText("No notes found")).toBeInTheDocument();
+    });
+
+    it("does not report an empty library when saved replies fail in All", () => {
+        const empty = { data: [], nextCursor: null };
+        infiniteHighlightsState.value.data = { pages: [empty], pageParams: [null] };
+        insightState.failed = true;
+        const view = render(<BrainClientPage initialPage={empty} />);
+        expect(screen.getByText(/Couldn’t load AI insights/)).toBeVisible();
+        expect(screen.queryByText("No notes found")).toBeNull();
+        insightState.failed = false;
+        view.rerender(<BrainClientPage initialPage={empty} />);
+        expect(screen.getByText("No notes found")).toBeVisible();
     });
 
     it("keeps the five type filters in reading order without a horizontal scroll container", () => {

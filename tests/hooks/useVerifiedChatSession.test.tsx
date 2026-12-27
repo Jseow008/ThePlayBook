@@ -1,10 +1,13 @@
 import { AuthRetryableFetchError } from '@supabase/supabase-js';
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { newLibraryChatSession, readLibraryChatSession, writeLibraryChatSession } from '@/lib/library-chat-session';
 import { useVerifiedChatSession } from '@/hooks/useVerifiedChatSession';
 import { createNotesChatScope } from '@/lib/notes-chat-scope';
 import { readNotesChatSession, writeNotesChatSession } from '@/lib/notes-chat-session';
+import { AskClientPage } from '@/app/(public)/ask/client-page';
+vi.mock('next/navigation', () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock('@/hooks/useMediaQuery', () => ({ useMediaQuery: () => true }));
 const auth = vi.hoisted(() => ({ rpc: vi.fn(), getSession: vi.fn(), getClaims: vi.fn(), getUser: vi.fn(), callback: null as null | ((event: string, session: unknown) => void), unsubscribe: vi.fn() }));
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => ({ rpc: auth.rpc, auth: { getSession: auth.getSession, getClaims: auth.getClaims, getUser: auth.getUser, onAuthStateChange: (callback: typeof auth.callback) => { auth.callback = callback; return { data: { subscription: { unsubscribe: auth.unsubscribe } } }; } } }) }));
 const session = (user = 'a', token = 'one') => ({ user: { id: user }, access_token: token });
@@ -242,4 +245,27 @@ it('preserves default consumers’ prior cache-clearing behavior on completed se
     auth.rpc.mockResolvedValueOnce({ data: null, error: { code: '503' } }); await emit('SIGNED_IN', session());
     expect(result.current.ownerKey).toBeNull(); expect(result.current.verificationState).toBe('failed');
     expect(result.current.isCurrent(owner)).toBe(false); expect(readNotesChatSession(owner, scope.signature)).toBeNull();
+});
+
+it('retains the Library draft on temporary verification failure and clears it on revocation', async () => {
+    const owner = JSON.stringify(['a', 'session-one']);
+    const question = 'A private draft';
+    const request = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('Unexpected request'));
+    try {
+        render(<AskClientPage/>);
+        const input = await screen.findByRole('textbox', { name: 'Ask a question about your library' });
+        fireEvent.change(input, { target: { value: question } });
+        auth.rpc.mockResolvedValueOnce({ data: null, error: { code: '503' } });
+        await emit('TOKEN_REFRESHED', session());
+        expect(readLibraryChatSession(owner)?.draft).toBe(question);
+        expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled();
+        fireEvent.click(screen.getByRole('button', { name: 'Check again' }));
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled());
+        expect(screen.getByRole('textbox')).toHaveValue(question);
+        auth.rpc.mockResolvedValueOnce({ data: null, error: { code: '42501' } });
+        await emit('TOKEN_REFRESHED', session());
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(readLibraryChatSession(owner)).toBeNull();
+        expect(request).not.toHaveBeenCalled();
+    } finally { request.mockRestore(); }
 });

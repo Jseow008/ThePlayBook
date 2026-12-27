@@ -30,7 +30,8 @@ const reviewedSources = new Map([
     // The Reader opens a source-scoped preview. Only an explicit follow-up
     // attaches a saved reply ID. Recovery includes the reading revision.
     // Phase 7.4 compact buttons insert the same two full questions. No request changes.
-    ["components/reader/AuthorChat.tsx", "0853e83275667bd599efd232007a542178c1f2d656ebe110240a9cf3e1a24687"],
+    // Phase 5 adds confirmation and session recovery. Same prompt text, scope, transport and request bodies.
+    ["components/reader/AuthorChat.tsx", "6f211a6b8fc1cc4aee716ecd1f35347994920175230193e0c40cdbb2a2884a28"],
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
     // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
     // Account changes reset the player and activity timer. No AI request changes.

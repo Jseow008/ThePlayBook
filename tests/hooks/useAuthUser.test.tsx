@@ -3,6 +3,7 @@ import type { AuthChangeEvent, Session, User } from '@supabase/supabase-js';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { newLibraryChatSession, readLibraryChatSession, writeLibraryChatSession } from '@/lib/library-chat-session';
+import { readInsightDraft, writeInsightDraft } from '@/lib/insight-note-draft';
 import { AuthUserProvider, useAuthSessionIdentity } from '@/hooks/useAuthUser';
 import { resetBrowserUserLookup } from '@/lib/supabase/browser-user';
 import { createNotesChatScope } from '@/lib/notes-chat-scope';
@@ -31,7 +32,9 @@ const legacyKey = 'netflux_notes_chat_session:v1:old-scope';
 const unrelatedKey = 'netflux.unrelated.preference';
 const wrapper = ({ children }: { children: ReactNode }) => <AuthUserProvider initialUser={user}>{children}</AuthUserProvider>;
 
+const insightId = "413f5bba-a754-4411-95eb-ee2991f77523";
 function seedStorage() {
+    writeInsightDraft({ account: user.id, id: insightId, version: 1, text: "Private draft", revision: crypto.randomUUID() });
     const payload = { activeScope: scope, messages: [{ id: 'private-question', role: 'user' as const, parts: [{ type: 'text' as const, text: 'Private saved question' }] }], updatedAt: 1 };
     writeNotesChatSession(owner, payload);
     writeNotesChatSession(oldOwner, payload);
@@ -82,6 +85,7 @@ it('synchronously clears every dormant Notes transcript on sign-out without a No
         expect(window.sessionStorage.getItem(getNotesChatStorageKey(owner, scope.signature))).toBeNull();
         expect(window.sessionStorage.getItem(getNotesChatStorageKey(oldOwner, scope.signature))).toBeNull();
         expect(window.sessionStorage.getItem(legacyKey)).toBeNull();
+        expect(readInsightDraft(user.id, insightId)).toBeNull();
         expect(readLibraryChatSession(owner)).toBeNull();
         expect(readLibraryChatSession(oldOwner)).toBeNull();
         expect(window.sessionStorage.getItem(unrelatedKey)).toBe('preserved');
@@ -101,4 +105,11 @@ it.each(['TOKEN_REFRESHED', 'SIGNED_IN'] as const)('preserves Notes storage duri
 
     expect(result.current.user?.id).toBe(user.id);
     expect(Object.fromEntries(Object.keys(window.sessionStorage).map(key => [key, window.sessionStorage.getItem(key)]))).toEqual(previous);
+});
+
+it('purges drafts when an account is replaced without a separate sign-out event', () => {
+    renderHook(() => useAuthSessionIdentity(), { wrapper });
+    seedStorage();
+    act(() => auth.callback!('SIGNED_IN', { user: { ...user, id: 'account-b' } } as Session));
+    expect(readInsightDraft(user.id, insightId)).toBeNull();
 });

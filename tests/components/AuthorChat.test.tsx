@@ -85,6 +85,9 @@ describe("AuthorChat", () => {
         view.unmount();
         render(chat(0, 1));
         expect(input()).toHaveValue("How do I apply this?");
+        vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
+        fireEvent.click(screen.getByRole("button", { name: "New chat" }));
+        expect(input()).toHaveValue("How do I apply this?");
         fireEvent.click(screen.getByRole("button", { name: "New chat" }));
         expect(input()).toHaveValue("");
     });
@@ -297,6 +300,51 @@ describe("AuthorChat", () => {
         expect(screen.getByRole("blockquote")).toHaveTextContent(passage.text);
         fireEvent.change(input, { target: { value: "" } });
         expect(screen.getByRole("button", { name: "Explain this" })).toBeVisible();
+    });
+
+    it.each([
+        ["Explain this passage in simple terms.", "Explain this passage in simple terms.", false],
+        ["Give me an example", "Give me a concrete real-world example of your last point.", true],
+    ] as const)("requires consent before %s replaces an unfinished passage question", (label, prompt, followUp) => {
+        const sendMessage = vi.fn();
+        vi.mocked(useChat).mockReturnValue({
+            messages: followUp ? [{ id: "a", role: "assistant", content: "Here is why." }] : [],
+            sendMessage, status: "ready",
+        } as unknown as ReturnType<typeof useChat>);
+        const confirm = vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true);
+        vi.stubGlobal("confirm", confirm);
+        const passage = { segmentId: "seg", text: "Rest helps.", anchorStart: 0, anchorEnd: 11 };
+        render(<AuthorChat {...defaultProps} passage={passage} />);
+        const field = screen.getByRole("textbox");
+        const draft = "  But why?\nOne more thought  ";
+        fireEvent.change(field, { target: { value: draft } });
+        const suggestion = screen.getByRole("button", { name: label });
+        fireEvent.click(suggestion);
+        expect(field).toHaveValue(draft);
+        fireEvent.click(suggestion);
+        expect(field).toHaveValue(prompt);
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(sendMessage).not.toHaveBeenCalled();
+    });
+
+    it("lets the same owner recheck the chat session without losing or sending a draft", () => {
+        const ownerKey = "verified-owner";
+        const retryVerification = vi.fn();
+        const identity = { ownerKey, resolved: true, isCurrent: () => true, retryVerification };
+        vi.mocked(useVerifiedChatSession).mockReturnValue({ ...identity, verificationState: "verified" });
+        const view = render(<AuthorChat {...defaultProps}/>);
+        const input = screen.getByRole("textbox");
+        fireEvent.change(input, { target: { value: "Private thought" } });
+        vi.mocked(useVerifiedChatSession).mockReturnValue({ ...identity, verificationState: "failed", isCurrent: () => false });
+        view.rerender(<AuthorChat {...defaultProps}/>);
+        expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+        fireEvent.click(screen.getByRole("button", { name: "Check again" }));
+        expect(retryVerification).toHaveBeenCalledOnce();
+        vi.mocked(useVerifiedChatSession).mockReturnValue({ ...identity, verificationState: "verified" });
+        view.rerender(<AuthorChat {...defaultProps}/>);
+        expect(screen.getByRole("textbox")).toHaveValue("Private thought");
+        expect(screen.getByRole("button", { name: "Send message" })).toBeEnabled();
+        expect(vi.mocked(useChat).mock.results.at(-1)?.value.sendMessage).not.toHaveBeenCalled();
     });
 
     it("keeps passage suggestions editable and waits for Send", async () => {

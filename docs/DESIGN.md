@@ -237,9 +237,11 @@ Allow two lines for the source title. Keep **Your note** visually distinct from 
 
 ### 5.1 AI insights
 
-A Reader chat and its draft stay in the current tab, scoped to the account, sign-in session, source revision and passage. Closing a chat or refreshing the page never submits a question. **New chat** clears that conversation and its draft. An interrupted reply requires an explicit retry.
+A Reader chat and its draft stay in the current tab, scoped to the account, sign-in session, source revision and passage. Closing a chat or refreshing the page never submits a question. **New chat** confirms before discarding an unfinished question. Choosing a different passage suggestion also requires confirmation when the question contains text. An interrupted reply requires an explicit retry.
 
 Signed-in readers can choose **Save to Notes** below one completed answer in a passage chat, an author discussion, Ask My Library or Ask These Notes. A private AI insight contains the question, answer, available citations and source. Keep its optional **Your note** separate. Saving creates no highlight or reflection. Show **Undo** for newly created saves only and refuse stale edits or deletes after another version has been saved.
+
+Keep unfinished personal notes on saved AI replies in this tab only, scoped to the account and saved reply. Restore only after an authorised read. Retain the original version until the reader chooses how to resolve a conflict. Cancel, confirmed save, sign-out and account replacement clear the corresponding drafts. A temporary list failure displays a retry action without claiming the library is empty.
 
 Show insights in Notes under **All** and **AI insights**, and include source-specific replies in the Reader drawer. **Open passage** locates the original sentence temporarily. **Continue discussion** previews one exchange. The reader chooses whether to use it in a fresh Reader chat or add an editable excerpt to a Library or Notes question. No answer or attached annotation enters automatic evidence retrieval.
 

@@ -4,7 +4,7 @@ import { useRef, useEffect, useLayoutEffect, useState, useMemo, type CSSProperti
 import { createPortal } from "react-dom";
 import { useReliableChat as useChat } from "@/hooks/useReliableChat";
 import { DefaultChatTransport, generateId, type UIMessage } from "ai";
-import { useVerifiedChatSession } from "@/hooks/useVerifiedChatSession";
+import { useVerifiedChatSession, type ChatSessionVerification } from "@/hooks/useVerifiedChatSession";
 import { useLibraryChatRecovery } from "@/hooks/useLibraryChatRecovery";
 import { accountForChat, useInsights } from "@/hooks/useInsights";
 import { sameSource, type Insight, type InsightSource } from "@/lib/ai-insights";
@@ -112,11 +112,11 @@ export function AuthorChat(props: AuthorChatProps) {
     const scope = owner + ":reader:" + JSON.stringify([props.contentId, props.contentRevision ?? null,
         p ? [p.segmentId, p.anchorStart, p.anchorEnd] : "author"]);
     return <ReaderConversation key={scope} {...props} storageKey={scope} owner={owner}
-        isCurrent={ownerKey ? isCurrent : isGuest} blocked={!!ownerKey && verificationState !== "verified"}/>;
+        isCurrent={ownerKey ? isCurrent : isGuest} verificationState={ownerKey ? verificationState : "verified"} retryVerification={retryVerification}/>;
 }
 
 function ReaderConversation({
-    owner, storageKey, isCurrent, blocked, initialInsight,
+    owner, storageKey, isCurrent, verificationState, retryVerification, initialInsight,
     passage,
     contentId,
     authorName,
@@ -125,7 +125,9 @@ function ReaderConversation({
     hasCompletedReading = true,
     readerTheme = "dark",
     onClose,
-}: AuthorChatProps & { owner: string; storageKey: string; isCurrent: (key: string) => boolean; blocked: boolean }) {
+}: AuthorChatProps & { owner: string; storageKey: string; isCurrent: (key: string) => boolean;
+    verificationState: ChatSessionVerification; retryVerification: () => void }) {
+    const blocked = verificationState !== "verified";
     const recovery = useLibraryChatRecovery(owner, isCurrent, storageKey);
     const pending = useRef<string | null>(null);
     const source: InsightSource = passage
@@ -139,7 +141,7 @@ function ReaderConversation({
     const reference = recovery.session.reference;
     const initialReply = initialInsight && sameSource(initialInsight.source, source) ? initialInsight : undefined;
     const [previewOpen, setPreviewOpen] = useState(() => !!initialReply && !reference);
-    const showStarters = !reference && !(previewOpen && !page.failed && (initialReply || matching.length));
+    const showStarters = !blocked && !reference && !(previewOpen && !page.failed && (initialReply || matching.length));
     const transport = useMemo(
         () =>
             new DefaultChatTransport({
@@ -203,6 +205,21 @@ function ReaderConversation({
     }, [input, mounted, usesMobileInteraction]);
 
     const isStreaming = status === "streaming" || status === "submitted";
+
+    const choosePassagePrompt = (prompt: string) => {
+        if (blocked || !isCurrent(owner)) return;
+        if (input && input !== prompt && !window.confirm("Replace your unfinished question with this suggestion?")) return;
+        setInput(prompt);
+        textareaRef.current?.focus();
+    };
+
+    const startNewChat = () => {
+        if (isStreaming || pending.current || !isCurrent(owner)) return;
+        if (input && !window.confirm("Start a new chat and discard your unfinished question?")) return;
+        setPreviewOpen(false);
+        recovery.reset();
+        textareaRef.current?.focus();
+    };
 
     const sendPrompt = async (text: string) => {
         const trimmed = text.trim();
@@ -339,7 +356,7 @@ function ReaderConversation({
                                 scopeSummary={passage ? `${contentTitle} · Selected passage` : contentTitle}
                                 messages={showReplySpeakers ? displayMessages.map((message) => message.speaker === undefined ? message
                                     : { ...message, content: `${message.speaker ?? "Source discussion"}\n\n${message.content}` }) : displayMessages}
-                                disabled={isStreaming || Boolean(error)}
+                                disabled={blocked || isStreaming || Boolean(error)}
                                 variant="icon"
                             />
                         )}
@@ -388,7 +405,7 @@ function ReaderConversation({
                                             { prompt: "How could I apply this idea?", label: "Apply this" },
                                         ].map(({ prompt, label }) => (
                                             <button type="button" key={prompt}
-                                                onClick={() => { setInput(prompt); textareaRef.current?.focus(); }}
+                                                onClick={() => choosePassagePrompt(prompt)}
                                                 className="app-focus min-h-11 rounded-xl border border-border bg-secondary/65 px-3 py-2 text-left text-sm hover:bg-secondary">
                                                 {compactPassage ? label : prompt}
                                             </button>
@@ -428,7 +445,7 @@ function ReaderConversation({
                                 )}
 
                                 {displayMessages.map((m, index) => {
-                                    const showFollowUpActions = !isStreaming && !error && m.role === "assistant" && m.id === latestAssistantMessageId;
+                                    const showFollowUpActions = !blocked && !isStreaming && !error && m.role === "assistant" && m.id === latestAssistantMessageId;
 
                                     return (
                                         <div key={m.id} className="space-y-3">
@@ -488,7 +505,7 @@ function ReaderConversation({
                                                     {FOLLOW_UP_ACTIONS.map((action) => (
                                                         <button
                                                             key={action.label}
-                                                            onClick={() => passage ? setInput(action.prompt) : void sendPrompt(action.prompt)}
+                                                            onClick={() => passage ? choosePassagePrompt(action.prompt) : void sendPrompt(action.prompt)}
                                                             className="rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-[0.72rem] font-medium text-muted-foreground transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground"
                                                         >
                                                             {action.label}
@@ -521,7 +538,7 @@ function ReaderConversation({
                                             <p className="text-sm font-medium text-destructive">
                                                 {displayErrorMessage}
                                             </p>
-                                            <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={isStreaming}>Try again</button>
+                                            <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={blocked || isStreaming}>Try again</button>
                                         </div>
                                     </div>
                                 )}
@@ -536,10 +553,11 @@ function ReaderConversation({
             <div className="author-chat-composer-shell flex-shrink-0 bg-gradient-to-b from-transparent via-background/90 to-background/95 px-4 pt-2 safe-area-pb-lg sm:px-6">
                 <div className="mx-auto w-full max-w-5xl">
                     <div className="mx-auto w-full max-w-4xl rounded-[24px] border border-border/45 bg-card/30 px-3 pt-3 pb-2 shadow-[0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-sm">
+                        {blocked && <ChatSessionStatus state={verificationState} onRetry={retryVerification}/>}
                         {(!isEmptyState || reference || input) && <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                            <span>{blocked ? "Checking session…" : recovery.durable ? "This tab only" : "Session storage unavailable"}</span>
+                            <span>{recovery.durable ? "This tab only" : "Session storage unavailable"}</span>
                             <button type="button" disabled={isStreaming || blocked} className="app-focus min-h-9 text-selection-ink"
-                                onClick={() => { setPreviewOpen(false); recovery.reset(); textareaRef.current?.focus(); }}>New chat</button>
+                                onClick={startNewChat}>New chat</button>
                         </div>}
                         <form
                             onSubmit={onSubmit}
