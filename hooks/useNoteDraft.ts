@@ -16,7 +16,10 @@ export function useNoteDraft(target: Target | null) {
     const ownsTarget = Boolean(owner && (!target?.user_id || target.user_id === owner));
     const scope = ownsTarget && owner && targetId ? `${owner}:${sessionEpoch}:${targetId}` : "";
     const identity = useRef(scope);
-    useLayoutEffect(() => { identity.current = scope; }, [scope]);
+    useLayoutEffect(() => {
+        identity.current = scope;
+        return () => { identity.current = ""; };
+    }, [scope]);
     const [revision, setRevision] = useState(0);
     const [state, setState] = useState<State | null>(null);
     const sourceNote = target?.note_body ?? null;
@@ -33,9 +36,14 @@ export function useNoteDraft(target: Target | null) {
         const install = (row: NoteBaseline) => {
             const baseline = { note_body: row.note_body, color: row.color, updated_at: row.updated_at };
             if (!live || identity.current !== scope) return;
-            const conflict = saved && !sameNoteBaseline(saved.baseline, baseline);
-            setState({ scope, baseline, note: saved && !conflict ? saved.note : baseline.note_body ?? "",
-                color: normalizeHighlightColor(saved && !conflict ? saved.color : baseline.color),
+            // A PATCH may have committed while its acknowledgement was lost.
+            // Only an exact read-back for this owner and target resolves the draft.
+            const confirmed = !isNew && saved && saved.note.trim() === (baseline.note_body ?? "")
+                && saved.color === baseline.color && !sameNoteBaseline(saved.baseline, baseline);
+            if (confirmed) removeNoteDraft(owner, targetId);
+            const conflict = saved && !confirmed && !sameNoteBaseline(saved.baseline, baseline);
+            setState({ scope, baseline, note: saved && !conflict && !confirmed ? saved.note : baseline.note_body ?? "",
+                color: normalizeHighlightColor(saved && !conflict && !confirmed ? saved.color : baseline.color),
                 ready: true, error: null, recovered: conflict ? saved : null });
         };
         setState(null);
@@ -68,7 +76,7 @@ export function useNoteDraft(target: Target | null) {
         setState(next);
     };
     const discard = () => {
-        if (owner && targetId) removeNoteDraft(owner, targetId);
+        if (identity.current === scope && owner && targetId) removeNoteDraft(owner, targetId);
     };
     useEffect(() => {
         if (!dirty) return;
@@ -81,7 +89,7 @@ export function useNoteDraft(target: Target | null) {
         note: current?.note ?? "", color: current?.color ?? normalizeHighlightColor(target?.color), dirty,
         ready: Boolean(current?.ready && !current.recovered), error: current?.error,
         checking: Boolean(scope && !current), conflict: Boolean(current?.recovered),
-        owner, ownsTarget, expected: current?.baseline,
+        owner, ownsTarget, isCurrent: () => Boolean(scope && identity.current === scope), expected: current?.baseline,
         setNote: (note: string) => change({ note }), setColor: (color: HighlightColor) => change({ color }),
         discard, refresh: () => setRevision(value => value + 1),
         resolve: (restore: boolean) => {

@@ -107,6 +107,36 @@ describe("CSP report endpoint", () => {
         }));
     });
 
+    it("normalizes modern fields, groups only identical diagnostics and never logs sensitive samples", async () => {
+        const body = {
+            documentURL: "https://netflux.example/browse?q=private#private",
+            effectiveDirective: "style-src-elem", blockedURL: "https://user:private@cdn.example/private",
+            sourceFile: "https://netflux.example/file.js?private", lineNumber: 9, columnNumber: 5,
+            statusCode: 200, disposition: "report", sample: "private", originalPolicy: "private",
+        };
+        const response = await POST(createRequest([body, body, { ...body, disposition: "enforce" }]
+            .map(entry => ({ type: "csp-violation", body: entry })), "application/reports+json"));
+        expect(response.status).toBe(204);
+        expect(Sentry.captureMessage).toHaveBeenCalledTimes(2);
+        expect(sentryMocks.scope.setContext).toHaveBeenCalledWith("csp_report", expect.objectContaining({
+            document_uri: "https://netflux.example/browse", blocked_uri: "https://cdn.example",
+            effective_directive: "style-src-elem", source_file: "https://netflux.example/file.js",
+            line_number: 9, column_number: 5, status_code: 200, disposition: "report",
+            has_script_sample: true, occurrences: 2,
+        }));
+        expect(JSON.stringify([vi.mocked(console.warn).mock.calls, sentryMocks.scope.setContext.mock.calls])).not.toContain("private");
+    });
+
+    it("drops malformed URLs and source lists, limits the batch and refuses empty diagnostics", async () => {
+        const body = { blockedURL: "malformed private", sourceFile: "data:text/plain,private",
+            effectiveDirective: "script-src 'nonce-private'", disposition: "private" };
+        await POST(createRequest(Array.from({ length: 12 }, (_, lineNumber) =>
+            ({ type: "csp-violation", body: { ...body, lineNumber } }))));
+        expect(Sentry.captureMessage).toHaveBeenCalledTimes(10);
+        expect(JSON.stringify(vi.mocked(console.warn).mock.calls)).not.toContain("private");
+        expect((await POST(createRequest({ disposition: "report", sample: "private" }))).status).toBe(400);
+    });
+
     it("rejects malformed reports without capturing to Sentry", async () => {
         const response = await POST(createRequest("not-a-report", "application/json"));
 

@@ -183,6 +183,25 @@ describe("Reader note save recovery", () => {
         return { editor, field, save, reopen };
     }
 
+    it("keeps a pending mobile note read-only through five seconds and sends only one write", async () => {
+        const receipt = Promise.withResolvers<unknown>();
+        mocks.createHighlight.mockReturnValueOnce(receipt.promise);
+        const { save, editor, field } = await openEditor(true);
+        vi.useFakeTimers();
+        try {
+            save();
+            save();
+            await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+            expect(field).toHaveValue(saved.note_body);
+            expect(field).toHaveAttribute("readonly");
+            expect(editor.getByRole("status")).toHaveTextContent("Saving note");
+            expect(editor.getByRole("button", { name: "Save note" })).toBeDisabled();
+            expect(mocks.createHighlight).toHaveBeenCalledTimes(1);
+            await act(async () => { receipt.resolve({ disposition: "created", highlight: saved }); });
+            expect(screen.queryByRole("dialog")).toBeNull();
+        } finally { vi.useRealTimers(); }
+    });
+
     it("keeps a lost-response draft on mobile and accepts an identical retry without another write", async () => {
         mocks.createHighlight.mockRejectedValueOnce(new TypeError("Failed to fetch"))
             .mockResolvedValueOnce({ disposition: "existing", highlight: saved });

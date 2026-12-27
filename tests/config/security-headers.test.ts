@@ -27,6 +27,8 @@ describe("security headers", () => {
         const reportOnlyCsp = headers.find((header) => header.key === "Content-Security-Policy-Report-Only")?.value;
 
         expect(enforcedCsp).toContain("script-src 'self' 'unsafe-inline'");
+        expect(enforcedCsp).toContain("upgrade-insecure-requests;");
+        expect(reportOnlyCsp).not.toContain("upgrade-insecure-requests");
         expect(reportOnlyCsp).toContain("script-src 'self';");
         expect(reportOnlyCsp).not.toContain("script-src 'self' 'unsafe-inline'");
         expect(reportOnlyCsp).toContain("report-uri /api/security/csp-report");

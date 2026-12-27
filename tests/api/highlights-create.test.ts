@@ -73,6 +73,11 @@ describe('Create highlight API', () => {
 
         expect(res.status).toBe(200);
         expect(mockSupabaseClient.from).toHaveBeenCalledWith('user_highlights');
+        expect(mockSupabaseClient.from).toHaveBeenCalledTimes(2);
+        expect(headBuilder.then).not.toHaveBeenCalled();
+        expect(res.headers.get('server-timing')).toMatch(/^admission;dur=[\d.]+, auth;dur=[\d.]+, overlap;dur=[\d.]+, write;dur=[\d.]+, handler;dur=[\d.]+$/);
+        expect(res.headers.get('x-request-id')).toMatch(/^[a-f0-9-]{36}$/);
+        expect(res.headers.get('cache-control')).toBe('no-store');
         expect((await res.json()).disposition).toBe('created');
     });
 
@@ -176,4 +181,32 @@ describe('Create highlight API', () => {
         expect(await response.json()).toMatchObject({ error: { code: 'RATE_LIMITED' } });
     });
 
+
+    it('preserves the serialized database quota without a redundant count', async () => {
+        insertBuilder.then.mockImplementationOnce(resolve => resolve({ data: null, error: { code: 'PT403' } }));
+        const response = await POST(new NextRequest('http://localhost/api/library/highlights', {
+            method: 'POST', body: JSON.stringify({ content_item_id: mockUser.id, highlighted_text: 'capture' }),
+        }));
+        expect(response.status).toBe(403);
+        expect(await response.json()).toMatchObject({ error: { code: 'FORBIDDEN', message: expect.stringContaining('50') } });
+        expect(headBuilder.then).not.toHaveBeenCalled();
+    });
+
+    it('correlates write errors without logging the rejected row or private contents', async () => {
+        const info = vi.spyOn(console, "info").mockImplementation(() => {});
+        const error = vi.spyOn(console, "error").mockImplementation(() => {});
+        try {
+            insertBuilder.then.mockImplementationOnce(resolve => resolve({
+                data: null, error: { code: "22001", message: "private input", details: "private note" },
+            }));
+            const response = await POST(new NextRequest('http://localhost/api/library/highlights', {
+                method: 'POST', body: JSON.stringify({ content_item_id: mockUser.id, highlighted_text: 'private input', note_body: 'private note' }),
+            }));
+            expect(response.status).toBe(500);
+            expect(info).toHaveBeenCalledWith('highlight_write', expect.objectContaining({
+                status: 500, request_id: response.headers.get('x-request-id'), duration_ms: expect.any(Number),
+            }));
+            expect(JSON.stringify([error.mock.calls, info.mock.calls])).not.toContain('private');
+        } finally { info.mockRestore(); error.mockRestore(); }
+    });
 });

@@ -4,85 +4,10 @@ import { useEffect, useState } from "react";
 import type { StorageScope } from "@/lib/local-user-storage";
 import { useQueryClient } from "@tanstack/react-query";
 import { browseReadingDaysKey, type ActivityDay } from "@/lib/browse-reading-days";
+import { retryAfterMs } from "@/lib/retry-after";
+import { forgetRejectedSession, getAnonymousActivitySession } from "@/lib/anonymous-activity-session";
 
-const VISITOR_ID_STORAGE_KEY = "netflux_reader_visitor_id";
-const VISITOR_TOKEN_STORAGE_KEY = "netflux_reader_visitor_token";
-const VISITOR_TOKEN_EXPIRES_AT_STORAGE_KEY = "netflux_reader_visitor_token_expires_at";
 const HEARTBEAT_BATCH_SECONDS = 60;
-
-function getOrCreateVisitorId() {
-    if (typeof window === "undefined") {
-        return null;
-    }
-
-    try {
-        const existing = window.localStorage.getItem(VISITOR_ID_STORAGE_KEY);
-        if (existing) {
-            return existing;
-        }
-
-        const visitorId = window.crypto?.randomUUID?.() ?? crypto.randomUUID();
-        window.localStorage.setItem(VISITOR_ID_STORAGE_KEY, visitorId);
-        return visitorId;
-    } catch {
-        return null;
-    }
-}
-
-async function getAnonymousActivitySession() {
-    if (typeof window === "undefined") {
-        return null;
-    }
-
-    const now = Date.now();
-    const existingVisitorId = window.localStorage.getItem(VISITOR_ID_STORAGE_KEY);
-    const existingToken = window.localStorage.getItem(VISITOR_TOKEN_STORAGE_KEY);
-    const existingExpiresAt = Number(window.localStorage.getItem(VISITOR_TOKEN_EXPIRES_AT_STORAGE_KEY) ?? "0");
-
-    if (existingVisitorId && existingToken && Number.isFinite(existingExpiresAt) && existingExpiresAt > now + 60_000) {
-        return {
-            visitorId: existingVisitorId,
-            visitorToken: existingToken,
-        };
-    }
-
-    try {
-        const response = await fetch("/api/activity/anonymous-session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-        });
-
-        if (!response.ok) {
-            return existingVisitorId ? { visitorId: existingVisitorId, visitorToken: existingToken ?? "" } : null;
-        }
-
-        const data = await response.json() as {
-            visitor_id?: unknown;
-            visitor_token?: unknown;
-            expires_at?: unknown;
-        };
-
-        if (
-            typeof data.visitor_id !== "string" ||
-            typeof data.expires_at !== "number" ||
-            (data.visitor_token !== undefined && typeof data.visitor_token !== "string")
-        ) {
-            return existingVisitorId ? { visitorId: existingVisitorId, visitorToken: existingToken ?? "" } : null;
-        }
-
-        const visitorToken = data.visitor_token ?? "";
-        window.localStorage.setItem(VISITOR_ID_STORAGE_KEY, data.visitor_id);
-        window.localStorage.setItem(VISITOR_TOKEN_STORAGE_KEY, visitorToken);
-        window.localStorage.setItem(VISITOR_TOKEN_EXPIRES_AT_STORAGE_KEY, String(data.expires_at));
-
-        return {
-            visitorId: data.visitor_id,
-            visitorToken,
-        };
-    } catch {
-        return existingVisitorId ? { visitorId: existingVisitorId, visitorToken: existingToken ?? "" } : null;
-    }
-}
 
 /**
  * Hook to track reading time and send heartbeats to the server.
@@ -102,6 +27,19 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
         let pendingSeconds = 0;
         let trackingEnabled = true;
         let heartbeatInFlight = false;
+        let nextAttempt = 0;
+        let failures = 0;
+        let refreshedToken = false;
+
+        // A failed session request or explicit rejection did not increment time.
+        // A lost response to the additive log POST might have. Never replay it.
+        const defer = (unwritten: number, response?: Response) => {
+            failures += 1;
+            const backoff = failures >= 3 ? 300_000 : 15_000 * failures;
+            const wait = response ? retryAfterMs(response) ?? (response.status === 429 ? 60_000 : 0) : 0;
+            nextAttempt = Date.now() + Math.max(backoff, wait);
+            pendingSeconds = Math.min(14_400, pendingSeconds + unwritten);
+        };
 
         const startTimer = () => {
             if (interval) return;
@@ -109,7 +47,7 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
             interval = setInterval(() => {
                 if (document.visibilityState === 'visible') {
                     setSecondsRead(prev => prev + 1);
-                    pendingSeconds += 1;
+                    pendingSeconds = Math.min(14_400, pendingSeconds + 1);
 
                     if (pendingSeconds >= HEARTBEAT_BATCH_SECONDS) {
                         void sendHeartbeat();
@@ -126,7 +64,7 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
         };
 
         const sendHeartbeat = async (flushShortSession = false) => {
-            if (!trackingEnabled || heartbeatInFlight) return;
+            if (!trackingEnabled || heartbeatInFlight || Date.now() < nextAttempt || navigator.onLine === false) return;
 
             const toSend = pendingSeconds;
 
@@ -138,9 +76,16 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
 
             heartbeatInFlight = true;
             pendingSeconds = 0;
+            let sent = false;
             try {
                 const anonymousSession = ownerId ? null : await getAnonymousActivitySession();
-                const visitorId = ownerId ? null : anonymousSession?.visitorId ?? getOrCreateVisitorId();
+                if (anonymousSession instanceof Response) {
+                    if (anonymousSession.status === 429 || anonymousSession.status === 408 || anonymousSession.status >= 500) {
+                        defer(toSend, anonymousSession);
+                    } else trackingEnabled = false;
+                    return;
+                }
+                const visitorId = anonymousSession?.visitorId;
                 const payload: {
                     expected_user_id: string | null;
                     duration_seconds: number;
@@ -161,6 +106,7 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
                     payload.visitor_token = anonymousSession.visitorToken;
                 }
 
+                sent = true;
                 const response = await fetch('/api/activity/log', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -168,20 +114,34 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
                     body: JSON.stringify(payload)
                 });
 
-                if ([401, 403, 409].includes(response.status)) {
-                    trackingEnabled = false;
+                if (!response.ok) {
+                    if (response.status === 403 && anonymousSession) {
+                        const failure = await response.json().catch(() => null);
+                        if (failure?.error?.code === "FORBIDDEN" && failure.error.message === "Invalid anonymous activity session") {
+                            forgetRejectedSession(anonymousSession.visitorToken);
+                            if (!refreshedToken) {
+                                refreshedToken = true;
+                                defer(toSend, response);
+                                return;
+                            }
+                        }
+                    }
+                    if (response.status === 429) {
+                        defer(toSend, response);
+                    } else if (response.status >= 500 || response.status === 408) {
+                        defer(0, response);
+                        console.error("Reading activity receipt unavailable", response.status);
+                    } else trackingEnabled = false;
                     return;
                 }
 
-                if (!response.ok) {
-                    throw new Error(`Failed to log activity (${response.status})`);
-                }
-
+                failures = 0;
+                refreshedToken = false;
                 const receipt = await response.json().catch(() => null) as {
                     user_id?: unknown;
                     activity_date?: unknown;
                 } | null;
-                if (typeof receipt?.user_id === "string" && typeof receipt.activity_date === "string") {
+                if (ownerId && receipt?.user_id === ownerId && typeof receipt.activity_date === "string") {
                     const activityDate = new Date(`${receipt.activity_date}T00:00:00Z`);
                     if (!Number.isFinite(activityDate.getTime())) return;
 
@@ -193,9 +153,9 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
                         void queryClient.cancelQueries(filters).then(() => queryClient.invalidateQueries(filters));
                     }
                 }
-            } catch (error) {
-                console.error("Failed to send reading heartbeat", error);
-                pendingSeconds += toSend;
+            } catch {
+                defer(sent ? 0 : toSend);
+                console.error("Reading activity receipt unavailable");
             } finally {
                 heartbeatInFlight = false;
             }
@@ -218,6 +178,7 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
         startTimer();
 
         document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('pageshow', startTimer);
         window.addEventListener('pagehide', flushSession);
         window.addEventListener('beforeunload', flushSession);
 
@@ -225,6 +186,7 @@ export function useReadingTimer(contentId?: string, scope: StorageScope = "guest
             stopTimer();
             flushSession();
             document.removeEventListener('visibilitychange', handleVisibilityChange);
+            window.removeEventListener('pageshow', startTimer);
             window.removeEventListener('pagehide', flushSession);
             window.removeEventListener('beforeunload', flushSession);
         };

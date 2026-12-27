@@ -1,3 +1,4 @@
+import { highlightFailure, observeHighlightWrite, type HighlightWriteTiming } from "@/lib/server/highlight-write-timing";
 import { wakePersonalEvidenceWorker } from "@/lib/server/wake-personal-evidence-worker";
 import { captureWriteFailure } from "@/lib/server/capture-write-errors";
 import { NextRequest, NextResponse } from "next/server";
@@ -144,10 +145,15 @@ export async function DELETE(request: NextRequest, { params }: RouteParams) {
 }
 
 export async function PATCH(request: NextRequest, { params }: RouteParams) {
-    const requestId = getRequestId();
+    return observeHighlightWrite("PATCH", (requestId, timing) => updateHighlight(request, params, requestId, timing));
+}
 
+async function updateHighlight(
+    request: NextRequest, params: RouteParams["params"],
+    requestId: string, timing: HighlightWriteTiming,
+) {
     // 1. Rate Limiting: 30 requests per minute
-    const rl = await rateLimit(request, { limit: 30, windowMs: 60_000 });
+    const rl = await timing.measure("admission", () => rateLimit(request, { limit: 30, windowMs: 60_000 }));
     if (!rl.success) {
         return NextResponse.json(
             { error: { code: "RATE_LIMITED", message: "Too many requests." } },
@@ -175,7 +181,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         }
 
         const supabase = await createClient();
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user } } = await timing.measure("auth", () => supabase.auth.getUser());
 
         if (!user) {
             return apiError("UNAUTHORIZED", "Must be logged in to update a highlight.", 401, requestId);
@@ -206,7 +212,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                     requestId,
                     route: "PATCH /api/library/highlights/[id]",
                     message: "Error loading highlight for update",
-                    error: currentHighlightResult.error,
+                    error: highlightFailure(currentHighlightResult.error),
                     userId: user.id,
                 });
                 return apiError("INTERNAL_ERROR", "Failed to update highlight.", 500, requestId);
@@ -233,7 +239,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                     requestId,
                     route: "PATCH /api/library/highlights/[id]",
                     message: "Error checking replacement highlight overlap",
-                    error: overlapError,
+                    error: highlightFailure(overlapError),
                     userId: user.id,
                 });
                 return apiError("INTERNAL_ERROR", "Failed to validate highlight selection.", 500, requestId);
@@ -264,7 +270,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                 update = value === null ? update.is(field, null) : update.eq(field, value);
             }
         }
-        const { error, data } = await update.select().maybeSingle();
+        const { error, data } = await timing.measure("write", () => update.select().maybeSingle());
 
         if (error) {
             const admissionFailure = captureWriteFailure(error);
@@ -289,7 +295,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
                 }
             }
 
-            logApiError({ requestId, route: "PATCH /api/library/highlights/[id]", message: "Error updating highlight", error });
+            logApiError({ requestId, route: "PATCH /api/library/highlights/[id]", message: "Error updating highlight", error: highlightFailure(error) });
             return apiError("INTERNAL_ERROR", "Failed to update highlight.", 500, requestId);
         }
 
@@ -301,7 +307,7 @@ export async function PATCH(request: NextRequest, { params }: RouteParams) {
         if (parsed.data.note_body !== undefined || highlighted_text !== undefined) wakePersonalEvidenceWorker();
         return NextResponse.json({ success: true, data });
     } catch (error) {
-        logApiError({ requestId, route: "PATCH /api/library/highlights/[id]", message: "Unexpected error", error });
+        logApiError({ requestId, route: "PATCH /api/library/highlights/[id]", message: "Unexpected error", error: highlightFailure(error) });
         return apiError("INTERNAL_ERROR", "An unexpected error occurred", 500, requestId);
     }
 }

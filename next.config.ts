@@ -66,7 +66,8 @@ export function buildContentSecurityPolicy(options: CspOptions = {}) {
     "default-src 'self'; " +
     scriptSrc +
     ` style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: ${supabaseOrigin} https://images.unsplash.com https://api.dicebear.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com https://i.ytimg.com https://img.youtube.com https://books.google.com https://books.googleusercontent.com https://covers.openlibrary.org; media-src 'self' blob: data: ${supabaseOrigin}; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; ` +
-    (production ? "upgrade-insecure-requests; " : "") +
+    // Browsers ignore upgrades in a reporting policy and warn on every page.
+    (production && !options.reportOnly ? "upgrade-insecure-requests; " : "") +
     `connect-src 'self' ${supabaseOrigin} ${supabaseWssOrigin}; report-uri ${cspReportEndpoint}; report-to csp-endpoint;`
   );
 }

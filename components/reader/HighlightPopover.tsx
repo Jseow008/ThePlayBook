@@ -1,6 +1,7 @@
 "use client";
 
 import { rememberHighlightColor } from "./highlight-preference";
+import { HighlightWaitError } from "@/lib/highlight-requests";
 import { useNoteDraft } from "@/hooks/useNoteDraft";
 import { NoteDraftStatus } from "@/components/reader/NoteDraftStatus";
 import { useCallback, useEffect, useLayoutEffect, useState, useRef } from "react";
@@ -178,7 +179,7 @@ export function HighlightPopover({
             toast.success("Highlight updated");
         } catch (error: any) {
             toast.error(error.message || "Failed to update highlight");
-            noteDraft.refresh();
+            if (!(error instanceof HighlightWaitError)) noteDraft.refresh();
         }
     };
 

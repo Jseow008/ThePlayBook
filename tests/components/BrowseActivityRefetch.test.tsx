@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 function Reader() {
-    const { secondsRead } = useReadingTimer("test-title");
+    const { secondsRead } = useReadingTimer("test-title", "user:reader");
     return <span>Reading seconds {secondsRead}</span>;
 }
 
@@ -74,7 +74,6 @@ it.each(["new day", "failed write", "other account"] as const)(
         vi.stubGlobal("fetch", (url: string) => {
             if (url.startsWith("/api/activity/history?")) return history();
             if (url === "/api/activity/log") return log();
-            if (url === "/api/activity/anonymous-session") return Promise.resolve(Response.json({}));
             throw new Error(`Unexpected fetch: ${url}`);
         });
         const client = new QueryClient();

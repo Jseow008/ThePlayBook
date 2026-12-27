@@ -1,3 +1,4 @@
+import { beginHighlightWrite, checkHighlightLimit, HighlightWaitError } from "@/lib/highlight-requests";
 import { useAuthSessionIdentity } from "@/hooks/useAuthUser";
 import { useQuery, useMutation, useQueryClient, useInfiniteQuery, type QueryFilters } from "@tanstack/react-query";
 import type { UserHighlight } from "@/types/database";
@@ -35,6 +36,13 @@ export class HighlightSearchRequestError extends Error {
     }
 }
 
+// Never repeat rejected reads. Allow a single delayed retry for a dropped
+// connection or transient server error without an explicit server deadline.
+function retryHighlightRead(failures: number, error: Error) {
+    if (failures > 0 || error instanceof HighlightWaitError || error.name === "AbortError") return false;
+    return error instanceof HighlightSearchRequestError ? error.status >= 500 : error instanceof TypeError;
+}
+
 interface UseInfiniteHighlightsOptions {
     initialPage?: HighlightsPage;
     enabled?: boolean;
@@ -50,6 +58,7 @@ interface UseInfiniteHighlightsOptions {
 export function useHighlights(contentItemId?: string, options?: UseHighlightsOptions) {
     const { user, sessionEpoch } = useAuthSessionIdentity();
     return useQuery({
+        retry: retryHighlightRead,
         queryKey: ["highlights", contentItemId, options?.limit ?? null, user?.id ?? null, sessionEpoch],
         enabled: Boolean(user),
         queryFn: async ({ signal }): Promise<HighlightWithContent[]> => {
@@ -71,7 +80,8 @@ export function useHighlights(contentItemId?: string, options?: UseHighlightsOpt
             const res = await fetch(url, { signal });
             if (!res.ok) {
                 if (res.status === 401) return []; // Not logged in
-                throw new Error("Failed to fetch highlights");
+                checkHighlightLimit(res);
+                throw new HighlightSearchRequestError(res.status);
             }
 
             const { data } = await res.json();
@@ -108,6 +118,7 @@ export function useInfiniteHighlights(contentItemId?: string, options?: UseInfin
     const color = options?.color;
     const sort = options?.sort ?? "newest";
     return useInfiniteQuery({
+        retry: retryHighlightRead,
         queryKey: ["highlights", "infinite", user?.id ?? null, sessionEpoch, contentItemId ?? null, query, itemType ?? null, color ?? null, sort],
         queryFn: async ({ pageParam, signal }: { pageParam: string | null; signal: AbortSignal }): Promise<HighlightsPage> => {
             const params = new URLSearchParams({ limit: "30", sort });
@@ -127,6 +138,7 @@ export function useInfiniteHighlights(contentItemId?: string, options?: UseInfin
             // account/session being installed after the switch.
             const res = await fetch(url, { signal });
             if (!res.ok) {
+                checkHighlightLimit(res);
                 throw new HighlightSearchRequestError(res.status);
             }
 
@@ -239,14 +251,17 @@ function useHighlightScope() {
             return Boolean(ownerId) && queryKey[index] === ownerId && queryKey[index + 1] === sessionEpoch;
         },
     };
-    return { ownerId, filter, targetFilter: { queryKey: ["highlight-target", ownerId, sessionEpoch] } };
+    return { ownerId, sessionEpoch, filter, targetFilter: { queryKey: ["highlight-target", ownerId, sessionEpoch] } };
 }
 
 export function useCreateHighlight() {
     const queryClient = useQueryClient();
-    const { ownerId, filter, targetFilter } = useHighlightScope();
+    const { ownerId, sessionEpoch, filter, targetFilter } = useHighlightScope();
 
     return useMutation({
+        // Writes are explicit. Never queue a stale change across a reconnect.
+        networkMode: "always",
+        retry: false,
         mutationFn: async (args: CreateHighlightArgs): Promise<CreateHighlightResult> => {
             const res = await fetch("/api/library/highlights", {
                 method: "POST",
@@ -254,12 +269,20 @@ export function useCreateHighlight() {
                 body: JSON.stringify({ ...args, expected_user_id: args.expected_user_id ?? ownerId }),
             });
 
+            checkHighlightLimit(res);
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
                 throw getHighlightMutationError(errorData, "Failed to create highlight");
             }
 
             const { data, disposition } = await res.json();
+            if (!data?.id || data.user_id !== ownerId || data.content_item_id !== args.content_item_id
+                || (disposition !== "existing" && disposition !== "created")
+                || (disposition === "created" && args.note_body !== undefined
+                    && (data.note_body !== args.note_body.trim() || data.segment_id !== (args.segment_id ?? null)
+                        || data.anchor_start !== (args.anchor_start ?? null) || data.anchor_end !== (args.anchor_end ?? null)))) {
+                throw new Error("Could not confirm save. Reopen the passage to check it.");
+            }
             return {
                 highlight: data as UserHighlight,
                 disposition: disposition === "existing" ? "existing" : "created",
@@ -269,13 +292,23 @@ export function useCreateHighlight() {
             if (!ownerId || (newArgs.expected_user_id && newArgs.expected_user_id !== ownerId)) {
                 throw new Error("Your account changed. Reopen this note.");
             }
-            await queryClient.cancelQueries(filter);
+            const release = beginHighlightWrite(queryClient, `create:${ownerId}:${sessionEpoch}`,
+                [newArgs.content_item_id, newArgs.segment_id, newArgs.anchor_start, newArgs.anchor_end].join(":"));
+            const affected: QueryFilters = {
+                ...filter,
+                predicate: query => {
+                    const key = query.queryKey;
+                    const title = key[1] === "infinite" ? key[4] : key[1];
+                    return !!filter.predicate?.(query) && (title == null || title === newArgs.content_item_id);
+                },
+            };
+            await queryClient.cancelQueries(affected);
 
-            const previousData = queryClient.getQueriesData(filter);
+            const previousData = queryClient.getQueriesData(affected);
 
             // Create a temporary optimistic highlight
             const optimisticHighlight: HighlightWithContent = {
-                id: `temp-${Date.now()}`,
+                id: `temp-${crypto.randomUUID()}`,
                 user_id: ownerId ?? "",
                 content_item_id: newArgs.content_item_id,
                 content_revision: newArgs.content_revision ?? null,
@@ -305,18 +338,40 @@ export function useCreateHighlight() {
                 );
             });
 
-            return { previousData };
+            return { affected, temporaryId: optimisticHighlight.id, release };
         },
         onError: (_err, _newArgs, context) => {
-            if (!context?.previousData) return;
-
-            context.previousData.forEach(([queryKey, data]) => {
-                queryClient.setQueryData(queryKey, data);
-            });
+            if (!context) return;
+            // Remove only this optimistic row. A different save might have
+            // completed while this one was waiting for its response.
+            queryClient.setQueriesData<HighlightWithContent[]>(context.affected, rows =>
+                Array.isArray(rows) ? rows.filter(row => row.id !== context.temporaryId) : rows);
         },
-        onSettled: () => {
-            queryClient.invalidateQueries(filter);
-            queryClient.invalidateQueries(targetFilter);
+        onSettled: (result, error, args, context) => {
+            if (!context) return;
+            context.release(error);
+            if (error instanceof HighlightWaitError) return;
+            // Only the Reader loads the complete 50-row title. Its new row
+            // needs no join. Filtered Notes pages still require server order.
+            const readerKey = ["highlights", args.content_item_id, 50, ownerId, sessionEpoch];
+            let replaced = false;
+            if (result?.disposition === "created" && result.highlight.user_id === ownerId) {
+                queryClient.setQueryData<HighlightWithContent[]>(readerKey, rows => {
+                    if (!rows?.some(row => row.id === context.temporaryId)) return undefined;
+                    replaced = true;
+                    return rows.map(row => row.id === context.temporaryId ? { ...row, ...result.highlight } : row);
+                });
+            }
+            if (replaced) {
+                // Revalidate on the next visit without a second round trip on Save.
+                void queryClient.invalidateQueries({ queryKey: readerKey, exact: true, refetchType: "none" });
+            }
+            void queryClient.invalidateQueries({
+                ...context.affected,
+                predicate: query => !!context.affected.predicate?.(query) && !(replaced
+                    && query.queryKey[1] === args.content_item_id && query.queryKey[2] === 50),
+            });
+            if (!replaced) void queryClient.invalidateQueries({ queryKey: [...targetFilter.queryKey, args.content_item_id] });
         },
     });
 }
@@ -403,9 +458,12 @@ interface UpdateHighlightArgs {
 
 export function useUpdateHighlight() {
     const queryClient = useQueryClient();
-    const { ownerId, filter, targetFilter } = useHighlightScope();
+    const { ownerId, sessionEpoch, filter, targetFilter } = useHighlightScope();
 
     return useMutation({
+        // Writes are explicit. Never queue a stale change across a reconnect.
+        networkMode: "always",
+        retry: false,
         mutationFn: async (args: UpdateHighlightArgs) => {
             const res = await fetch(`/api/library/highlights/${args.id}`, {
                 method: "PATCH",
@@ -421,12 +479,18 @@ export function useUpdateHighlight() {
                 }),
             });
 
+            checkHighlightLimit(res);
             if (!res.ok) {
                 const errorData = await res.json().catch(() => ({}));
                 throw getHighlightMutationError(errorData, "Failed to update highlight");
             }
 
             const { data } = await res.json();
+            if (data?.id !== args.id || data.user_id !== ownerId
+                || (args.note_body !== undefined && data.note_body !== args.note_body)
+                || (args.color !== undefined && data.color !== args.color)) {
+                throw new Error("Could not confirm save. Reopen the passage to check it.");
+            }
             return data as UserHighlight;
         },
         onMutate: async (updatedArgs) => {
@@ -434,6 +498,7 @@ export function useUpdateHighlight() {
                 throw new Error("Your account changed. Reopen this note.");
             }
             // Cancel any in-flight refetches
+            const release = beginHighlightWrite(queryClient, `update:${ownerId}:${sessionEpoch}:${updatedArgs.id}`, updatedArgs.id);
             await queryClient.cancelQueries(filter);
 
             // Snapshot current cache for rollback
@@ -482,7 +547,7 @@ export function useUpdateHighlight() {
                 }
             });
 
-            return { previousData };
+            return { previousData, release };
         },
         onError: (_err, _updatedArgs, context) => {
             // Rollback to previous cache on failure
@@ -492,7 +557,10 @@ export function useUpdateHighlight() {
                 });
             }
         },
-        onSettled: () => {
+        onSettled: (_data, error, _args, context) => {
+            if (!context) return;
+            context.release(error);
+            if (error instanceof HighlightWaitError) return;
             // Always refetch after mutation to ensure server consistency
             queryClient.invalidateQueries(filter);
             queryClient.invalidateQueries(targetFilter);

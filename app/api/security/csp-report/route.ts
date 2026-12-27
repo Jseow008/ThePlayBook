@@ -12,6 +12,7 @@ const MAX_FIELD_LENGTH = 256;
 type UnknownRecord = Record<string, unknown>;
 
 type SanitizedCspReport = {
+    occurrences?: number;
     document_uri?: string;
     blocked_uri?: string;
     violated_directive?: string;
@@ -28,22 +29,22 @@ function truncate(value: string) {
     return value.length > MAX_FIELD_LENGTH ? `${value.slice(0, MAX_FIELD_LENGTH)}...` : value;
 }
 
-function getString(record: UnknownRecord, key: string) {
-    const value = record[key];
+function getString(record: UnknownRecord, key: string, legacy = key) {
+    const value = record[key] ?? record[legacy];
     return typeof value === "string" && value.trim() ? value.trim() : undefined;
 }
 
-function getNumber(record: UnknownRecord, key: string) {
-    const value = record[key];
+function getNumber(record: UnknownRecord, key: string, legacy = key) {
+    const value = record[key] ?? record[legacy];
     return typeof value === "number" && Number.isFinite(value) ? value : undefined;
 }
 
-function sanitizeUrl(value: string | undefined, mode: "path" | "origin" | "token") {
+function sanitizeUrl(value: string | undefined, mode: "path" | "token") {
     if (!value) {
         return undefined;
     }
 
-    const trimmed = truncate(value.trim());
+    const trimmed = value.trim();
     const lower = trimmed.toLowerCase();
     const safeTokens = new Set(["inline", "eval", "data", "blob", "self"]);
 
@@ -53,31 +54,37 @@ function sanitizeUrl(value: string | undefined, mode: "path" | "origin" | "token
 
     try {
         const parsed = new URL(trimmed);
-        if (mode === "origin" || mode === "token") {
-            return parsed.origin;
-        }
-
-        return `${parsed.origin}${parsed.pathname}`;
+        if (parsed.protocol === "data:" || parsed.protocol === "blob:") return parsed.protocol.slice(0, -1);
+        if (!["http:", "https:"].includes(parsed.protocol)) return undefined;
+        return truncate(mode === "token" ? parsed.origin : parsed.origin + parsed.pathname);
     } catch {
-        return mode === "token" ? truncate(trimmed.split(/[?#]/)[0] ?? trimmed) : undefined;
+        return undefined;
     }
 }
 
+function directive(value?: string) {
+    // Keep a directive name and optional 'self', never a policy, source list or nonce.
+    const name = value?.split(/\s/, 1)[0];
+    if (!name || !/^[a-z][a-z0-9-]{0,63}$/.test(name)) return undefined;
+    return value === name + " 'self'" ? value : name;
+}
+
 function sanitizeReport(report: UnknownRecord): SanitizedCspReport | null {
+    const disposition = getString(report, "disposition");
     const sanitized: SanitizedCspReport = {
-        document_uri: sanitizeUrl(getString(report, "document-uri"), "path"),
-        blocked_uri: sanitizeUrl(getString(report, "blocked-uri"), "token"),
-        violated_directive: getString(report, "violated-directive"),
-        effective_directive: getString(report, "effective-directive"),
-        source_file: sanitizeUrl(getString(report, "source-file"), "path"),
-        line_number: getNumber(report, "line-number"),
-        column_number: getNumber(report, "column-number"),
-        status_code: getNumber(report, "status-code"),
-        disposition: getString(report, "disposition"),
-        has_script_sample: Boolean(getString(report, "script-sample")),
+        document_uri: sanitizeUrl(getString(report, "documentURL", "document-uri"), "path"),
+        blocked_uri: sanitizeUrl(getString(report, "blockedURL", "blocked-uri"), "token"),
+        violated_directive: directive(getString(report, "violatedDirective", "violated-directive")),
+        effective_directive: directive(getString(report, "effectiveDirective", "effective-directive")),
+        source_file: sanitizeUrl(getString(report, "sourceFile", "source-file"), "path"),
+        line_number: getNumber(report, "lineNumber", "line-number"),
+        column_number: getNumber(report, "columnNumber", "column-number"),
+        status_code: getNumber(report, "statusCode", "status-code"),
+        disposition: disposition === "report" || disposition === "enforce" ? disposition : undefined,
+        has_script_sample: Boolean(getString(report, "sample", "script-sample")),
     };
 
-    const hasUsefulField = Object.values(sanitized).some((value) => value !== undefined && value !== false);
+    const hasUsefulField = sanitized.effective_directive || sanitized.violated_directive || sanitized.blocked_uri;
     return hasUsefulField ? sanitized : null;
 }
 
@@ -180,6 +187,13 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Invalid CSP report." }, { status: 400 });
     }
 
-    reports.forEach(recordCspReport);
+    const unique = new Map<string, SanitizedCspReport>();
+    for (const report of reports) {
+        const key = JSON.stringify(report);
+        const previous = unique.get(key);
+        if (previous) previous.occurrences = (previous.occurrences ?? 1) + 1;
+        else unique.set(key, report);
+    }
+    unique.forEach(recordCspReport);
     return new NextResponse(null, { status: 204 });
 }

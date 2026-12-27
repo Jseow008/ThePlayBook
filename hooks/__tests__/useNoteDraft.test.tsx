@@ -74,4 +74,34 @@ describe("unfinished note safety", () => {
         await waitFor(() => expect(second.result.current.note).toBe("Selection thought"));
         expect(fetcher).not.toHaveBeenCalled();
     });
+
+    it("resolves a lost PATCH only on exact owner, target, text and color read-back", async () => {
+        const editor = renderHook(() => useNoteDraft(original));
+        await waitFor(() => expect(editor.result.current.ready).toBe(true));
+        act(() => editor.result.current.setNote("Edited"));
+        saved = { ...original, updated_at: "v2", note_body: "Edited", color: "yellow" };
+        act(() => editor.result.current.refresh());
+        await waitFor(() => expect(editor.result.current.conflict).toBe(true));
+        saved = { ...saved, color: "blue" };
+        act(() => editor.result.current.refresh());
+        await waitFor(() => expect(editor.result.current.ready).toBe(true));
+        expect(editor.result.current.note).toBe("Edited");
+        expect(editor.result.current.dirty).toBe(false);
+        expect(editor.result.current.conflict).toBe(false);
+        expect(fetcher.mock.calls.every(([, options]) => !options.method)).toBe(true);
+    });
+
+    it("prevents a late editor callback from clearing a new draft for the same target", async () => {
+        const old = renderHook(() => useNoteDraft(original));
+        await waitFor(() => expect(old.result.current.ready).toBe(true));
+        const callback = old.result.current.discard;
+        old.unmount();
+        const current = renderHook(() => useNoteDraft(original));
+        await waitFor(() => expect(current.result.current.ready).toBe(true));
+        act(() => current.result.current.setNote("Newer"));
+        callback();
+        current.unmount();
+        const reopened = renderHook(() => useNoteDraft(original));
+        await waitFor(() => expect(reopened.result.current.note).toBe("Newer"));
+    });
 });

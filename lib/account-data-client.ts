@@ -1,5 +1,7 @@
 "use client";
 
+import { retryAfterMs } from "./retry-after";
+export { retryAfterMs };
 import type { LibrarySnapshotWireRecord } from "@/lib/account-data-wire";
 
 export type LibrarySnapshotRecord = LibrarySnapshotWireRecord;
@@ -24,13 +26,6 @@ export class LibrarySnapshotClientError extends Error {
         super(message);
         this.name = "LibrarySnapshotClientError";
     }
-}
-
-export function retryAfterMs(response: Response) {
-    const value = response.headers.get("Retry-After");
-    if (!value) return undefined;
-    const seconds = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - Date.now();
-    return Number.isFinite(seconds) ? Math.max(1000, seconds) : undefined;
 }
 
 const idempotencyKeyPrefix = "netflux.account-data-snapshot.idempotency.";
