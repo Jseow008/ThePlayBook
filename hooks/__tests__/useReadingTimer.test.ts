@@ -259,4 +259,72 @@ describe("useReadingTimer", () => {
         await tick(60);
         expect(fetch).toHaveBeenCalledTimes(1);
     });
+
+    it.each([200, 400, 401, 403, 404, 409, 429, 503])("sends one request over 70 visible seconds for HTTP %s", async status => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.mocked(fetch).mockImplementation(async () => new Response(null, { status }));
+        const view = renderHook(() => useReadingTimer("item", "user:a"));
+        await tick(70);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(view.result.current.secondsRead).toBe(70);
+        if (status >= 400 && status < 429) {
+            await tick(360);
+            view.unmount();
+            expect(fetch).toHaveBeenCalledTimes(1);
+        }
+    });
+
+    it.each(["seconds", "date"])("obeys Retry-After in %s through pagehide and bfcache restore", async format => {
+        vi.setSystemTime(new Date("2026-12-27T00:00:00Z"));
+        const after = format === "date" ? new Date(Date.now() + 150_000).toUTCString() : "90";
+        vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": after } }));
+        renderHook(() => useReadingTimer("item", "user:a"));
+        await tick(70);
+        window.dispatchEvent(new Event("pagehide"));
+        window.dispatchEvent(new Event("pageshow"));
+        await tick(79);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        await tick(1);
+        expect(fetch).toHaveBeenCalledTimes(2);
+        expect(JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body)).duration_seconds).toBe(150);
+        await tick(59);
+        expect(fetch).toHaveBeenCalledTimes(2);
+    });
+
+    it("backs off session issuance and allows one recovery probe after a persistent outage", async () => {
+        vi.mocked(fetch).mockImplementation(async () => new Response(null, { status: 503 }));
+        renderHook(() => useReadingTimer("item"));
+        await tick(104);
+        expect(fetch).toHaveBeenCalledTimes(2);
+        await tick(300);
+        expect(fetch).toHaveBeenCalledTimes(3);
+        vi.mocked(fetch).mockResolvedValueOnce(fresh()).mockResolvedValueOnce(Response.json({ success: true }));
+        await tick(1);
+        expect(JSON.parse(String(getActivityLogFetchCall()[1]?.body)).duration_seconds).toBe(405);
+    });
+
+    it("refreshes one explicitly rejected guest token without retrying forever", async () => {
+        const rejected = () => Response.json({ error: { code: "FORBIDDEN", message: "Invalid anonymous activity session" } }, { status: 403 });
+        vi.mocked(fetch).mockImplementation(async url => url === "/api/activity/anonymous-session" ? fresh() : rejected());
+        renderHook(() => useReadingTimer("item"));
+        await tick(300);
+        expect(vi.mocked(fetch).mock.calls.map(([url]) => url)).toEqual([
+            "/api/activity/anonymous-session", "/api/activity/log", "/api/activity/anonymous-session", "/api/activity/log",
+        ]);
+        expect(localStorage.getItem("netflux_reader_visitor_token")).toBeNull();
+    });
+
+    it("never resubmits ambiguous seconds and resumes with new time when online", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.mocked(fetch).mockRejectedValueOnce(new TypeError("connection lost"));
+        const online = vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
+        renderHook(() => useReadingTimer("item", "user:a"));
+        await tick(60);
+        online.mockReturnValue(false);
+        await tick(79);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        online.mockReturnValue(true);
+        await tick(1);
+        expect(JSON.parse(String(vi.mocked(fetch).mock.calls[1][1]?.body)).duration_seconds).toBe(80);
+    });
 });
