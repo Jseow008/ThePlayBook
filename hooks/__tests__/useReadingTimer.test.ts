@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook as renderTestHook, act } from "@testing-library/react";
+import { renderHook as renderTestHook, act, cleanup } from "@testing-library/react";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { useReadingTimer } from "../useReadingTimer";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -13,6 +13,13 @@ function renderHook(callback: () => ReturnType<typeof useReadingTimer>) {
     });
 }
 
+const visitor = "123e4567-e89b-12d3-a456-426614174111";
+const token = (expiry: number) => `v1.${visitor}.${expiry}.${"s".repeat(43)}`;
+const fresh = () => {
+    const expires_at = Date.now() + 3600_000;
+    return Response.json({ visitor_id: visitor, visitor_token: token(expires_at), expires_at });
+};
+
 describe("useReadingTimer", () => {
     function getActivityLogFetchCall() {
         const calls = vi.mocked(fetch).mock.calls.filter((call) => call[0] === "/api/activity/log");
@@ -22,17 +29,14 @@ describe("useReadingTimer", () => {
 
     beforeEach(() => {
         vi.useFakeTimers();
-        window.localStorage.clear();
+        const storage = new Map<string, string>();
+        vi.mocked(localStorage.getItem).mockImplementation(key => storage.get(key) ?? null);
+        vi.mocked(localStorage.setItem).mockImplementation((key, value) => { storage.set(key, value); });
+        vi.mocked(localStorage.removeItem).mockImplementation(key => { storage.delete(key); });
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
         global.fetch = vi.fn((input) => {
             if (input === "/api/activity/anonymous-session") {
-                return Promise.resolve(new Response(JSON.stringify({
-                    visitor_id: "123e4567-e89b-12d3-a456-426614174111",
-                    visitor_token: "signed-token",
-                    expires_at: Date.now() + 60_000,
-                }), {
-                    status: 200,
-                    headers: { "Content-Type": "application/json" },
-                }));
+                return Promise.resolve(fresh());
             }
 
             return Promise.resolve(new Response(null, { status: 200 }));
@@ -40,6 +44,7 @@ describe("useReadingTimer", () => {
     });
 
     afterEach(() => {
+        cleanup();
         vi.useRealTimers();
         vi.restoreAllMocks();
     });
@@ -128,7 +133,7 @@ describe("useReadingTimer", () => {
         expect(bodyObj.expected_user_id).toBeNull();
         expect(bodyObj.content_id).toBe("test-content-id");
         expect(bodyObj.visitor_id).toBe("123e4567-e89b-12d3-a456-426614174111");
-        expect(bodyObj.visitor_token).toBe("signed-token");
+        expect(bodyObj.visitor_token).toBe(token(Number(localStorage.getItem("netflux_reader_visitor_token_expires_at"))));
     });
 
     it("flushes a short session on unmount", async () => {
@@ -158,7 +163,7 @@ describe("useReadingTimer", () => {
         expect(bodyObj.duration_seconds).toBe(30);
         expect(bodyObj.content_id).toBe("test-content-id");
         expect(typeof bodyObj.visitor_id).toBe("string");
-        expect(bodyObj.visitor_token).toBe("signed-token");
+        expect(bodyObj.visitor_token).toBe(token(Number(localStorage.getItem("netflux_reader_visitor_token_expires_at"))));
     });
 
     it("flushes a short session on pagehide", async () => {
@@ -192,14 +197,7 @@ describe("useReadingTimer", () => {
         const deferred = Promise.resolve(new Response(null, { status: 200 }));
         global.fetch = vi.fn((input) => {
             if (input === "/api/activity/anonymous-session") {
-                return Promise.resolve(new Response(JSON.stringify({
-                    visitor_id: "123e4567-e89b-12d3-a456-426614174111",
-                    visitor_token: "signed-token",
-                    expires_at: Date.now() + 60_000,
-                }), {
-                    status: 200,
-                    headers: { "Content-Type": "application/json" },
-                }));
+                return Promise.resolve(fresh());
             }
 
             return deferred;
@@ -215,5 +213,50 @@ describe("useReadingTimer", () => {
         });
 
         expect(vi.mocked(fetch).mock.calls.filter((call) => call[0] === "/api/activity/log")).toHaveLength(1);
+    });
+
+    async function tick(seconds: number) {
+        await act(async () => { await vi.advanceTimersByTimeAsync(seconds * 1000); });
+    }
+
+    it("shares a single session request, reuses the signed pair on reload and never flushes twice", async () => {
+        const a = renderHook(() => useReadingTimer("a"));
+        const b = renderHook(() => useReadingTimer("b"));
+        await tick(8);
+        await act(async () => { window.dispatchEvent(new Event("pagehide")); a.unmount(); b.unmount(); });
+        renderHook(() => useReadingTimer("a"));
+        await tick(60);
+        const calls = vi.mocked(fetch).mock.calls;
+        expect(calls.filter(([url]) => url === "/api/activity/anonymous-session")).toHaveLength(1);
+        expect(calls[0][1]?.keepalive).toBe(true);
+        expect(calls.slice(1).map(([, options]) => JSON.parse(String(options?.body)).duration_seconds)).toEqual([8, 8, 60]);
+    });
+
+    it.each(["expired", "mismatched", "missing", "malformed"])("never falls back to a %s token during a failed refresh", async kind => {
+        const expiry = Date.now() + (kind === "expired" ? -1000 : 3600_000);
+        localStorage.setItem("netflux_reader_visitor_id", visitor);
+        localStorage.setItem("netflux_reader_visitor_token_expires_at", String(expiry));
+        if (kind !== "missing") localStorage.setItem("netflux_reader_visitor_token",
+            kind === "malformed" ? "corrupted" : token(kind === "mismatched" ? expiry + 1 : expiry));
+        vi.mocked(fetch).mockResolvedValueOnce(new Response(null, { status: 503 }));
+        renderHook(() => useReadingTimer("item"));
+        await tick(60);
+        expect(fetch).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(fetch).mock.calls[0][0]).toBe("/api/activity/anonymous-session");
+    });
+
+    it("uses a valid in-flight session even if storage is blocked", async () => {
+        for (const key of ["getItem", "setItem"] as const) vi.mocked(localStorage[key]).mockImplementation(() => { throw Error(); });
+        renderHook(() => useReadingTimer("item"));
+        await tick(60);
+        expect(JSON.parse(String(getActivityLogFetchCall()[1]?.body)).visitor_id).toBe(visitor);
+    });
+
+    it("does not log after an incomplete session response", async () => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        vi.mocked(fetch).mockResolvedValueOnce(Response.json({ visitor_id: visitor, expires_at: Date.now() + 3600_000 }));
+        renderHook(() => useReadingTimer("item"));
+        await tick(60);
+        expect(fetch).toHaveBeenCalledTimes(1);
     });
 });
