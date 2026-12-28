@@ -31,12 +31,14 @@ const reviewedSources = new Map([
     // attaches a saved reply ID. Recovery includes the reading revision.
     // Phase 7.4 compact buttons insert the same two full questions. No request changes.
     // Phase 5 adds confirmation and session recovery. Same prompt text, scope, transport and request bodies.
-    ["components/reader/AuthorChat.tsx", "6f211a6b8fc1cc4aee716ecd1f35347994920175230193e0c40cdbb2a2884a28"],
+    // Phase 6 focus and chat presentation only. Requests, retrieval and models are unchanged.
+    ["components/reader/AuthorChat.tsx", "4b9e40457f65d49316a9c97fd88f72e5b53fdb8efdbe3d0062333c47ab046217"],
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
     // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
     // Account changes reset the player and activity timer. No AI request changes.
     // Only progress tracking, save status and audio navigation changed in Phase 2.
-    ["components/reader/ReaderView.tsx", "c271da28d2cf257950422f80fd8ab24b5dc626b4e2b857dfd27a061e8d34581d"],
+    // Phase 6 focus and chat presentation only. Requests, retrieval and models are unchanged.
+    ["components/reader/ReaderView.tsx", "d95180fd25cdc62e88beb65af5542ab643822f9807524876f9b0816178c634da"],
 ]);
 
 describe("Luna recorded decisions remain bound to evaluated requests and adapter", () => {

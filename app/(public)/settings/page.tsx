@@ -579,8 +579,9 @@ export default function SettingsPage() {
                         ) : user ? (
                             <>
                                 <div className="space-y-2">
-                                    <label className="text-sm font-medium text-muted-foreground">Email (Read-only)</label>
+                                    <label htmlFor="profile-email" className="text-sm font-medium text-muted-foreground">Email (Read-only)</label>
                                     <input
+                                        id="profile-email"
                                         type="email"
                                         value={user.email || ""}
                                         disabled
@@ -588,25 +589,26 @@ export default function SettingsPage() {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <label className="text-sm font-medium text-foreground">Display Name</label>
+                                    <label htmlFor="profile-display-name" className="text-sm font-medium text-foreground">Display Name</label>
                                     <div className="flex gap-2">
                                         <div className="relative flex-1">
                                             <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
                                                 <UserIcon className="w-4 h-4 text-muted-foreground" />
                                             </div>
                                             <input
+                                                id="profile-display-name"
                                                 type="text"
                                                 value={displayName}
                                                 onChange={(e) => setDisplayName(e.target.value)}
                                                 placeholder="e.g. Reader 1"
-                                                className="w-full h-10 pl-9 pr-3 rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                                className="w-full h-11 pl-9 pr-3 rounded-md border border-input bg-background text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                                             />
                                         </div>
                                         <button
                                             onClick={handleSaveProfile}
                                             aria-label="Save display name"
                                             disabled={isSavingProfile || displayName === (user.user_metadata?.full_name || "")}
-                                            className="h-10 px-4 inline-flex items-center justify-center rounded-md bg-primary text-primary-foreground font-medium text-sm transition-colors hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            className="h-11 px-4 inline-flex items-center justify-center rounded-md bg-primary text-primary-foreground font-medium text-sm transition-colors hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                         >
                                             {isSavingProfile ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                                             <span className="ml-2 hidden sm:inline">Save</span>

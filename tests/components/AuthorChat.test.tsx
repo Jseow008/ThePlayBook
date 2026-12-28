@@ -620,7 +620,8 @@ describe("AuthorChat", () => {
         });
 
         render(<AuthorChat {...defaultProps} />);
-        expect(screen.getByText(/Something went wrong/i)).toBeInTheDocument();
+        expect(screen.getByText("Something went wrong. Please try asking again.")).toBeVisible();
+        expect(screen.getByRole("status", { name: "Reader response status" })).toHaveTextContent("Request failed.");
     });
 
     it("renders structured API error messages", () => {
@@ -655,5 +656,36 @@ describe("AuthorChat", () => {
 
         render(<AuthorChat {...defaultProps} />);
         expect(screen.getByText("Too many requests. Please wait 20 seconds and try again.")).toBeInTheDocument();
+    });
+    it("announces response state without exposing streamed text or stealing focus", () => {
+        const update = (status: string, text = "", error: Error | null = null) => {
+            vi.mocked(useChat).mockReturnValue({
+                messages: [{ id: "q", role: "user", parts: [{ type: "text", text: "Question" }] },
+                    ...(text ? [{ id: "a", role: "assistant", parts: [{ type: "text", text }] }] : [])],
+                sendMessage: vi.fn(), status, error,
+            } as unknown as ReturnType<typeof useChat>);
+        };
+        update("submitted");
+        const view = render(<AuthorChat {...defaultProps}/>);
+        const live = screen.getByRole("status", { name: "Reader response status" });
+        expect(live).toHaveAttribute("aria-live", "polite");
+        expect(live).toHaveAttribute("aria-atomic", "true");
+        expect(live).not.toBeEmptyDOMElement();
+        const composer = screen.getByRole("textbox");
+        composer.focus();
+        update("streaming", "Partial answer");
+        view.rerender(<AuthorChat {...defaultProps}/>);
+        expect(live).toHaveTextContent("Receiving your response");
+        expect(live).not.toHaveTextContent("Partial answer");
+        update("ready", "Final answer");
+        view.rerender(<AuthorChat {...defaultProps}/>);
+        expect(live).toHaveTextContent("Response ready.");
+        expect(composer).toHaveFocus();
+        update("error", "", new Error("Unavailable"));
+        view.rerender(<AuthorChat {...defaultProps}/>);
+        expect(live).toHaveTextContent("Request failed.");
+        expect(live).not.toHaveTextContent("Response ready.");
+        expect(composer).toHaveFocus();
+        expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
     });
 });

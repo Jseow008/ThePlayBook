@@ -574,4 +574,35 @@ it('preserves the Notes comparison snapshot through existing Library/Current Not
     }
 });
 
+    it("announces response state without exposing streamed text or stealing focus", () => {
+        const update = (status: string, text = "", error: Error | null = null) => {
+            vi.mocked(useChat).mockReturnValue({
+                messages: [{ id: "q", role: "user", parts: [{ type: "text", text: "Question" }] },
+                    ...(text ? [{ id: "a", role: "assistant", parts: [{ type: "text", text }] }] : [])],
+                sendMessage: vi.fn(), status, error,
+            } as unknown as ReturnType<typeof useChat>);
+        };
+        update("submitted");
+        const view = render(<AskClientPage/>);
+        const live = screen.getByRole("status", { name: "Library response status" });
+        expect(live).toHaveAttribute("aria-live", "polite");
+        expect(live).toHaveAttribute("aria-atomic", "true");
+        expect(live).not.toBeEmptyDOMElement();
+        const composer = screen.getByRole("textbox");
+        composer.focus();
+        update("streaming", "Partial answer");
+        view.rerender(<AskClientPage/>);
+        expect(live).toHaveTextContent("Receiving your response");
+        expect(live).not.toHaveTextContent("Partial answer");
+        update("ready", "Final answer");
+        view.rerender(<AskClientPage/>);
+        expect(live).toHaveTextContent("Response ready.");
+        expect(composer).toHaveFocus();
+        update("error", "", new Error("Unavailable"));
+        view.rerender(<AskClientPage/>);
+        expect(live).toHaveTextContent("Request failed.");
+        expect(live).not.toHaveTextContent("Response ready.");
+        expect(composer).toHaveFocus();
+        expect(screen.getByRole("button", { name: "Try again" })).toBeEnabled();
+    });
 });

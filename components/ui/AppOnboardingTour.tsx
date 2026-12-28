@@ -60,6 +60,7 @@ export function AppOnboardingTour({
         onEscape: () => {
             void onFinish("dismissed");
         },
+        isolateBackground: true,
         scrollLock: true,
     });
 
@@ -67,6 +68,21 @@ export function AppOnboardingTour({
         if (!isOpen) return;
 
         const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.altKey || event.ctrlKey || event.metaKey) return;
+            const tab = document.activeElement?.closest('[role="tab"]');
+            if (tab && containerRef.current?.contains(tab)) {
+                const tabs = Array.from(containerRef.current.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+                const index = tabs.findIndex(button => button === tab);
+                const next = event.key === "Home" ? 0
+                    : event.key === "End" ? tabs.length - 1
+                    : event.key === "ArrowRight" ? (index + 1) % tabs.length
+                    : event.key === "ArrowLeft" ? (index + tabs.length - 1) % tabs.length : null;
+                if (next === null) return;
+                event.preventDefault();
+                setActiveIndex(next);
+                tabs[next]?.focus();
+                return;
+            }
             if (event.key === "ArrowRight") {
                 event.preventDefault();
                 setActiveIndex((current) => Math.min(current + 1, slides.length - 1));
@@ -95,18 +111,18 @@ export function AppOnboardingTour({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="app-onboarding-title"
-                className="flex h-[100dvh] min-h-[100dvh] flex-col overflow-hidden"
+                className="app-onboarding flex h-[100dvh] min-h-[100dvh] flex-col overflow-hidden"
                 data-testid="app-onboarding-tour"
             >
                 <div className="flex flex-none items-center justify-between px-4 pb-3 safe-area-pt-md sm:px-8 sm:pt-6">
-                    <div className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-white/70">
+                    <div aria-live="polite" aria-atomic="true" className="inline-flex items-center rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs font-semibold uppercase tracking-[0.24em] text-white/70">
                         {progressLabel}
                     </div>
 
                     <Button
                         type="button"
                         variant="ghost"
-                        className="rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                        className="min-h-11 rounded-full text-white/80 hover:bg-white/10 hover:text-white"
                         onClick={() => void onFinish("dismissed")}
                         disabled={isSaving}
                         aria-label="Skip tour"
@@ -150,14 +166,19 @@ export function AppOnboardingTour({
                             return (
                                 <section
                                     key={slide.title}
-                                    className="min-w-full"
+                                    className="app-focus-inset min-w-full overflow-y-auto overscroll-contain"
+                                    tabIndex={index === activeIndex ? 0 : -1}
+                                    id={`tour-slide-${index}`}
+                                    role="tabpanel"
+                                    aria-labelledby={`tour-tab-${index}`}
+                                    inert={index !== activeIndex}
                                     aria-hidden={index !== activeIndex}
                                     data-testid={`app-onboarding-slide-${index + 1}`}
                                 >
-                                    <div className="h-full overflow-hidden pr-1 sm:pr-0">
-                                        <div className="mx-auto flex h-full w-full max-w-6xl flex-col justify-center py-1 lg:py-3">
+                                    <div className="h-full pr-1 sm:pr-0">
+                                        <div className="mx-auto flex h-full w-full max-w-6xl flex-col justify-center-safe py-1 lg:py-3">
                                             <div
-                                                className="flex h-full w-full flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:gap-5 sm:rounded-[2rem] sm:p-6 lg:grid lg:h-auto lg:grid-cols-[0.96fr_1.04fr] lg:items-center lg:gap-7 lg:p-7"
+                                                className="flex h-full min-h-fit w-full flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:gap-5 sm:rounded-[2rem] sm:p-6 lg:grid lg:h-auto lg:grid-cols-[0.96fr_1.04fr] lg:items-center lg:gap-7 lg:p-7"
                                                 data-testid="app-onboarding-mobile-card"
                                             >
                                                 <div className="flex min-w-0 flex-none flex-col justify-start gap-4 lg:gap-6">
@@ -231,21 +252,26 @@ export function AppOnboardingTour({
                     className="flex-none border-t app-divider bg-black/25 px-4 py-4 safe-area-pb-md backdrop-blur-xl sm:px-8 sm:py-4 sm:pb-4"
                     data-testid="app-onboarding-footer"
                 >
-                    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex items-center gap-2" role="tablist" aria-label="Tour slides">
+                    <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex items-center" role="tablist" aria-label="Tour slides">
                             {slides.map((slide, index) => (
                                 <button
                                     key={slide.title}
                                     type="button"
+                                    id={`tour-tab-${index}`}
                                     role="tab"
+                                    tabIndex={index === activeIndex ? 0 : -1}
+                                    aria-controls={`tour-slide-${index}`}
                                     aria-selected={index === activeIndex}
                                     aria-label={`Go to slide ${index + 1}`}
-                                    className={cn(
-                                        "h-2.5 rounded-full transition-all",
-                                        index === activeIndex ? "w-8 bg-white" : "w-2.5 bg-white/30 hover:bg-white/55"
-                                    )}
+                                    className="group app-focus-inset grid size-11 place-items-center rounded-full"
                                     onClick={() => setActiveIndex(index)}
-                                />
+                                >
+                                    <span aria-hidden="true" className={cn(
+                                        "h-2.5 rounded-full transition-all",
+                                        index === activeIndex ? "w-8 bg-white" : "w-2.5 bg-white/55 group-hover:bg-white/75"
+                                    )} />
+                                </button>
                             ))}
                         </div>
 
@@ -253,7 +279,7 @@ export function AppOnboardingTour({
                             <Button
                                 type="button"
                                 variant="outline"
-                                className="border-white/15 bg-transparent text-white hover:bg-white/8 hover:text-white"
+                                className="min-h-11 border-white/15 bg-transparent text-white hover:bg-white/8 hover:text-white"
                                 onClick={goToPreviousSlide}
                                 disabled={activeIndex === 0 || isSaving}
                             >
@@ -262,7 +288,7 @@ export function AppOnboardingTour({
 
                             <Button
                                 type="button"
-                                className="min-w-32 rounded-full bg-white text-black hover:bg-white/90"
+                                className="min-h-11 min-w-32 rounded-full bg-white text-black hover:bg-white/90"
                                 onClick={() => {
                                     if (isLastSlide) {
                                         void onFinish("completed");

@@ -1679,6 +1679,7 @@ export function BrainClientPage({ initialOwnerId, initialPage, initialReflection
                                             <label className="relative">
                                                 <Filter className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                                 <select
+                                                    aria-label="Filter notes by content"
                                                     value={selectedItem}
                                                     onChange={(event) => updateSelectedItem(event.target.value)}
                                                     className="h-10 w-full appearance-none rounded-xl border app-field bg-card/35 pl-9 pr-10 text-sm text-foreground app-focus"
@@ -1698,6 +1699,7 @@ export function BrainClientPage({ initialOwnerId, initialPage, initialReflection
 
                                             <label className="relative">
                                                 <select
+                                                    aria-label="Sort notes"
                                                     value={sortBy}
                                                     onChange={(event) => updateSortBy(event.target.value as SortDirection)}
                                                     className="h-10 w-full appearance-none rounded-xl border app-field bg-card/35 px-4 pr-10 text-sm text-foreground app-focus"
@@ -1801,6 +1803,7 @@ export function BrainClientPage({ initialOwnerId, initialPage, initialReflection
                                     <label className="relative">
                                         <Filter className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                                         <select
+                                            aria-label="Filter notes by content"
                                             value={selectedItem}
                                             onChange={(event) => setSelectedItem(event.target.value)}
                                             className={cn(
@@ -1823,6 +1826,7 @@ export function BrainClientPage({ initialOwnerId, initialPage, initialReflection
 
                                     <label className="relative">
                                         <select
+                                            aria-label="Sort notes"
                                             value={sortBy}
                                             onChange={(event) => setSortBy(event.target.value as SortDirection)}
                                             className={cn(

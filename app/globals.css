@@ -36,6 +36,7 @@
 
   --destructive: 0 62.8% 30.6%;
   --destructive-foreground: 0 0% 98%;
+  --error-ink: 0 94% 82%;
 
   --border: 240 3.7% 15.9%;
   --input: 240 3.7% 15.9%;
@@ -85,6 +86,7 @@
 }
 
 .light {
+  --error-ink: var(--destructive);
   --background: 240 4.8% 95.9%;
   --foreground: 240 10% 3.9%;
   --card: 0 0% 100%;
@@ -111,6 +113,7 @@
 
 .reader-light,
 .reader-sepia {
+  --error-ink: var(--destructive);
   --selection-ink: #795317;
 }
 
@@ -168,6 +171,7 @@
 }
 
 .reader-dark {
+  --error-ink: 0 94% 82%;
   --background: 240 10% 3.9%;
   --foreground: 0 0% 98%;
   --card: 240 10% 6%;
@@ -217,6 +221,7 @@
   --color-accent: hsl(var(--accent));
   --color-accent-foreground: hsl(var(--accent-foreground));
   --color-destructive: hsl(var(--destructive));
+  --color-error-ink: hsl(var(--error-ink));
   --color-destructive-foreground: hsl(var(--destructive-foreground));
   --color-border: hsl(var(--border));
   --color-input: hsl(var(--input));
@@ -721,8 +726,8 @@ mark[data-highlight-spotlight="true"] {
 
 /* Leave transforms for positioning and virtual rows intact. */
 @media (prefers-reduced-motion: reduce) {
-  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover),
-  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover) * {
+  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover, .app-onboarding),
+  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover, .app-onboarding) * {
     scroll-behavior: auto !important;
     transition-duration: 0s !important;
     transition-delay: 0s !important;
@@ -733,6 +738,19 @@ mark[data-highlight-spotlight="true"] {
 
   :where(.app-shell, .reader-dark, .reader-light, .reader-sepia) :where(button, a[href]):is(:active, :hover) {
     scale: none !important;
+  }
+}
+
+/* Meet text contrast on both white cards and the light grey page behind them. */
+.light :is(.admin-dashboard, .admin-workbench) {
+  --muted-foreground: 240 4% 36%;
+}
+
+/* Keep adjacent Admin actions independently tappable on narrow and touch displays. */
+@media (pointer: coarse), (max-width: 767px) {
+  :is(.admin-dashboard, .admin-workbench) :is(a[href], button, select, input:not([type="checkbox"])) {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
   }
 }
 

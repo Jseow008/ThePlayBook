@@ -681,6 +681,7 @@ export function SegmentAccordion({
                                 <div className="px-4 pt-3 pb-5 ml-[3.25rem]">
                                         <div
                                             data-segment-id={segment.id}
+                                            tabIndex={isExpanded ? -1 : undefined}
                                             onMouseMove={isReaderInteractionDesktop ? previewHighlight : undefined}
                                             onMouseLeave={isReaderInteractionDesktop ? endHighlightPreview : undefined}
                                             onPointerDown={event => {
@@ -692,7 +693,7 @@ export function SegmentAccordion({
                                                 selectSentence(event);
                                             }}
                                             className={cn(
-                                            "reading-copy reading-copy-prose reading-copy-strong prose max-w-none relative -ml-[3.25rem] w-[calc(100%_+_3.25rem)] transition-all motion-reduce:transition-none duration-300 sm:ml-0 sm:w-auto",
+                                            "app-focus-inset reading-copy reading-copy-prose reading-copy-strong prose max-w-none relative -ml-[3.25rem] w-[calc(100%_+_3.25rem)] transition-all motion-reduce:transition-none duration-300 sm:ml-0 sm:w-auto",
                                             `reader-size-${fontSize}`,
                                             `reader-font-${fontFamily}`,
                                             `reader-spacing-${lineHeight}`,

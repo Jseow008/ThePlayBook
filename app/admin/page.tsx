@@ -72,21 +72,21 @@ export default async function AdminDashboardPage({
         {
             label: "Published",
             value: publishedItems,
-            accent: "text-emerald-600",
+            accent: "text-emerald-700",
             Icon: BadgeCheck,
             href: "/admin/content?status=verified",
         },
         {
             label: "Drafts",
             value: draftItems,
-            accent: "text-amber-500",
+            accent: "text-amber-700",
             Icon: FileText,
             href: "/admin/content?status=draft",
         },
     ] as const;
 
     return (
-        <div className="space-y-8">
+        <div className="admin-dashboard space-y-8">
             {narrationWarning ? (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 shadow-sm">
                     {narrationWarning}
@@ -150,7 +150,7 @@ export default async function AdminDashboardPage({
                         </div>
                         <Link
                             href="/admin/content"
-                            className="focus-ring text-sm font-medium text-foreground transition-colors hover:text-primary"
+                            className="focus-ring inline-flex items-center text-sm font-medium text-foreground transition-colors hover:text-primary"
                         >
                             View all
                         </Link>

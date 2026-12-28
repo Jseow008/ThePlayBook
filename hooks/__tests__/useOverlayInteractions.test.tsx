@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { useRef, useState, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { vi } from "vitest";
-import { useOverlayInteractions } from "@/hooks/useOverlayInteractions";
+import { getOverlayFocusableElements, useOverlayInteractions } from "@/hooks/useOverlayInteractions";
 
 function TestOverlay({
     label,
@@ -57,6 +57,29 @@ describe("useOverlayInteractions", () => {
     afterEach(() => {
         document.body.style.overflow = "";
         document.documentElement.style.overflow = "";
+    });
+
+    it("skips non-tabbable controls and hidden or inert subtrees at either end of a focus trap", () => {
+        const { container } = render(<div>
+            <button tabIndex={-1}>Programmatic</button>
+            <input type="hidden"/>
+            <div hidden><button>Collapsed</button></div>
+            <div style={{ display: "none" }}><button>Other layout</button></div>
+            <button>First</button>
+            <fieldset disabled><button>Not active</button></fieldset>
+            <a href="/notes">Last</a>
+            <div inert><button>Background</button></div>
+            <div aria-hidden="true"><button>Hidden from assistive technology</button></div>
+        </div>);
+        expect(getOverlayFocusableElements(container).map(el => el.textContent)).toEqual(["First", "Last"]);
+    });
+
+    it("wraps backwards from a dialog that initially receives focus itself", async () => {
+        render(<TestOverlay label="Mobile" open onEscape={vi.fn()}/>);
+        await waitFor(() => expect(screen.getByText("First Mobile")).toHaveFocus());
+        screen.getByRole("dialog").focus();
+        fireEvent.keyDown(document, { key: "Tab", shiftKey: true });
+        expect(screen.getByText("Last Mobile")).toHaveFocus();
     });
 
     it("focuses the initial target and wraps tab navigation inside the overlay", async () => {

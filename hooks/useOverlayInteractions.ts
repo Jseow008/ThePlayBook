@@ -44,12 +44,18 @@ export function getOverlayFocusableElements(container: HTMLElement | null) {
 
     return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
         .filter((element) => {
-            if (element.hasAttribute("disabled") || element.getAttribute("aria-hidden") === "true") {
-                return false;
-            }
+            if (element.matches(":disabled, input[type=hidden]") ||
+                (element.hasAttribute("tabindex") && element.tabIndex < 0) ||
+                element.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
 
-            const style = window.getComputedStyle(element);
-            return style.display !== "none" && style.visibility !== "hidden";
+            // A responsive wrapper can hide an otherwise visible first or last button.
+            if (element.checkVisibility) return element.checkVisibility({ visibilityProperty: true });
+            if (window.getComputedStyle(element).visibility !== "visible") return false;
+            for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+                if (window.getComputedStyle(node).display === "none") return false;
+                if (node === container) break;
+            }
+            return true;
         });
 }
 
@@ -229,7 +235,7 @@ export function useOverlayInteractions({
             const last = focusableElements[focusableElements.length - 1];
             const activeElement = document.activeElement;
 
-            if (!activeElement || !container?.contains(activeElement)) {
+            if (!activeElement || activeElement === container || !container?.contains(activeElement)) {
                 event.preventDefault();
                 (event.shiftKey ? last : first)?.focus();
                 return;

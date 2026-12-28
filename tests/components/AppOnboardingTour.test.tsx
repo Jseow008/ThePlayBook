@@ -25,7 +25,7 @@ describe("AppOnboardingTour", () => {
         expect(mobileCards).toHaveLength(6);
         expect(mobileFrames).toHaveLength(6);
         mobileCards.forEach((card) => {
-            expect(card).toHaveClass("h-full", "flex-col", "lg:h-auto");
+            expect(card).toHaveClass("h-full", "min-h-fit", "flex-col", "lg:h-auto");
         });
         mobileFrames.forEach((frame) => {
             expect(frame).toHaveClass("h-[15.75rem]", "sm:h-[17rem]", "lg:hidden");
@@ -142,6 +142,22 @@ describe("AppOnboardingTour", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Start exploring" }));
         expect(onFinish).toHaveBeenCalledWith("completed");
+    });
+
+    it("exposes one tab stop and moves focus and selection together", () => {
+        render(<AppOnboardingTour isOpen isSaving={false} onFinish={vi.fn()} slides={APP_ONBOARDING_SLIDES} />);
+        const tabs = screen.getAllByRole("tab");
+        tabs[0].focus();
+        for (const [key, index] of [["ArrowRight", 1], ["End", 5], ["ArrowRight", 0], ["ArrowLeft", 5], ["Home", 0]] as const) {
+            fireEvent.keyDown(document, { key });
+            expect(tabs[index]).toHaveFocus();
+            expect(tabs.filter(tab => tab.tabIndex === 0)).toEqual([tabs[index]]);
+            expect(tabs[index]).toHaveAttribute("aria-selected", "true");
+            const panel = screen.getByRole("tabpanel");
+            expect(panel.tabIndex).toBe(0);
+            expect(panel).toHaveClass("overflow-y-auto");
+            expect(tabs[index]).toHaveAttribute("aria-controls", panel.id);
+        }
     });
 
     it("changes slides from swipe gestures", () => {

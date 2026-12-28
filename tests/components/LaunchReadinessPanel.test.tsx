@@ -253,6 +253,7 @@ describe("LaunchReadinessPanel", () => {
         render(<LaunchReadinessPanel />);
 
         const errorMessage = await screen.findByText(/failed to load launch readiness/i);
-        expect(errorMessage).toHaveClass("text-red-500");
+        expect(errorMessage).toHaveClass("text-red-700");
+        expect(errorMessage).toHaveAttribute("role", "status");
     });
 });

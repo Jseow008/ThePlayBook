@@ -83,8 +83,11 @@ export function PaginationControls({
                 {totalPages > 1 && (
                     <div className="flex w-full justify-between items-center">
                         <Link
+                            aria-disabled={currentPage <= 1}
+                            tabIndex={currentPage > 1 ? 0 : -1}
                             href={currentPage > 1 ? getPageLink(currentPage - 1) : "#"}
-                            className={`p-2 rounded-md border ${currentPage > 1 ? "bg-card text-foreground" : "bg-muted text-muted-foreground opacity-50 pointer-events-none"}`}
+                            aria-label="Previous page"
+                            className={`focus-ring inline-grid place-items-center p-2 rounded-md border ${currentPage > 1 ? "bg-card text-foreground" : "bg-muted text-muted-foreground opacity-50 pointer-events-none"}`}
                         >
                             <ChevronLeft className="w-4 h-4" />
                         </Link>
@@ -92,8 +95,11 @@ export function PaginationControls({
                             Page {currentPage} of {totalPages}
                         </span>
                         <Link
+                            aria-disabled={currentPage >= totalPages}
+                            tabIndex={currentPage < totalPages ? 0 : -1}
                             href={currentPage < totalPages ? getPageLink(currentPage + 1) : "#"}
-                            className={`p-2 rounded-md border ${currentPage < totalPages ? "bg-card text-foreground" : "bg-muted text-muted-foreground opacity-50 pointer-events-none"}`}
+                            aria-label="Next page"
+                            className={`focus-ring inline-grid place-items-center p-2 rounded-md border ${currentPage < totalPages ? "bg-card text-foreground" : "bg-muted text-muted-foreground opacity-50 pointer-events-none"}`}
                         >
                             <ChevronRight className="w-4 h-4" />
                         </Link>
@@ -129,6 +135,8 @@ export function PaginationControls({
                     <>
                         {/* First Page */}
                         <Link
+                            aria-disabled={currentPage <= 1}
+                            tabIndex={currentPage > 1 ? 0 : -1}
                             href={getPageLink(1)}
                             className={`p-2 rounded-md border transition-colors ${currentPage > 1
                                 ? "bg-card border-border text-foreground hover:bg-accent"
@@ -141,6 +149,8 @@ export function PaginationControls({
 
                         {/* Previous */}
                         <Link
+                            aria-disabled={currentPage <= 1}
+                            tabIndex={currentPage > 1 ? 0 : -1}
                             href={currentPage > 1 ? getPageLink(currentPage - 1) : "#"}
                             className={`p-2 rounded-md border transition-colors ${currentPage > 1
                                 ? "bg-card border-border text-foreground hover:bg-accent"
@@ -176,6 +186,8 @@ export function PaginationControls({
 
                         {/* Next */}
                         <Link
+                            aria-disabled={currentPage >= totalPages}
+                            tabIndex={currentPage < totalPages ? 0 : -1}
                             href={currentPage < totalPages ? getPageLink(currentPage + 1) : "#"}
                             className={`p-2 rounded-md border transition-colors ${currentPage < totalPages
                                 ? "bg-card border-border text-foreground hover:bg-accent"
@@ -188,6 +200,8 @@ export function PaginationControls({
 
                         {/* Last Page */}
                         <Link
+                            aria-disabled={currentPage >= totalPages}
+                            tabIndex={currentPage < totalPages ? 0 : -1}
                             href={getPageLink(totalPages)}
                             className={`p-2 rounded-md border transition-colors ${currentPage < totalPages
                                 ? "bg-card border-border text-foreground hover:bg-accent"
@@ -202,6 +216,7 @@ export function PaginationControls({
                             <span className="text-sm text-muted-foreground whitespace-nowrap">Go to</span>
                             <input
                                 type="number"
+                                aria-label="Go to page"
                                 min={1}
                                 max={totalPages}
                                 value={jumpPage}
