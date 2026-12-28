@@ -1,3 +1,9 @@
+## 2026-12-28 | Phase 6 compact layout follow-up
+
+Same worktree and branch, PR #463. The [first candidate rehearsal](https://github.com/Jseow008/ThePlayBook/actions/runs/52205071941) passed all three P1 journeys, simulated retries, passage focus return and the 320 × 460 composer checks. Its 36 scans found a remaining 4.39:1 Admin contrast ratio, a scrollable tour panel without a keyboard stop and motion outside the app shell. The application did not request a snapshot during initial hydration. The explicit availability probe returned 429 and mobile Library sync observed a separate 429.
+
+Scope the darker muted colour inside the Admin dashboard and workbench. Include the portal in reduced motion handling and make the active slide scrollable by keyboard, with enough room for its media. Repeat the same rehearsal on the updated tree, including a Page Down check. No change to release scope or exception.
+
 ## 2026-12-28 | Phase 6 accessibility and interaction review
 
 Worktree `netflux-phase6-accessibility`, branch `codex/phase6-accessibility`, local implementation `9852e2a4`. GitHub main `3da9a09e` (#462) and the clean local base `037f87fc` share tree `f7376801`. Use the GitHub parent and verify the full tree before publication because direct Git DNS is unavailable.

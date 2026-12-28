@@ -726,8 +726,8 @@ mark[data-highlight-spotlight="true"] {
 
 /* Leave transforms for positioning and virtual rows intact. */
 @media (prefers-reduced-motion: reduce) {
-  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover),
-  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover) * {
+  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover, .app-onboarding),
+  :where(.app-shell, .reader-dark, .reader-light, .reader-sepia, .app-popover, .app-onboarding) * {
     scroll-behavior: auto !important;
     transition-duration: 0s !important;
     transition-delay: 0s !important;
@@ -739,6 +739,11 @@ mark[data-highlight-spotlight="true"] {
   :where(.app-shell, .reader-dark, .reader-light, .reader-sepia) :where(button, a[href]):is(:active, :hover) {
     scale: none !important;
   }
+}
+
+/* Meet text contrast on both white cards and the light grey page behind them. */
+.light :is(.admin-dashboard, .admin-workbench) {
+  --muted-foreground: 240 4% 36%;
 }
 
 /* Keep adjacent Admin actions independently tappable on narrow and touch displays. */

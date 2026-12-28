@@ -111,7 +111,7 @@ export function AppOnboardingTour({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="app-onboarding-title"
-                className="flex h-[100dvh] min-h-[100dvh] flex-col overflow-hidden"
+                className="app-onboarding flex h-[100dvh] min-h-[100dvh] flex-col overflow-hidden"
                 data-testid="app-onboarding-tour"
             >
                 <div className="flex flex-none items-center justify-between px-4 pb-3 safe-area-pt-md sm:px-8 sm:pt-6">
@@ -166,7 +166,8 @@ export function AppOnboardingTour({
                             return (
                                 <section
                                     key={slide.title}
-                                    className="min-w-full"
+                                    className="app-focus-inset min-w-full overflow-y-auto overscroll-contain"
+                                    tabIndex={index === activeIndex ? 0 : -1}
                                     id={`tour-slide-${index}`}
                                     role="tabpanel"
                                     aria-labelledby={`tour-tab-${index}`}
@@ -174,10 +175,10 @@ export function AppOnboardingTour({
                                     aria-hidden={index !== activeIndex}
                                     data-testid={`app-onboarding-slide-${index + 1}`}
                                 >
-                                    <div className="h-full overflow-y-auto overscroll-contain pr-1 sm:pr-0">
+                                    <div className="h-full pr-1 sm:pr-0">
                                         <div className="mx-auto flex h-full w-full max-w-6xl flex-col justify-center-safe py-1 lg:py-3">
                                             <div
-                                                className="flex h-full w-full flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:gap-5 sm:rounded-[2rem] sm:p-6 lg:grid lg:h-auto lg:grid-cols-[0.96fr_1.04fr] lg:items-center lg:gap-7 lg:p-7"
+                                                className="flex h-full min-h-fit w-full flex-col gap-4 rounded-[1.75rem] border border-white/10 bg-[linear-gradient(135deg,rgba(255,255,255,0.08),rgba(255,255,255,0.03))] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.28)] sm:gap-5 sm:rounded-[2rem] sm:p-6 lg:grid lg:h-auto lg:grid-cols-[0.96fr_1.04fr] lg:items-center lg:gap-7 lg:p-7"
                                                 data-testid="app-onboarding-mobile-card"
                                             >
                                                 <div className="flex min-w-0 flex-none flex-col justify-start gap-4 lg:gap-6">
