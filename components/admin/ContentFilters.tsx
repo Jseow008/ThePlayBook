@@ -90,6 +90,7 @@ export function ContentFilters({
 
             {/* Status Filter */}
             <select
+                aria-label="Filter content by status"
                 value={currentStatus}
                 onChange={(e) => updateFilters("status", e.target.value)}
                 disabled={isPending}
@@ -129,7 +130,7 @@ export function ContentFilters({
             </select>
 
             {/* Featured Filter */}
-            <label className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 cursor-pointer group select-none">
+            <label className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 cursor-pointer group select-none">
                 <input
                     type="checkbox"
                     checked={isFeatured}
@@ -143,7 +144,7 @@ export function ContentFilters({
             </label>
 
             {/* Permanent Filter Toggle */}
-            <label className="flex min-h-10 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 cursor-pointer group select-none sm:col-span-2 xl:col-span-1" title="Remember these filters">
+            <label className="flex min-h-11 items-center gap-2 rounded-md border border-border bg-card px-3 py-2 cursor-pointer group select-none sm:col-span-2 xl:col-span-1" title="Remember these filters">
                 <input
                     type="checkbox"
                     checked={isPermanent}

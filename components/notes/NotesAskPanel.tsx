@@ -31,14 +31,11 @@ import {
     clearNotesChatSession,
 } from "@/lib/notes-chat-session";
 import { useVerifiedChatSession, type ChatSessionVerification } from "@/hooks/useVerifiedChatSession";
+import { ChatResponseStatus, requestProgress } from "@/components/ai/ChatResponseStatus";
 import { ChatSessionStatus } from "@/components/ai/ChatSessionStatus";
 import { useNotesQuestionDraft } from "@/hooks/useNotesQuestionDraft";
 import { parseNotesContextId, withNotesContext, type NotesFailedTurn } from "@/lib/notes-chat-context";
 import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
-
-function notesRequestStatus(status: string) {
-    return status === "streaming" ? "Receiving your response…" : "Searching your saved notes…";
-}
 
 type QuestionAttempt = NotesFailedTurn & {
     ownerKey: string;
@@ -58,7 +55,7 @@ function NotesRequestProgress({ status }: { status: string }) {
     }, [startedAt]);
     return (
         <div data-testid="notes-request-progress" className="min-w-0 text-sm text-muted-foreground">
-            <p className="font-medium">{notesRequestStatus(status)}</p>
+            <p className="font-medium">{requestProgress("Notes", status)}</p>
             <p className="mt-1 text-xs">Results appear after evidence checks finish.</p>
             <p aria-hidden="true" className="mt-1 text-xs tabular-nums">{elapsedSeconds}s elapsed</p>
         </div>
@@ -403,7 +400,7 @@ function VerifiedNotesAskPanel({
     );
     const sidebarUtilityActionClassName = "hidden sm:inline-flex size-10 items-center justify-center rounded-full border border-border/70 bg-background/45 text-foreground/82 shadow-[0_1px_0_rgba(255,255,255,0.02)] transition-all hover:border-border hover:bg-card/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40";
     const newChatActionClassName = cn(
-        "inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/12 px-3.5 py-2 text-xs font-semibold text-primary shadow-[0_10px_24px_-18px_rgba(255,255,255,0.3)] transition-all hover:border-primary/45 hover:bg-primary/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 disabled:cursor-not-allowed disabled:opacity-50",
+        "touch-target-44 inline-flex items-center gap-1.5 rounded-full border border-primary/30 bg-primary/12 px-3.5 py-2 text-xs font-semibold text-primary shadow-[0_10px_24px_-18px_rgba(255,255,255,0.3)] transition-all hover:border-primary/45 hover:bg-primary/18 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/45 disabled:cursor-not-allowed disabled:opacity-50",
         isSidebar && "px-3 py-1.5 text-[0.72rem]"
     );
 
@@ -537,14 +534,8 @@ function VerifiedNotesAskPanel({
     const latestAssistantMessageId = [...displayMessages]
         .reverse()
         .find((message) => message.role === "assistant")?.id;
-    // Announce state changes once, not every streamed token, without moving focus.
-    const responseStatus = (
-        <p role="status" aria-label="Notes response status" aria-live="polite" aria-atomic="true" className="sr-only">
-            {isStreaming ? notesRequestStatus(status)
-                : error ? `Request failed. ${displayErrorMessage}`
-                    : latestAssistantMessageId ? "Response ready. Review it in the Notes conversation." : ""}
-        </p>
-    );
+    const responseStatus = <ChatResponseStatus scope="Notes" status={status}
+        error={error ? displayErrorMessage : undefined} hasAnswer={!!latestAssistantMessageId}/>;
     const exportButton = !isEmptyState ? (
         <ChatExportButton
             title="Ask These Notes"
@@ -593,7 +584,7 @@ function VerifiedNotesAskPanel({
                                                             key={prompt}
                                                             type="button"
                                                             onClick={() => void sendPrompt(prompt)}
-                                                            className="rounded-full border border-border/70 bg-background/75 px-3 py-1.5 text-[0.72rem] text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-xs"
+                                                            className="app-focus min-h-11 md:min-h-0 pointer-coarse:min-h-11 rounded-full border border-border/70 bg-background/75 px-3 py-1.5 text-[0.72rem] text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-xs"
                                                             disabled={!sessionReady || isStreaming || !activeScope.scope}
                                                         >
                                                             {prompt}
@@ -668,7 +659,7 @@ function VerifiedNotesAskPanel({
                                                             type="button"
                                                             onClick={() => void sendPrompt(action.prompt)}
                                                             disabled={!sessionReady || isStreaming || !activeScope.scope}
-                                                            className="rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-[0.7rem] font-medium text-muted-foreground transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground sm:text-[0.72rem]"
+                                                            className="app-focus min-h-11 md:min-h-0 pointer-coarse:min-h-11 rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-[0.7rem] font-medium text-muted-foreground transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground sm:text-[0.72rem]"
                                                         >
                                                             {action.label}
                                                         </button>
@@ -694,13 +685,13 @@ function VerifiedNotesAskPanel({
                                 {error && (
                                     <div className="flex w-full gap-3 animate-in fade-in">
                                         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/20">
-                                            <Bot className="size-4 text-destructive" />
+                                            <Bot className="size-4 text-error-ink" />
                                         </div>
                                         <div className="rounded-2xl rounded-tl-sm border border-destructive/20 bg-destructive/10 px-4 py-3.5">
-                                            <p className="text-[0.9rem] font-medium text-destructive sm:text-sm">
+                                            <p className="text-[0.9rem] font-medium text-error-ink sm:text-sm">
                                                 {displayErrorMessage}
                                             </p>
-                                            <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={!sessionReady || isStreaming}>Try again</button>
+                                            <button type="button" onClick={() => void retry()} className="app-focus min-h-11 text-sm font-medium underline underline-offset-4" disabled={!sessionReady || isStreaming}>Try again</button>
                                         </div>
                                     </div>
                                 )}
@@ -760,7 +751,7 @@ function VerifiedNotesAskPanel({
                                 <button
                                     type="submit"
                                     disabled={!sessionReady || !input.trim() || isStreaming || !activeScope.scope}
-                                    className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="app-focus touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                     aria-label="Send notes question"
                                 >
                                     {isStreaming ? (
@@ -925,7 +916,7 @@ function VerifiedNotesAskPanel({
                                                 type="button"
                                                 onClick={() => void sendPrompt(prompt)}
                                                 className={cn(
-                                                    "rounded-full border border-border/70 bg-background/75 px-3 py-1.5 text-xs text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50",
+                                                    "app-focus min-h-11 md:min-h-0 pointer-coarse:min-h-11 rounded-full border border-border/70 bg-background/75 px-3 py-1.5 text-xs text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50",
                                                     isSidebar && "px-3.5 py-2 text-[0.76rem]"
                                                 )}
                                                 disabled={!sessionReady || isStreaming || !activeScope.scope}
@@ -939,7 +930,7 @@ function VerifiedNotesAskPanel({
                                         <button
                                             type="button"
                                             onClick={() => setShowAllStarterPrompts((current) => !current)}
-                                            className="mt-3 inline-flex items-center gap-1.5 text-[0.72rem] font-medium text-muted-foreground transition-colors hover:text-foreground"
+                                            className="app-focus min-h-11 mt-3 inline-flex items-center gap-1.5 text-[0.72rem] font-medium text-muted-foreground transition-colors hover:text-foreground"
                                         >
                                             {showAllStarterPrompts ? "Show fewer prompts" : "More prompts"}
                                             <ArrowRight className={cn("size-3 transition-transform", showAllStarterPrompts && "rotate-90")} />
@@ -1011,7 +1002,7 @@ function VerifiedNotesAskPanel({
                                                 type="button"
                                                 onClick={() => void sendPrompt(action.prompt)}
                                                 disabled={!sessionReady || isStreaming || !activeScope.scope}
-                                                className="rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-[0.72rem] font-medium text-muted-foreground transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                                                className="app-focus min-h-11 md:min-h-0 pointer-coarse:min-h-11 rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-[0.72rem] font-medium text-muted-foreground transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                                             >
                                                 {action.label}
                                             </button>
@@ -1037,13 +1028,13 @@ function VerifiedNotesAskPanel({
                     {error && (
                         <div className="flex w-full gap-3 animate-in fade-in">
                             <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/20">
-                                <Bot className="size-4 text-destructive" />
+                                <Bot className="size-4 text-error-ink" />
                             </div>
                             <div className="rounded-2xl rounded-tl-sm border border-destructive/20 bg-destructive/10 px-4 py-3">
-                                <p className="text-sm font-medium text-destructive">
+                                <p className="text-sm font-medium text-error-ink">
                                     {displayErrorMessage}
                                 </p>
-                                <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={!sessionReady || isStreaming}>Try again</button>
+                                <button type="button" onClick={() => void retry()} className="app-focus min-h-11 text-sm font-medium underline underline-offset-4" disabled={!sessionReady || isStreaming}>Try again</button>
                             </div>
                         </div>
                     )}
@@ -1128,7 +1119,7 @@ function VerifiedNotesAskPanel({
                         <button
                             type="submit"
                             disabled={!sessionReady || !input.trim() || isStreaming || !activeScope.scope}
-                            className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="app-focus touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label="Send notes question"
                         >
                             {isStreaming ? (

@@ -265,9 +265,9 @@ export function LaunchReadinessPanel({
                     <div className="flex items-center gap-3">
                         <div className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-background/50 text-muted-foreground">
                             {report?.status === "ready" ? (
-                                <ShieldCheck className="h-5 w-5 text-emerald-600" />
+                                <ShieldCheck className="h-5 w-5 text-emerald-700" />
                             ) : (
-                                <TriangleAlert className="h-5 w-5 text-amber-600" />
+                                <TriangleAlert className="h-5 w-5 text-amber-700" />
                             )}
                         </div>
                         <div>
@@ -355,7 +355,7 @@ export function LaunchReadinessPanel({
                             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                 Dependencies
                             </p>
-                            <p className={`mt-2 text-lg font-semibold ${report?.runtime.status === "ready" ? "text-emerald-600" : "text-amber-600"}`}>
+                            <p className={`mt-2 text-lg font-semibold ${report?.runtime.status === "ready" ? "text-emerald-700" : "text-amber-700"}`}>
                                 {report?.runtime.status === "ready" ? "Runtime ready" : "Needs review"}
                             </p>
                             <p className="mt-1 text-sm text-muted-foreground">
@@ -366,7 +366,7 @@ export function LaunchReadinessPanel({
                             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                 AI coverage
                             </p>
-                            <p className={`mt-2 text-lg font-semibold ${segmentSummary?.missing_segments === 0 && aiSummary?.stale_content_embeddings === 0 ? "text-emerald-600" : "text-amber-600"}`}>
+                            <p className={`mt-2 text-lg font-semibold ${segmentSummary?.missing_segments === 0 && aiSummary?.stale_content_embeddings === 0 ? "text-emerald-700" : "text-amber-700"}`}>
                                 {aiSummary
                                     ? `${formatNumber(aiSummary.ai_ready_items)} / ${formatNumber(aiSummary.verified_items)} ready`
                                     : "Unavailable"}
@@ -381,7 +381,7 @@ export function LaunchReadinessPanel({
                             <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                                 Storage
                             </p>
-                            <p className={`mt-2 text-lg font-semibold ${report?.database.storage.status === "ready" ? "text-emerald-600" : "text-amber-600"}`}>
+                            <p className={`mt-2 text-lg font-semibold ${report?.database.storage.status === "ready" ? "text-emerald-700" : "text-amber-700"}`}>
                                 {report?.database.storage.status === "ready" ? "Buckets ready" : "Storage degraded"}
                             </p>
                             <p className="mt-1 text-sm text-muted-foreground">
@@ -451,7 +451,7 @@ export function LaunchReadinessPanel({
                                         value={aiSummary
                                             ? `${formatNumber(aiSummary.ai_ready_items)} / ${formatNumber(aiSummary.verified_items)}`
                                             : "unavailable"}
-                                        tone={report?.database.ai_readiness.status === "ready" ? "text-emerald-600" : "text-amber-600"}
+                                        tone={report?.database.ai_readiness.status === "ready" ? "text-emerald-700" : "text-amber-700"}
                                     />
                                     <SummaryMetric
                                         label="Missing content embeddings"
@@ -459,7 +459,7 @@ export function LaunchReadinessPanel({
                                         value={aiSummary
                                             ? formatNumber(aiSummary.stale_content_embeddings)
                                             : "unavailable"}
-                                        tone={aiSummary?.stale_content_embeddings === 0 ? "text-emerald-600" : "text-amber-600"}
+                                        tone={aiSummary?.stale_content_embeddings === 0 ? "text-emerald-700" : "text-amber-700"}
                                     />
                                     <SummaryMetric
                                         label="Missing retrieval segments"
@@ -467,7 +467,7 @@ export function LaunchReadinessPanel({
                                         value={segmentSummary
                                             ? formatNumber(segmentSummary.missing_segments)
                                             : "unavailable"}
-                                        tone={segmentSummary?.missing_segments === 0 ? "text-emerald-600" : "text-amber-600"}
+                                        tone={segmentSummary?.missing_segments === 0 ? "text-emerald-700" : "text-amber-700"}
                                     />
                                 </div>
                             </div>
@@ -486,7 +486,7 @@ export function LaunchReadinessPanel({
                                                 ? "ready"
                                                 : "degraded"
                                             : "unavailable"}
-                                        tone={report?.database.storage.buckets.media.status === "ready" ? "text-emerald-600" : "text-amber-600"}
+                                        tone={report?.database.storage.buckets.media.status === "ready" ? "text-emerald-700" : "text-amber-700"}
                                     />
                                     <SummaryMetric
                                         label="Audio bucket"
@@ -496,7 +496,7 @@ export function LaunchReadinessPanel({
                                                 ? "ready"
                                                 : "degraded"
                                             : "unavailable"}
-                                        tone={report?.database.storage.buckets.audio.status === "ready" ? "text-emerald-600" : "text-amber-600"}
+                                        tone={report?.database.storage.buckets.audio.status === "ready" ? "text-emerald-700" : "text-amber-700"}
                                     />
                                     <SummaryMetric
                                         label="Segment coverage"
@@ -511,7 +511,7 @@ export function LaunchReadinessPanel({
                     ) : null}
 
                     {message ? (
-                        <p className={`text-xs font-medium ${message.startsWith("Error:") ? "text-red-500" : "text-emerald-600"}`}>
+                        <p role="status" className={`text-xs font-medium ${message.startsWith("Error:") ? "text-red-700" : "text-emerald-700"}`}>
                             {message}
                         </p>
                     ) : null}

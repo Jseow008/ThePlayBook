@@ -1,3 +1,15 @@
+## 2026-12-28 | Phase 6 accessibility and interaction review
+
+Worktree `netflux-phase6-accessibility`, branch `codex/phase6-accessibility`, local implementation `9852e2a4`. GitHub main `3da9a09e` (#462) and the clean local base `037f87fc` share tree `f7376801`. Use the GitHub parent and verify the full tree before publication because direct Git DNS is unavailable.
+
+Four regression tests reproduced missing chat announcements and dialog keyboard failures. The [initial browser audit](https://github.com/Jseow008/ThePlayBook/actions/runs/52202680062) reached 24 states. Admin returned 404 because the isolated runner lacked an allowed address. The [loopback rerun](https://github.com/Jseow008/ThePlayBook/actions/runs/52203436813) captured 30 states including signed-in Admin. Checked the screenshot archives against their SHA-256 digests. The tour had 10px inactive targets, chat errors measured 1.93:1 and closing passage chat returned focus to the document body. The audit also identified unnamed form fields, icon-only Admin actions and low-contrast Admin text. No change to deployed access rules.
+
+Keep keyboard focus within dialogs, return to the selected section, announce request transitions without reading streamed text and improve tap areas, navigation and contrast. Keep transport, prompts, model configuration, retrieval, indexing and database behaviour unchanged. Reviewed two Reader source hashes independently of the original AI evidence.
+
+528 focused tests, lint, type checking, 34 capacity tests, 134 migration versions and the whitespace check passed. The broad run alongside static checks timed out once waiting for the unchanged publication review control. All 28 ContentForm tests passed alone. The full four-worker repeat passed 3,329 tests with 329 skipped, using the original assertions and timeouts. Two local listener suites require CI.
+
+Next verify scope, security, full CI, preview, the three compiled P1 journeys and desktop and mobile accessibility on the final tree. Use disposable services and deterministic embedding substitution. The owner authorised a one-time hosted Supabase verification exception for this release. No paid branch, production test writes or metered AI calls. Revert the application squash if needed. No database rollback.
+
 ## 2026-12-28 | Phase 5 chat sessions and draft recovery
 
 Worktree `netflux-phase5-chat`, branch `codex/phase5-ai-chat-recovery`, local implementation `52e828d6`. GitHub main `90f7ad2d` (#461) and local base `55f55248` share tree `f5b6753d`. Direct Git DNS unavailable. Use the GitHub parent and verify the published tree.

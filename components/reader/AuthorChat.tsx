@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useEffect, useLayoutEffect, useState, useMemo, type CSSProperties, type FormEvent } from "react";
+import { useRef, useEffect, useLayoutEffect, useState, useMemo, type CSSProperties, type FormEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useReliableChat as useChat } from "@/hooks/useReliableChat";
 import { DefaultChatTransport, generateId, type UIMessage } from "ai";
@@ -11,6 +11,7 @@ import { sameSource, type Insight, type InsightSource } from "@/lib/ai-insights"
 import { getMessageCitations } from "@/lib/evidence-citation";
 import { SaveInsight, replyKey } from "@/components/ai/SaveInsight";
 import { SavedReplies } from "@/components/ai/SavedReplies";
+import { ChatResponseStatus } from "@/components/ai/ChatResponseStatus";
 import { ChatSessionStatus } from "@/components/ai/ChatSessionStatus";
 import { Bot, User, Send, Loader2, X, BotMessageSquare } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ import type { ReaderPassage } from "./selection-utils";
 
 interface AuthorChatProps {
     passage?: ReaderPassage | null;
+    restoreFocusRef?: RefObject<HTMLElement | null>;
     contentRevision?: string | null;
     initialInsight?: Insight;
     contentId: string;
@@ -118,6 +120,7 @@ export function AuthorChat(props: AuthorChatProps) {
 function ReaderConversation({
     owner, storageKey, isCurrent, verificationState, retryVerification, initialInsight,
     passage,
+    restoreFocusRef,
     contentId,
     authorName,
     chatSpeaker,
@@ -166,6 +169,8 @@ function ReaderConversation({
         containerRef: dialogRef,
         initialFocusRef: usesMobileInteraction ? dialogRef : textareaRef,
         onEscape: onClose,
+        restoreFocusRef,
+        preventRestoreFocusScroll: Boolean(restoreFocusRef),
         isolateBackground: true,
         scrollLock: { freezePosition: true, lockDocumentElement: true },
     });
@@ -374,10 +379,14 @@ function ReaderConversation({
                 </div>
             </header>
 
+            <ChatResponseStatus scope="Reader" status={status}
+                error={error ? displayErrorMessage : undefined} hasAnswer={!!latestAssistantMessageId}/>
             <main
                 ref={messagesContainerRef}
+                aria-label="Reader conversation"
+                tabIndex={isEmptyState ? undefined : 0}
                 className={cn(
-                    "min-h-0 overflow-y-auto overscroll-y-contain [overflow-anchor:none]",
+                    "app-focus-inset min-h-0 overflow-y-auto overscroll-y-contain [overflow-anchor:none]",
                     isPassageIntro ? "flex-initial" : "flex-1",
                 )}
             >
@@ -506,7 +515,7 @@ function ReaderConversation({
                                                         <button
                                                             key={action.label}
                                                             onClick={() => passage ? choosePassagePrompt(action.prompt) : void sendPrompt(action.prompt)}
-                                                            className="rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-[0.72rem] font-medium text-muted-foreground transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground"
+                                                            className="app-focus min-h-11 md:min-h-0 pointer-coarse:min-h-11 rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-[0.72rem] font-medium text-muted-foreground transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground"
                                                         >
                                                             {action.label}
                                                         </button>
@@ -532,13 +541,13 @@ function ReaderConversation({
                                 {error && (
                                     <div className="flex w-full gap-3 animate-in fade-in">
                                         <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/20">
-                                            <Bot className="size-4 text-destructive" />
+                                            <Bot className="size-4 text-error-ink" />
                                         </div>
                                         <div className="rounded-2xl rounded-tl-sm border border-destructive/20 bg-destructive/10 px-4 py-3.5">
-                                            <p className="text-sm font-medium text-destructive">
+                                            <p className="text-sm font-medium text-error-ink">
                                                 {displayErrorMessage}
                                             </p>
-                                            <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={blocked || isStreaming}>Try again</button>
+                                            <button type="button" onClick={() => void retry()} className="app-focus min-h-11 text-sm font-medium underline underline-offset-4" disabled={blocked || isStreaming}>Try again</button>
                                         </div>
                                     </div>
                                 )}
@@ -556,7 +565,7 @@ function ReaderConversation({
                         {blocked && <ChatSessionStatus state={verificationState} onRetry={retryVerification}/>}
                         {(!isEmptyState || reference || input) && <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                             <span>{recovery.durable ? "This tab only" : "Session storage unavailable"}</span>
-                            <button type="button" disabled={isStreaming || blocked} className="app-focus min-h-9 text-selection-ink"
+                            <button type="button" disabled={isStreaming || blocked} className="app-focus touch-target-44 min-h-9 text-selection-ink"
                                 onClick={startNewChat}>New chat</button>
                         </div>}
                         <form

@@ -46,8 +46,10 @@ export function AdminLogoutButton() {
         <div className="flex flex-col items-end gap-1">
             <button
                 onClick={handleLogout}
+                aria-label="Logout"
+                aria-busy={isLoading}
                 disabled={isLoading}
-                className="flex items-center gap-2 px-3 py-2 text-sm font-medium text-zinc-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                className="focus-ring flex min-h-11 min-w-11 items-center justify-center gap-2 px-3 py-2 text-sm font-medium text-zinc-600 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
             >
                 {isLoading ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

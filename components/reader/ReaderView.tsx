@@ -142,7 +142,12 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
     const popoverCloseTimeoutRef = useRef<number | null>(null);
     const [showAuthorChat, setShowAuthorChat] = useState(false);
     const [chatPassage, setChatPassage] = useState<ReaderPassage | null>(null);
+    const passageReturnRef = useRef<HTMLElement | null>(null);
     const askPassage = (passage: ReaderPassage) => {
+        // The selection toolbar unmounts when chat opens. Return to the same section.
+        passageReturnRef.current = document.querySelector(
+            `[data-segment-id="${escapeAttributeSelector(passage.segmentId)}"]`
+        );
         setChatPassage(passage);
         setShowAuthorChat(true);
     };
@@ -1384,7 +1389,7 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
                             <button
                                 type="button"
                                 onClick={() => setShowAuthorChat(true)}
-                                className="inline-flex items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                                className="app-focus inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                             >
                                 Discuss ideas
                             </button>
@@ -1473,6 +1478,7 @@ function ScopedReader({ content, archiveVersionNotice, earlierVersionNotice }: R
                     contentRevision={content.reading_revision}
                     initialInsight={discussInsight ? insight : undefined}
                     passage={discussInsight ? linkedPassage : chatPassage}
+                    restoreFocusRef={chatPassage && !discussInsight ? passageReturnRef : undefined}
                     contentId={content.id}
                     authorName={authorName}
                     chatSpeaker={content.chatSpeaker}

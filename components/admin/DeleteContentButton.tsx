@@ -50,7 +50,8 @@ export function DeleteContentButton({ contentId, contentTitle }: DeleteContentBu
                 <button
                     onClick={handleDelete}
                     disabled={isDeleting}
-                    className="px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded transition-colors disabled:opacity-50"
+                    aria-label={`Confirm delete ${contentTitle}`}
+                    className="focus-ring px-2 py-1 text-xs font-medium text-white bg-red-600 hover:bg-red-700 rounded transition-colors disabled:opacity-50"
                 >
                     {isDeleting ? (
                         <Loader2 className="w-3 h-3 animate-spin" />
@@ -60,7 +61,8 @@ export function DeleteContentButton({ contentId, contentTitle }: DeleteContentBu
                 </button>
                 <button
                     onClick={() => setShowConfirm(false)}
-                    className="p-1 text-zinc-400 hover:text-zinc-600 rounded transition-colors"
+                    aria-label="Cancel deletion"
+                    className="focus-ring inline-grid place-items-center p-1 text-zinc-500 hover:text-zinc-700 rounded transition-colors"
                 >
                     <X className="w-4 h-4" />
                 </button>
@@ -71,7 +73,7 @@ export function DeleteContentButton({ contentId, contentTitle }: DeleteContentBu
     return (
         <button
             onClick={() => setShowConfirm(true)}
-            className="p-2 text-zinc-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
+            className="focus-ring inline-grid place-items-center p-2 text-zinc-500 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors"
             title={`Delete ${contentTitle}`}
         >
             <Trash2 className="w-4 h-4" />

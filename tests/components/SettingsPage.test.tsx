@@ -163,6 +163,8 @@ describe("settings data export delivery", () => {
 
     it("names the icon-only display name save button", async () => {
         await renderAuthenticatedSettings();
+        expect(screen.getByRole("textbox", { name: "Email (Read-only)" })).toBeDisabled();
+        expect(screen.getByRole("textbox", { name: "Display Name" })).toBeEnabled();
         expect(screen.getByRole("button", { name: "Save display name" })).toBeInTheDocument();
     });
 

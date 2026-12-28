@@ -196,7 +196,7 @@ export function ContentWorkbenchClient({
     };
 
     return (
-        <div className="space-y-8">
+        <div className="admin-workbench space-y-8">
             {narrationWarning && (
                 <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800 shadow-sm">
                     {narrationWarning}
@@ -303,7 +303,7 @@ export function ContentWorkbenchClient({
                     <>
                         <div className="xl:hidden space-y-4 p-4">
                             <div className="flex items-center justify-between rounded-lg border border-border bg-muted/25 px-4 py-3">
-                                <label className="flex items-center gap-2 text-sm font-medium text-foreground">
+                                <label className="flex min-h-11 items-center gap-2 text-sm font-medium text-foreground">
                                     <input
                                         ref={mobileSelectAllRef}
                                         type="checkbox"
@@ -342,13 +342,15 @@ export function ContentWorkbenchClient({
                                                     <p className="text-sm text-muted-foreground">{item.author || "Unknown author"}</p>
                                                 </div>
                                             </div>
-                                            <input
-                                                type="checkbox"
-                                                checked={selectedIds.includes(item.id)}
-                                                onChange={() => toggleItemSelection(item.id)}
-                                                className="mt-1 h-4 w-4 rounded border-input text-primary focus:ring-ring"
-                                                aria-label={`Select ${item.title}`}
-                                            />
+                                            <label className="-mr-2 grid size-11 shrink-0 cursor-pointer place-items-center">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={selectedIds.includes(item.id)}
+                                                    onChange={() => toggleItemSelection(item.id)}
+                                                    className="h-4 w-4 rounded border-input text-primary focus:ring-ring"
+                                                    aria-label={`Select ${item.title}`}
+                                                />
+                                            </label>
                                         </div>
 
                                         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -361,11 +363,11 @@ export function ContentWorkbenchClient({
 
                                         <div className="mt-3 grid gap-3 rounded-lg border border-border bg-muted/20 p-3 text-sm sm:grid-cols-2">
                                             <div>
-                                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">Created</p>
+                                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Created</p>
                                                 <p className="mt-1 text-foreground">{formatAdminDate(item.created_at)}</p>
                                             </div>
                                             <div>
-                                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground/80">Updated</p>
+                                                <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Updated</p>
                                                 <p className="mt-1 text-foreground">{formatAdminDate(item.content_updated_at)}</p>
                                             </div>
                                         </div>
@@ -385,7 +387,7 @@ export function ContentWorkbenchClient({
                                         </div>
 
                                         <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
-                                            <div className="flex items-center gap-1">
+                                            <div className="flex flex-wrap items-center gap-1">
                                                 <FeaturedToggle
                                                     contentId={item.id}
                                                     isFeatured={item.is_featured}
@@ -394,14 +396,14 @@ export function ContentWorkbenchClient({
                                                 <Link
                                                     href={buildReadPath(item)}
                                                     target="_blank"
-                                                    className="focus-ring rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                                    className="focus-ring inline-grid place-items-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                                     title="Preview"
                                                 >
                                                     <Eye className="w-4 h-4" />
                                                 </Link>
                                                 <Link
                                                     href={`/admin/content/${item.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
-                                                    className="focus-ring rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                                    className="focus-ring inline-grid place-items-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                                     title="Edit"
                                                 >
                                                     <Pencil className="w-4 h-4" />
@@ -497,13 +499,13 @@ export function ContentWorkbenchClient({
 
                                             <div className="space-y-2 text-xs text-muted-foreground">
                                                 <div>
-                                                    <p className="font-semibold uppercase tracking-wide text-[10px] text-muted-foreground/80">
+                                                    <p className="font-semibold uppercase tracking-wide text-[10px] text-muted-foreground">
                                                         Created
                                                     </p>
                                                     <p className="mt-1 text-sm text-foreground">{formatAdminDate(item.created_at)}</p>
                                                 </div>
                                                 <div>
-                                                    <p className="font-semibold uppercase tracking-wide text-[10px] text-muted-foreground/80">
+                                                    <p className="font-semibold uppercase tracking-wide text-[10px] text-muted-foreground">
                                                         Updated
                                                     </p>
                                                     <p className="mt-1 text-sm text-foreground">{formatAdminDate(item.content_updated_at)}</p>
@@ -526,14 +528,14 @@ export function ContentWorkbenchClient({
                                                 <Link
                                                     href={buildReadPath(item)}
                                                     target="_blank"
-                                                    className="focus-ring rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                                    className="focus-ring inline-grid place-items-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                                     title="Preview"
                                                 >
                                                     <Eye className="w-4 h-4" />
                                                 </Link>
                                                 <Link
                                                     href={`/admin/content/${item.id}/edit?returnTo=${encodeURIComponent(returnTo)}`}
-                                                    className="focus-ring rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                                    className="focus-ring inline-grid place-items-center rounded-lg p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                                                     title="Edit"
                                                 >
                                                     <Pencil className="w-4 h-4" />

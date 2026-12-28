@@ -144,6 +144,19 @@ describe("AppOnboardingTour", () => {
         expect(onFinish).toHaveBeenCalledWith("completed");
     });
 
+    it("exposes one tab stop and moves focus and selection together", () => {
+        render(<AppOnboardingTour isOpen isSaving={false} onFinish={vi.fn()} slides={APP_ONBOARDING_SLIDES} />);
+        const tabs = screen.getAllByRole("tab");
+        tabs[0].focus();
+        for (const [key, index] of [["ArrowRight", 1], ["End", 5], ["ArrowRight", 0], ["ArrowLeft", 5], ["Home", 0]] as const) {
+            fireEvent.keyDown(document, { key });
+            expect(tabs[index]).toHaveFocus();
+            expect(tabs.filter(tab => tab.tabIndex === 0)).toEqual([tabs[index]]);
+            expect(tabs[index]).toHaveAttribute("aria-selected", "true");
+            expect(tabs[index]).toHaveAttribute("aria-controls", screen.getByRole("tabpanel").id);
+        }
+    });
+
     it("changes slides from swipe gestures", () => {
         render(<AppOnboardingTour isOpen isSaving={false} onFinish={vi.fn()} slides={APP_ONBOARDING_SLIDES} />);
 

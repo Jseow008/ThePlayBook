@@ -122,7 +122,8 @@ export function AdminSearch({
                 onBlur={() => {
                     isFocusedRef.current = false;
                 }}
-                className="block w-full pl-10 pr-10 py-2 border border-input rounded-lg bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all search-box-preserve-ios-height [--search-box-line-height:var(--text-sm--line-height)]"
+                className="block min-h-11 w-full pl-10 pr-10 py-2 border border-input rounded-lg bg-background text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:border-transparent transition-all search-box-preserve-ios-height [--search-box-line-height:var(--text-sm--line-height)]"
+                aria-label="Search content"
                 placeholder="Search content..."
             />
         </div>

@@ -39,9 +39,9 @@ export function FeaturedToggle({ contentId, isFeatured, title }: FeaturedToggleP
         <button
             onClick={toggleFeatured}
             disabled={isLoading}
-            className={`p-2 rounded-lg transition-colors ${isFeatured
-                    ? "text-yellow-500 hover:bg-yellow-50"
-                    : "text-zinc-300 hover:text-zinc-400 hover:bg-zinc-50"
+            className={`focus-ring inline-grid place-items-center p-2 rounded-lg transition-colors ${isFeatured
+                    ? "text-amber-700 hover:bg-yellow-50"
+                    : "text-zinc-500 hover:text-zinc-700 hover:bg-zinc-50"
                 }`}
             title={isFeatured ? "Remove from Hero Carousel" : "Add to Hero Carousel"}
         >

@@ -21,6 +21,7 @@ import { NotesAskPanel, type NotesChatScope } from "@/components/notes/NotesAskP
 import type { LibrarySnapshot } from "@/lib/server/library-snapshot";
 import { createNotesChatScope, serializeNotesChatScope } from "@/lib/notes-chat-scope";
 import { useVerifiedChatSession, type ChatSessionVerification } from "@/hooks/useVerifiedChatSession";
+import { ChatResponseStatus } from "@/components/ai/ChatResponseStatus";
 import { ChatSessionStatus } from "@/components/ai/ChatSessionStatus";
 import { VIEWPORT_QUERIES } from "@/lib/breakpoints";
 import { useLibraryChatRecovery } from "@/hooks/useLibraryChatRecovery";
@@ -315,7 +316,7 @@ function VerifiedAskClientPage({
     ) : null;
     const renderNewChatButton = () => (
         <button type="button" onClick={startNewChat} disabled={blocked || isStreaming}
-            className="rounded-full border border-border/70 bg-card/60 px-3 py-2 text-xs font-medium text-foreground/88 disabled:opacity-50">
+            className="app-focus touch-target-44 rounded-full border border-border/70 bg-card/60 px-3 py-2 text-xs font-medium text-foreground/88 disabled:opacity-50">
             Start new chat
         </button>
     );
@@ -327,7 +328,7 @@ function VerifiedAskClientPage({
                     <div className="flex min-w-0 items-center gap-3">
                         <Link
                             href={backHref}
-                            className="touch-target-44 flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/60 transition-colors hover:bg-muted"
+                            className="app-focus touch-target-44 flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted/60 transition-colors hover:bg-muted"
                             aria-label={backLabel}
                         >
                             <ArrowLeft className="size-4 text-muted-foreground" />
@@ -386,7 +387,10 @@ function VerifiedAskClientPage({
                         <section className="flex h-full min-h-0 flex-1 flex-col">
                             <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-border/50 bg-card/35 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur-sm">
                                 <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-7">
-                                    <div ref={messagesContainerRef} className="min-h-0 flex-1 overflow-y-auto pr-1 [overflow-anchor:none]">
+                                    <ChatResponseStatus scope="Library" status={status}
+                                        error={hasError ? displayErrorMessage : undefined} hasAnswer={!!latestAssistantMessageId}/>
+                                    <div ref={messagesContainerRef} role="region" aria-label="Library conversation" tabIndex={0}
+                                        className="app-focus-inset min-h-0 flex-1 overflow-y-auto pr-1 [overflow-anchor:none]">
                                         <div className="space-y-5 pb-2">
                                             {initialLibrarySnapshot && (
                                                 <LibraryScopeOverview snapshot={initialLibrarySnapshot} />
@@ -410,7 +414,7 @@ function VerifiedAskClientPage({
                                                                     <button
                                                                         key={prompt}
                                                                         onClick={() => void sendPrompt(prompt)}
-                                                                        className="rounded-full border border-border/70 bg-background/75 px-3 py-1.5 text-[0.72rem] text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-xs"
+                                                                        className="app-focus min-h-11 md:min-h-0 pointer-coarse:min-h-11 rounded-full border border-border/70 bg-background/75 px-3 py-1.5 text-[0.72rem] text-foreground/85 transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50 sm:px-3.5 sm:py-2 sm:text-xs"
                                                                         disabled={blocked || isStreaming}
                                                                     >
                                                                         {prompt}
@@ -484,7 +488,7 @@ function VerifiedAskClientPage({
                                                                     <button
                                                                         key={action.label}
                                                                         onClick={() => void sendPrompt(action.prompt)}
-                                                                        className="max-w-full whitespace-normal rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-left text-[0.7rem] font-medium text-muted-foreground [overflow-wrap:anywhere] transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground sm:text-[0.72rem]"
+                                                                        className="max-w-full whitespace-normal app-focus min-h-11 md:min-h-0 pointer-coarse:min-h-11 rounded-full border border-border/65 bg-background/80 px-3 py-1.5 text-left text-[0.7rem] font-medium text-muted-foreground [overflow-wrap:anywhere] transition-all hover:border-primary/35 hover:bg-primary/5 hover:text-foreground sm:text-[0.72rem]"
                                                                     >
                                                                         {action.label}
                                                                     </button>
@@ -515,13 +519,13 @@ function VerifiedAskClientPage({
                                             {hasError && (
                                                 <div className="flex w-full gap-3 animate-in fade-in">
                                                     <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-destructive/20">
-                                                        <Bot className="size-4 text-destructive" />
+                                                        <Bot className="size-4 text-error-ink" />
                                                     </div>
                                                     <div className="rounded-2xl rounded-tl-sm border border-destructive/20 bg-destructive/10 px-4 py-3.5">
-                                                        <p className="text-[0.9rem] font-medium text-destructive sm:text-sm">
+                                                        <p className="text-[0.9rem] font-medium text-error-ink sm:text-sm">
                                                             {displayErrorMessage}
                                                         </p>
-                                                        <button type="button" onClick={() => void retry()} className="mt-2 text-sm font-medium underline underline-offset-4" disabled={blocked || isStreaming}>Try again</button>
+                                                        <button type="button" onClick={() => void retry()} className="app-focus min-h-11 text-sm font-medium underline underline-offset-4" disabled={blocked || isStreaming}>Try again</button>
                                                     </div>
                                                 </div>
                                             )}
@@ -577,7 +581,7 @@ function VerifiedAskClientPage({
                                             <button
                                                 type="submit"
                                                 disabled={!input.trim() || blocked || isStreaming}
-                                                className="touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                                className="app-focus touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                                 aria-label="Send message"
                                             >
                                                 {isStreaming ? (

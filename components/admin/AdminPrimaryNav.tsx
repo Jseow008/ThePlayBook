@@ -47,7 +47,7 @@ export function AdminPrimaryNav() {
     const pathname = usePathname();
 
     return (
-        <nav className="flex flex-wrap items-center gap-1">
+        <nav aria-label="Admin" className="order-last flex w-full flex-wrap items-center gap-1 lg:order-none lg:w-auto">
             {NAV_ITEMS.map(({ href, label, Icon, match }) => {
                 const isActive = match(pathname);
 
@@ -55,7 +55,9 @@ export function AdminPrimaryNav() {
                     <Link
                         key={href}
                         href={href}
-                        className={`focus-ring flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                        aria-label={label}
+                        aria-current={isActive ? "page" : undefined}
+                        className={`focus-ring flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
                             isActive
                                 ? "bg-zinc-900 text-white"
                                 : "text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900"

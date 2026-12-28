@@ -142,6 +142,7 @@ export function ContentSavedViews({
 
             {savedViews.length > 0 ? (
                 <select
+                    aria-label="Saved views"
                     value={selectedViewId}
                     onChange={(event) => applySavedView(event.target.value)}
                     disabled={isPending}
@@ -162,6 +163,7 @@ export function ContentSavedViews({
                 <div className="flex flex-wrap items-center gap-2">
                     <input
                         type="text"
+                        aria-label="View name"
                         value={draftName}
                         onChange={(event) => setDraftName(event.target.value)}
                         placeholder="Draft books"

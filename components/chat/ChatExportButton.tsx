@@ -260,7 +260,7 @@ export function ChatExportButton({
                         ref={closeButtonRef}
                         type="button"
                         onClick={() => setIsOpen(false)}
-                        className="flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground"
+                        className="app-focus touch-target-44 flex size-9 shrink-0 items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-background/70 hover:text-foreground"
                         aria-label="Close export dialog"
                     >
                         <X className="size-4" />
@@ -362,7 +362,7 @@ export function ChatExportButton({
                             <button
                                 type="button"
                                 onClick={() => void createExport()}
-                                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                                className="app-focus mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                             >
                                 <RefreshCw className="size-4" />
                                 Create new QR
@@ -377,7 +377,7 @@ export function ChatExportButton({
                             <button
                                 type="button"
                                 onClick={() => void createExport()}
-                                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                                className="app-focus mt-5 inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
                             >
                                 <RefreshCw className="size-4" />
                                 Try again
@@ -397,6 +397,7 @@ export function ChatExportButton({
                 onClick={openModal}
                 disabled={isUnavailable}
                 className={cn(
+                    "touch-target-44",
                     variant === "icon"
                         ? "inline-flex size-10 items-center justify-center rounded-full border border-border/70 bg-background/45 text-foreground/82 shadow-[0_1px_0_rgba(255,255,255,0.02)] transition-all hover:border-border hover:bg-card/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50"
                         : "inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-background/45 px-3.5 py-2 text-xs font-medium text-foreground/82 shadow-[0_1px_0_rgba(255,255,255,0.02)] transition-all hover:border-border hover:bg-card/75 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:cursor-not-allowed disabled:opacity-50",
