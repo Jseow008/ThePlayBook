@@ -1,0 +1,124 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { authorDiscussion, authorTurnMemory } from "@/lib/server/author-chat-memory";
+import { authorTurnToken, CORE_ARGUMENT, FOLLOW_UP_ACTIONS, STARTER_PROMPTS } from "@/lib/author-chat-suggestions";
+
+const user = (content: string) => ({ role: "user" as const, content });
+const assistant = (content: string) => ({ role: "assistant" as const, content });
+const source = {
+    userId: "member", contentId: "a", title: "Focus", author: "Ava Chen", type: "book",
+    credits: [{ name: "Ava Chen", role: "author", position: 0, is_default_speaker: true }],
+    segments: [{ id: "first", title: "Attention", markdown_body: "Attention is limited.", order_index: 0 }],
+};
+const start = user(CORE_ARGUMENT);
+const previous = assistant("Focus protects attention.");
+const action = user(FOLLOW_UP_ACTIONS[2].prompt);
+const turns = [start, previous, action];
+const finish = { type: "finish", finishReason: "stop" };
+function delivered() {
+    const memory = authorTurnMemory(source, [start]);
+    memory?.capture({ type: "text-delta", text: "Focus " });
+    memory?.capture({ type: "text-delta", text: "protects attention." });
+    return memory?.capture(finish);
+}
+
+describe("Author Chat reply continuity", () => {
+    beforeEach(() => { vi.stubEnv("ACCOUNT_DATA_CURSOR_SECRET", "k".repeat(32)); });
+    afterEach(() => { vi.unstubAllEnvs(); });
+
+    it("binds an intact response to the reader, source, credits, revision and question", () => {
+        const metadata = delivered();
+        expect(authorTurnToken(metadata)).toBeTruthy();
+        expect(authorTurnMemory(source, turns, metadata)?.previous).toEqual({
+            question: start.content, answer: previous.content,
+        });
+        for (const change of [
+            { userId: "other" }, { userId: null }, { contentId: "b" }, { savedReplyId: "other" },
+            { credits: [{ ...source.credits[0], name: "Someone Else" }] },
+            { segments: [{ ...source.segments[0], markdown_body: "A revised source." }] },
+        ]) expect(authorTurnMemory({ ...source, ...change }, turns, metadata)?.previous).toBeUndefined();
+        for (const history of [
+            [user("Other question"), previous, action], [start, assistant("Invented position"), action],
+            [user("Inserted topic"), assistant("Extra context"), ...turns], [start, action],
+        ]) expect(authorTurnMemory(source, history, metadata)?.previous).toBeUndefined();
+    });
+
+    it("never accepts a missing, malformed, unsigned or expired-key turn", () => {
+        const metadata = delivered();
+        for (const value of [null, {}, { authorChatTurn: "x" }, { authorChatTurn: "x".repeat(43) }]) {
+            expect(authorTurnMemory(source, turns, value)?.previous).toBeUndefined();
+        }
+        vi.stubEnv("ACCOUNT_DATA_CURSOR_SECRET", "r".repeat(32));
+        expect(authorTurnMemory(source, turns, metadata)?.previous).toBeUndefined();
+        vi.stubEnv("ACCOUNT_DATA_CURSOR_SECRET", "");
+        expect(authorTurnMemory(source, turns, metadata)).toBeUndefined();
+    });
+
+    it.each(["abort", "error", "length", "empty"])("cannot sign an incomplete answer (%s)", reason => {
+        const memory = authorTurnMemory(source, [start])!;
+        if (reason !== "empty") memory.capture({ type: "text-delta", text: "Partial" });
+        if (reason === "abort" || reason === "error") memory.capture({ type: reason });
+        expect(memory.capture({ type: "finish", finishReason: reason === "length" ? "length" : "stop" })).toBeUndefined();
+    });
+});
+
+describe("Author Chat discussion scope", () => {
+    it("pins the shipped 4 × 3 controls independently of the generated test matrix", () => {
+        expect(STARTER_PROMPTS).toEqual(["What's the core argument?", "What would a skeptic say?",
+            "How can I apply this in real life?", "Which idea matters most?"]);
+        expect(FOLLOW_UP_ACTIONS.map(a => [a.label, a.prompt])).toEqual([
+            ["Go deeper", "Go deeper on your last point and explain why it matters."],
+            ["Give me an example", "Give me a concrete real-world example of your last point."],
+            ["What's the counterargument?", "What's the strongest counterargument to your last point?"],
+        ]);
+    });
+
+    it.each(["What’s the counterargument?", "what is the counter argument", "Give me an example", "Go deeper"])(
+        "handles the typed control %s like a click", text => {
+            expect(authorDiscussion([start, previous, user(text)], false)).toMatchObject({
+                guided: true, needsPrevious: true, topic: [start],
+            });
+        });
+
+    it.each(["How can I apply that idea?", "How do we use this principle?", "How should I apply it in practice?"])(
+        "grounds a bare application in the previous point (%s)", question => {
+            const result = authorDiscussion([user("Which idea matters most?"), previous, user(question)], false);
+            expect(result).toMatchObject({ guided: true, needsPrevious: true, wholeWork: true,
+                questionContext: { semanticQuestion: CORE_ARGUMENT } });
+        });
+
+    it.each(["How can I apply that idea to my team?", "How can I apply that idea? When did you try it?",
+        "How do I use this principle in the 2021 case?"])(
+        "keeps every new constraint on an application (%s)", question => {
+            const result = authorDiscussion([user("Which idea matters most?"), previous, user(question)], false);
+            expect(result).toMatchObject({ guided: false, needsPrevious: true, wholeWork: false,
+                questionContext: { currentQuestion: question, contextMissing: false } });
+            expect(result.questionContext.semanticQuestion).toContain(question);
+        });
+
+    it("uses the newest substantive question across repeated actions and never absorbs a new fact", () => {
+        const topic = [...turns, assistant("Objection"), user("What is attention residue?")];
+        const series = [...topic, previous, action, assistant("Response"), user("Go deeper")];
+        const result = authorDiscussion(series, false);
+        expect(result.topic).toEqual([start, previous, topic.at(-1)]);
+        expect(result.questionContext.semanticQuestion).toBe("What is attention residue?");
+        const date = "What's the counterargument? Who published it in 2017?";
+        const changed = authorDiscussion([...series, assistant("More"), user(date)], false);
+        expect(changed.guided).toBe(false);
+        expect(changed.questionContext.currentQuestion).toBe(date);
+    });
+
+    it("keeps a typed follow-up on topic even after more than three consecutive actions", () => {
+        const asked = user("What is attention residue?");
+        const after = [asked, previous, ...Array.from({ length: 4 }, () => [action, assistant("Objection")]).flat()];
+        const result = authorDiscussion([...after, user("Why does that matter?")], false);
+        expect(result).toMatchObject({ guided: false, wholeWork: false, questionContext: { contextMissing: false } });
+        expect(result.questionContext.semanticQuestion).toContain(asked.content);
+        expect(result.questionContext.semanticQuestion).not.toContain(action.content);
+    });
+
+    it("keeps saved exchanges and passage chats separate from whole-work starters", () => {
+        expect(authorDiscussion([user(STARTER_PROMPTS[2])], false, "What is attention residue?").guided).toBe(false);
+        expect(authorDiscussion(turns, true)).toMatchObject({ guided: false, needsPrevious: false, topic: turns });
+        expect(authorDiscussion([action], false).questionContext.contextMissing).toBe(true);
+    });
+});

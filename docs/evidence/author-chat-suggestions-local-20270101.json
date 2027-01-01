@@ -1,0 +1,155 @@
+{
+  "scope": "Local reader and Author Chat route. Separate from the December hosted run. This is not release approval.",
+  "hostedVerification": false,
+  "deployed": false,
+  "productionWrites": false,
+  "base": "a1e2ddbe04edf4097fd3ead51b5ce5d30e112aa0",
+  "model": "gpt-6-luna",
+  "reasoningEffort": "none",
+  "candidateHash": "6dba709abd9bd61ecd52230054b93becf4127b474edf9c0bce897b7d969def83",
+  "codeHashes": {
+    "lib/server/author-evidence.ts": "b64e60a615b3a5eeccd1ef225870fa3807351ce58f722ece847da622c6dd6556",
+    "lib/server/retrieval-user-context.ts": "e8d57cb12a50a7a0e0cd4f15368a8a8861fee6f6ac7564e7a969af4d0f631bc0",
+    "lib/server/personal-evidence-selector.ts": "932385f8eb4ae3ae77f39cd7a1f2f7fa6ad79f014979915fa33009d83b699696",
+    "lib/server/interactive-ai.ts": "e445e9e4c5ee3043893a8fedc130f4e63e6526eca2bbfb0fd50a6dee353d67ef",
+    "app/api/chat/author/route.ts": "903110937f032d7347a7258e6e4bed30fee11b7efd860d332d49b070273cf6aa",
+    "lib/server/author-chat-memory.ts": "4a2a41e3e9e58d38d27a2695e08640ad611e9372bd715479daed81f57b15e4b5",
+    "lib/author-chat-suggestions.ts": "cca791015000344f7dfddce5a5be693970422f8a4658ceb9bf4edd0e5558dc04",
+    "components/reader/AuthorChat.tsx": "547f3df6abb688f0bd4015c2f3375b807c37f4c46bfc0ec552a6e4d2517196f3"
+  },
+  "method": [
+    "Used published text and speaker credits in local fixtures. Independent Chromium desktop and WebKit touch sessions clicked each shipped starter and follow-up pair for each title.",
+    "Real Luna selection and generation. The matrix used isolated catalog, identity, quota and rate-limit fixtures. Full local app, database and quota checks are reported separately in docs/STATUS.md.",
+    "Required HTTP 200 and complete answers, verified previous exchange, unchanged speaker, same source text and system instructions, exact submitted control text, one follow-up call and no browser action errors.",
+    "Totals measure the behavior of the controls and context transfer. They do not assert perfect semantic quality or cover every possible reader question."
+  ],
+  "startingQuestions": [
+    "What's the core argument?",
+    "What would a skeptic say?",
+    "How can I apply this in real life?",
+    "Which idea matters most?"
+  ],
+  "followUps": [
+    {
+      "label": "Go deeper",
+      "question": "Go deeper on your last point and explain why it matters."
+    },
+    {
+      "label": "Give me an example",
+      "question": "Give me a concrete real-world example of your last point."
+    },
+    {
+      "label": "What's the counterargument?",
+      "question": "What's the strongest counterargument to your last point?"
+    }
+  ],
+  "byTitle": [
+    {
+      "title": "Atomic Habits",
+      "type": "book",
+      "sourceHash": "9f8ef614914c0b31888f9294ce9e0bbcdcc24200b34f0594f50e42e208877b0f",
+      "pairs": 12,
+      "sectionChecks": 0
+    },
+    {
+      "title": "Brutal Realities of Building Iconic Businesses",
+      "type": "podcast",
+      "sourceHash": "1afaa9e13d5ac41a6d63d13c250ee233671bca853bb63dad2aa93f4886e63b46",
+      "pairs": 12,
+      "sectionChecks": 0
+    },
+    {
+      "title": "The Life of the Church",
+      "type": "video",
+      "sourceHash": "5f9ecc7c0d8d596d09573d0b2b046014bb59e01cb0609c7453137e97355efc92",
+      "pairs": 12,
+      "sectionChecks": 0
+    },
+    {
+      "title": "Ego Is the Enemy",
+      "type": "book",
+      "sourceHash": "0e42e53b486af4bfc4d2a7df867130a36963977a04f13d06bea294812b09dd8d",
+      "pairs": 12,
+      "sectionChecks": 0
+    },
+    {
+      "title": "Lessons on Risk, Bundling, and Reinvention from Business Leaders",
+      "type": "podcast",
+      "sourceHash": "c824f905498777ce1b19f5e742f4dace068da94275873bdfb225e2d1de88c89f",
+      "pairs": 12,
+      "sectionChecks": 0
+    },
+    {
+      "title": "Shocking Youth Message",
+      "type": "video",
+      "sourceHash": "950bab776cff9666643e5dcb8d2336d487ab95499833a1d6a74cea07a7c8dd89",
+      "pairs": 12,
+      "sectionChecks": 0
+    },
+    {
+      "title": "Thinking in Bets",
+      "type": "book",
+      "sourceHash": "7286f6146117fb68a236b106c42e930bdd75af2910240d51ee8885f2f41b9f50",
+      "pairs": 12,
+      "sectionChecks": 0
+    },
+    {
+      "title": "Friendship Without Scorekeeping, Creative Work, and Modern Life",
+      "type": "podcast",
+      "sourceHash": "ca237c83117353c75ba16ad360881cc503c345c256216888a727c824223d0183",
+      "pairs": 12,
+      "sectionChecks": 2
+    },
+    {
+      "title": "We Will Not Bow",
+      "type": "video",
+      "sourceHash": "5445f8d2a5c42f8085c0602ecff4db3c5f36456a2fdb628b1b6e5fc40eaab360",
+      "pairs": 12,
+      "sectionChecks": 0
+    }
+  ],
+  "results": {
+    "pairs": 108,
+    "turns": 216,
+    "chromium": 54,
+    "narrowWebKit": 54,
+    "signedInFixtures": 54,
+    "guestFixtures": 54,
+    "afterReload": 18,
+    "maxRequestsForGuestPair": 4,
+    "additionalSectionChecks": 2,
+    "counterarguments": 36,
+    "coreToCounterargument": 9,
+    "openerMs": {
+      "n": 108,
+      "median": 3947,
+      "p95": 5290,
+      "max": 6524
+    },
+    "followUpMs": {
+      "n": 108,
+      "median": 2733,
+      "p95": 3977,
+      "max": 4915
+    },
+    "usage": {
+      "requests": 326,
+      "inputTokens": 741206,
+      "cachedInputTokens": 724262,
+      "cacheWriteTokens": 15966,
+      "outputTokens": 45002,
+      "estimatedUSD": 0.03183717
+    }
+  },
+  "regression": "Deep Work returned an evidence refusal after its core argument before the change. With the change the counterargument challenged the availability of uninterrupted focus in responsive roles.",
+  "reviewNote": "The business leaders panel skeptic to counterargument reply stayed on bundling but developed the objection instead of clearly rebutting the skeptic. The direct core to counterargument path gave a substantive objection on each title.",
+  "fingerprints": {
+    "plan": "c2570a44889cc3630cefd2c363b15fd817d6590d0ac7a52b5c7963e98137b00f",
+    "sessionChecks": "eb80e5c1c9a9766f5edc1fb7ad89b8fe00c20dcf44f163a09325721aafdf139c",
+    "requestAndReplyTraces": "3044bcef1e12b78b09f7e3024b6a4e94bb7dbdd41390895008783f26427ee2eb",
+    "meteredProviderRecords": "88fc4fb1f60388c6f2d0a8ccd1b8c523470b023a8ea00e9122b15cdecf411bb2",
+    "browserTest": "2fc608bcac2ad5617a249a8d54fc35e4a83ad00b0946a1f31e4f058cf265827f",
+    "memoryTest": "d3da886ce22c19ab76e7829d33bf873efb48aef26859b7bd78e0cb9bb0e012eb",
+    "promptTest": "105f1f8e4922d675593d568552e4f5839875de22772a1293b6f2bdd561b79e3e"
+  }
+}

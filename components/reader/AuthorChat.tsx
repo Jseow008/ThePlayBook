@@ -2,6 +2,7 @@
 
 import { useRef, useEffect, useLayoutEffect, useState, useMemo, type CSSProperties, type FormEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
+import { authorTurnToken, FOLLOW_UP_ACTIONS, STARTER_PROMPTS } from "@/lib/author-chat-suggestions";
 import { useReliableChat as useChat } from "@/hooks/useReliableChat";
 import { DefaultChatTransport, generateId, type UIMessage } from "ai";
 import { useVerifiedChatSession, type ChatSessionVerification } from "@/hooks/useVerifiedChatSession";
@@ -43,28 +44,6 @@ interface AuthorChatProps {
 }
 
 const FALLBACK_CHAT_ERROR = "Something went wrong. Please try asking again.";
-
-const STARTER_PROMPTS = [
-    "What's the core argument?",
-    "What would a skeptic say?",
-    "How can I apply this in real life?",
-    "Which idea matters most?",
-] as const;
-
-const FOLLOW_UP_ACTIONS = [
-    {
-        label: "Go deeper",
-        prompt: "Go deeper on your last point and explain why it matters.",
-    },
-    {
-        label: "Give me an example",
-        prompt: "Give me a concrete real-world example of your last point.",
-    },
-    {
-        label: "What's the counterargument?",
-        prompt: "What's the strongest counterargument to your last point?",
-    },
-] as const;
 
 function getDisplayErrorMessage(error: unknown): string {
     if (!(error instanceof Error) || !error.message) {
@@ -278,6 +257,7 @@ function ReaderConversation({
             role: m.role,
             content: getMessageText(m),
             citations: getMessageCitations(m),
+            canContinue: Boolean(passage || authorTurnToken(m.metadata)),
             speaker: m.role === "assistant" ? getMessageSpeaker(m.metadata) : undefined,
         };
     });
@@ -455,7 +435,8 @@ function ReaderConversation({
                                 )}
 
                                 {displayMessages.map((m, index) => {
-                                    const showFollowUpActions = !blocked && !isStreaming && !error && m.role === "assistant" && m.id === latestAssistantMessageId;
+                                    const showFollowUpActions = !blocked && !isStreaming && !error && m.canContinue
+                                        && m.role === "assistant" && m.id === latestAssistantMessageId;
 
                                     return (
                                         <div key={m.id} className="space-y-3">

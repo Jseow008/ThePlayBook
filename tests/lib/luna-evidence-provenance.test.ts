@@ -19,7 +19,10 @@ const reviewedSources = new Map([
     // and explicit saved-exchange context. Live qualification remains deferred.
     // tests/api/author-chat.test.ts covers excerpt validation, owner and source
     // matching, private note exclusion and the ordinary author request path.
-    ["app/api/chat/author/route.ts", "dbe9d67060fd44fd90f63e68c7f954577455b2519daf9543f8af1a8f5b9fc829"],
+    // Local Author Chat review, 1 Jan. The selector checks whole-work starters
+    // and the writer can continue a verified turn. No new hosted qualification.
+    ["app/api/chat/author/route.ts", "903110937f032d7347a7258e6e4bed30fee11b7efd860d332d49b070273cf6aa"],
+    ["lib/server/author-evidence.ts", "b64e60a615b3a5eeccd1ef225870fa3807351ce58f722ece847da622c6dd6556"],
     // Phase 7.4 separates list and create rate limits only. No retrieval or indexing changes.
     // Require the original verified session before deleting all notes.
     // Phase 3 retains overlap, indexing and retrieval. Database quota, timing and error redaction reviewed.
@@ -33,7 +36,8 @@ const reviewedSources = new Map([
     // Phase 5 adds confirmation and session recovery. Same prompt text, scope, transport and request bodies.
     // Phase 6 focus and chat presentation only. Requests, retrieval and models are unchanged.
     // #464 compact viewport classes only. Passage starters, provider and request remain unchanged.
-    ["components/reader/AuthorChat.tsx", "c66cd622f78e2ff3dc6b7897838e523a45e536e6ec899c25cf228e28d0c1ad12"],
+    // 1 Jan local review. Only a completed full-work turn can offer continuation.
+    ["components/reader/AuthorChat.tsx", "547f3df6abb688f0bd4015c2f3375b807c37f4c46bfc0ec552a6e4d2517196f3"],
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
     // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
     // Account changes reset the player and activity timer. No AI request changes.
@@ -62,6 +66,17 @@ describe("Luna recorded decisions remain bound to evaluated requests and adapter
             if (current !== digest) changes.set(path, current);
         }
         expect(changes).toEqual(reviewedSources);
+    });
+    it("keeps the local Author Chat suggestion review separate from hosted qualification", () => {
+        const raw = read("docs/evidence/author-chat-suggestions-local-20270101.json");
+        expect(sha(raw)).toBe("fdd6e2cc0e865ffc4afcedc2127e048294b7116091d16769e1654ecc1f1a5746");
+        const local = JSON.parse(raw);
+        expect(local.hostedVerification).toBe(false);
+        expect(local.deployed).toBe(false);
+        for (const path of ["app/api/chat/author/route.ts", "components/reader/AuthorChat.tsx",
+            "lib/server/author-evidence.ts", "lib/author-chat-suggestions.ts", "lib/server/author-chat-memory.ts"]) {
+            expect(sha(read(path)), path).toBe(local.codeHashes[path]);
+        }
     });
     it("preserves every historical low-reasoning response without relabeling it as none", () => {
         const raw = read("docs/evidence/luna-low-quality-20261001.json");
