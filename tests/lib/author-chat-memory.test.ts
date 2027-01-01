@@ -3,6 +3,7 @@ import { authorDiscussion, authorTurnMemory } from "@/lib/server/author-chat-mem
 import { authorTurnToken, CORE_ARGUMENT, FOLLOW_UP_ACTIONS, STARTER_PROMPTS } from "@/lib/author-chat-suggestions";
 import { regressions } from "../../docs/evidence/author-chat-skeptic-local-20270102.json";
 import { cases as examples } from "../../docs/evidence/author-chat-examples-local-20270102.json";
+import videoObjection from "../../docs/evidence/author-chat-objection-local-20270102.json";
 
 const user = (content: string) => ({ role: "user" as const, content });
 const assistant = (content: string) => ({ role: "assistant" as const, content });
@@ -69,7 +70,7 @@ describe("Author Chat reply continuity", () => {
         return { scope, metadata, history, previous: authorTurnMemory(scope, history, metadata)?.previous };
     }
 
-    it.each(regressions)("preserves the verified objection from the $label ($title)",
+    it.each([...regressions, { label: "indirect objection", ...videoObjection }])("preserves the verified objection from the $label ($title)",
         ({ question, previousAnswer, writerExcerpt, followUp }) => {
             expect(question).toBe(skeptic.content);
             expect(followUp).toBe(action.content);
@@ -166,6 +167,35 @@ describe("Author Chat reply continuity", () => {
         expect(replay(answer).previous?.answer).toBe(concern);
         expect(replay(earlier + "\n\nThey might also ask how it scales. I disagree.").previous?.answer)
             .toBe(earlier + "\n\nThey might also ask how it scales.");
+    });
+
+    it("distinguishes the skeptic's position from the author's disputed claim", () => {
+        const position = "A skeptic might argue that colleagues can solve problems remotely without an office.";
+        const target = "A skeptic might also challenge my claim that colleagues need an office.";
+        const text = position + "\n\n" + target + " Those are fair objections.";
+        const { previous, history, metadata, scope } = replay(text);
+        expect(previous?.answer).toBe(position);
+        expect(replay(text, user("Go deeper")).previous?.answer).toBe(text);
+        const edited = assistant(text.replace("need", "prefer"));
+        expect(authorTurnMemory(scope, [history[0], edited, action], metadata)?.previous).toBeUndefined();
+    });
+
+    it("does not link topics using only common words", () => {
+        const text = "A skeptic would argue that their policy could cause delays.\n\n"
+            + "A skeptic might question my claim that their budget could stretch further.";
+        expect(replay(text).previous?.answer).toBe(text);
+    });
+
+    it.each([
+        "A skeptic might also challenge my claim about the cost of a subscription.",
+        "A skeptic might also question my claim that office furniture is affordable.",
+        "A skeptic might challenge my claim that colleagues need an office because travel is expensive.",
+        "A skeptic might challenge my claim that colleagues need an office. Travel costs time.",
+        "A skeptic might say that colleagues are happier outside the office.",
+    ])("retains new topics, reasons and independent positions (%s)", next => {
+        const position = "A skeptic might argue that colleagues can solve problems remotely without an office.";
+        const text = position + "\n\n" + next;
+        expect(replay(text).previous?.answer).toContain(next);
     });
 
     it.each(["They would", "They'd", "They’d"])("preserves a later objection introduced with %s", subject => {

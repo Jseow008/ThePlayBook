@@ -37,6 +37,35 @@ const narrator = /^(?:I|my|we|our|that|those|this|the (?:source|text|book|passag
 // A reply can be attributed to any person or work. It changes sides even
 // when the same paragraph continues and there is no first-person marker.
 const explicitReply = /\b(?:answer|response|reply|rebuttal|defen[cs]e)\s+(?:is|would be)\s+that\b/i;
+
+// "A skeptic would challenge my claim that ..." names the author's position.
+// If the skeptic just argued the same issue, retain their argument instead.
+// A new reason, topic or speaker needs the ordinary conversation context.
+function statedObjection(answer: string, excerpt: string) {
+    const paragraphs = excerpt.split(/\n\s*\n/);
+    if (paragraphs.length !== 2 || !answer.startsWith(excerpt)) return;
+    const [position, target] = paragraphs;
+    const lead = objection.exec(target)?.[0];
+    if (!lead || !/\b(?:challenge|question)$/i.test(lead)) return;
+    const claim = target.slice(lead.length).trim();
+    if (!/^(?:my|our)\s/i.test(claim) || /[.!?]\s|\b(?:because|since|but|yet|instead)\b/i.test(claim)) return;
+
+    const terms = (text: string) => new Set((text.toLowerCase().match(/[\p{L}]{5,}/gu) ?? [])
+        .filter(word => !/^(?:about|claim|could|might|other|should|their|there|these|those|where|which|would)$/u.test(word)));
+    const reasons: string[] = [];
+    for (const { segment } of sentences.segment(position)) {
+        const speaker = objection.exec(segment.trim());
+        if (!speaker || (speaker[1] && !reasons.length) || !/\b(?:say|argue|contend)$/i.test(speaker[0])) return;
+        reasons.push(segment.trim().slice(speaker[0].length));
+    }
+    const words = terms(reasons.join(" "));
+    const shared = (text: string) => [...terms(text)].filter(term => words.has(term)).length;
+    // Require overlap in the disputed claim itself and a second shared term
+    // in its paragraph, which may also describe the scope of the dispute.
+    const topic = answer.slice(excerpt.length - claim.length).split(/\n\s*\n/, 1)[0];
+    if (shared(claim) > 0 && shared(topic) >= 2) return position;
+}
+
 function discussionExcerpt(question: string, answer: string, followUp: string) {
     if (controlText(question) !== skepticQuestion || !counterargument.has(controlText(followUp))) return answer;
     let start = 0;
@@ -61,7 +90,9 @@ function discussionExcerpt(question: string, answer: string, followUp: string) {
             canIncludeReason = false;
         }
     }
-    return end ? answer.slice(start, end).trim() : answer;
+    if (!end) return answer;
+    const excerpt = answer.slice(start, end).trim();
+    return statedObjection(answer, excerpt) ?? excerpt;
 }
 
 // A bare application of the previous point is an operation on it. An

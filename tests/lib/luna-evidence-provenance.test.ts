@@ -89,11 +89,19 @@ describe("Luna recorded decisions remain bound to evaluated requests and adapter
             deployed: false, productionWrites: false, model: local.model, reasoningEffort: local.reasoningEffort });
         const focused = ["app/api/chat/author/route.ts", "lib/server/author-chat-memory.ts"];
         expect(Object.keys(focus.codeHashes).sort()).toEqual(focused);
+        const objection = read("docs/evidence/author-chat-objection-local-20270102.json");
+        expect(sha(objection)).toBe("9eb0ee6345086455f1e1de73a40bae9ba4837df2ae2a7b512839ca5c6bc10d80");
+        const stance = JSON.parse(objection);
+        const memory = "lib/server/author-chat-memory.ts";
+        expect(stance).toMatchObject({ priorLocalReviewSha256: sha(examples), previousMemoryHash: focus.codeHashes[memory],
+            hostedVerification: false, deployed: false, productionWrites: false,
+            model: local.model, reasoningEffort: local.reasoningEffort });
         for (const [path, digest] of Object.entries(local.codeHashes)) {
             if (revised.includes(path)) expect(revision.previousHashes[path], path).toBe(digest);
             const before = revised.includes(path) ? revision.codeHashes[path] : digest;
             if (focused.includes(path)) expect(focus.previousHashes[path], path).toBe(before);
-            expect(sha(read(path)), path).toBe(focused.includes(path) ? focus.codeHashes[path] : before);
+            const reviewed = focused.includes(path) ? focus.codeHashes[path] : before;
+            expect(sha(read(path)), path).toBe(path === memory ? stance.memoryHash : reviewed);
         }
     });
     it("preserves every historical low-reasoning response without relabeling it as none", () => {
