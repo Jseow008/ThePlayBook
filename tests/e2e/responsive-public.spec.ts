@@ -262,11 +262,41 @@ test.describe('responsive public routes', () => {
 
         await expectFocusedInputVisibleAfterKeyboard(page, authorChatInput);
         await expectNoDocumentHorizontalScroll(page);
+        if (viewport?.width === 844 && viewport.height === 390) {
+            const question = Array(9).fill('Practice question').join('\n');
+            await authorChatInput.fill(question);
+            for (const height of [390, 320, 230]) {
+                await page.setViewportSize({ width: 844, height });
+                await expect(authorChatInput).toHaveValue(question);
+                await expect(authorChatInput).toBeInViewport({ ratio: 1 });
+                await expect(sendMessageButton).toBeInViewport({ ratio: 1 });
+            }
+            await authorChatInput.clear();
+            await page.setViewportSize(viewport);
+        }
         await closeChatButton.click();
         await expect(authorChat).toHaveCount(0);
         await expect(discussButton).toBeFocused();
         expect(await page.evaluate(() => document.body.style.position)).not.toBe('fixed');
         expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollYBeforeChat)).toBeLessThanOrEqual(4);
+
+        if (viewport?.width === 844 && viewport.height === 390) {
+            await page.setViewportSize({ width: 568, height: 320 });
+            const last = page.locator('[data-reader-segment-id] button[aria-expanded]').last();
+            if (await last.getAttribute('aria-expanded') !== 'true') await last.click();
+            await page.getByRole('button', { name: 'Finish Reading', exact: true }).click();
+            await page.getByRole('button', { name: 'Capture a reflection' }).click();
+            const dialog = page.getByRole('dialog', { name: 'Take a moment to reflect' });
+            const field = dialog.getByRole('textbox');
+            await expect.poll(() => field.evaluate(element => {
+                const box = element.getBoundingClientRect();
+                const clip = element.parentElement!.getBoundingClientRect();
+                return Math.min(box.bottom, clip.bottom, innerHeight) - Math.max(box.top, clip.top, 0);
+            })).toBeGreaterThanOrEqual(72);
+            const close = dialog.getByRole('button', { name: 'Close reflection' });
+            expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+            await close.click();
+        }
 
         guard.assertNoCriticalErrors();
     });

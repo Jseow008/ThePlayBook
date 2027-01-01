@@ -1,5 +1,6 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import {
+    expectLocatorCenterNotCovered,
     expectMobileChromeDoesNotCoverTarget,
     expectMobileHeaderVisibilityAtScrollPositions,
     expectResponsiveRouteHealth,
@@ -64,6 +65,31 @@ test.describe('responsive authenticated routes', () => {
             guard.assertNoCriticalErrors();
         });
     }
+
+    test('landscape questions keep Send and a multiline draft above the keyboard', async ({ page, reader }, info) => {
+        test.skip(info.project.name !== 'mobile-landscape', 'Landscape keyboard regression');
+        for (const [path, label] of [['/ask', 'Send message'], ['/ask?scope=notes', 'Send notes question']]) {
+            await page.setViewportSize({ width: 844, height: 390 });
+            await reader.open(path);
+            const input = page.getByRole('textbox');
+            const send = page.getByRole('button', { name: label, exact: true });
+            for (const lines of [2, 9]) {
+                const question = Array(lines).fill('Keep my question').join('\n');
+                await input.fill(question);
+                for (const height of [390, 320, 230]) {
+                    await page.setViewportSize({ width: 844, height });
+                    await expect(input).toHaveValue(question);
+                    for (const control of [input, send]) {
+                        await expect(control).toBeInViewport({ ratio: 1 });
+                        await expectLocatorCenterNotCovered(control);
+                    }
+                    const box = await send.boundingBox();
+                    expect(box?.width).toBeGreaterThanOrEqual(44);
+                    expect(box?.height).toBeGreaterThanOrEqual(44);
+                }
+            }
+        }
+    });
 
     test('/library/my-list keeps empty-state CTA reachable', async ({ page, reader }) => {
         const guard = installResponsiveErrorGuard(page);

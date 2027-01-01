@@ -182,6 +182,29 @@ describe("app navigation", () => {
         expect(screen.getByRole(role, { name: "Library, 2 items" })).toHaveTextContent("2");
     });
 
+    it("ignores synthetic hover on a touch tablet but still expands for keyboard focus", () => {
+        vi.useFakeTimers();
+        vi.stubGlobal("matchMedia", (query: string) => ({
+            media: query, matches: query.includes("hover: none"),
+        } as MediaQueryList));
+        try {
+            pathnameState.value = "/read/example";
+            render(<NetfluxSidebar />);
+            const sidebar = screen.getByRole("complementary");
+            fireEvent.mouseEnter(sidebar);
+            act(() => vi.advanceTimersByTime(400));
+            expect(sidebar).toHaveClass("w-16");
+            const link = screen.getByRole("link", { name: "Browse Netflux" });
+            fireEvent.focus(link);
+            expect(sidebar).toHaveClass("w-56");
+            fireEvent.blur(link);
+            expect(sidebar).toHaveClass("w-16");
+        } finally {
+            vi.unstubAllGlobals();
+            vi.useRealTimers();
+        }
+    });
+
     it("adds an Ask section to the desktop sidebar with global and notes entry points", async () => {
         pathnameState.value = "/ask";
         vi.useFakeTimers();

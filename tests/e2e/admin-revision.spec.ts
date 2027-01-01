@@ -53,6 +53,14 @@ test('admin can edit twice, review the saved draft and explicitly publish while 
         const save = page.getByRole('button', { name: 'Save and review updated version', exact: true });
         let stamp = (await item(draft)).updated_at;
         await expect(editor).toHaveValue('Original');
+        const otherTab = await context.newPage();
+        await otherTab.goto(`/admin/content/${draft}/edit`);
+        const otherEditor = otherTab.getByLabel('Big Idea', { exact: true });
+        await expect(otherEditor).toHaveValue('Original');
+        await otherEditor.click();
+        await otherEditor.press('ControlOrMeta+a');
+        await otherTab.keyboard.insertText('Unpublished change from another tab');
+        await expect(otherEditor).toHaveValue('Unpublished change from another tab');
         for (const idea of ['First saved idea', 'Final reviewed idea']) {
             await editor.click();
             await editor.press('ControlOrMeta+a');
@@ -73,6 +81,18 @@ test('admin can edit twice, review the saved draft and explicitly publish while 
             expect(row).toMatchObject({ status: 'draft', quick_mode_json: { big_idea: idea } });
             await expect(publish).toBeEnabled({ timeout: 15000 });
         }
+        const conflict = otherTab.waitForResponse(r => r.request().method() === 'PUT' && r.url().endsWith('/api/admin/content/' + draft));
+        await otherTab.getByRole('button', { name: 'Save as Draft' }).click();
+        expect((await conflict).status()).toBe(409);
+        const warning = otherTab.getByRole('alert').filter({ hasText: 'edits are still in this tab' });
+        await expect(warning).toBeFocused();
+        await expect(warning).toBeInViewport();
+        await expect(otherTab.getByRole('button', { name: 'Copy edits' })).toBeInViewport();
+        await expect(otherEditor).toHaveValue('Unpublished change from another tab');
+        await expect(otherTab.getByRole('button', { name: 'Save and review updated version' })).toBeDisabled();
+        await expect(otherTab.getByRole('button', { name: 'Publish updated version' })).toHaveCount(0);
+        await otherTab.close();
+        await page.bringToFront();
         expect(await item(id)).toMatchObject({ deleted_at: null, status: 'verified', quick_mode_json: { big_idea: 'Original' } });
         const published = page.waitForResponse(r => r.request().method() === 'POST' && r.url().endsWith('/api/admin/content/' + id + '/replacement'));
         await publish.click();

@@ -6,6 +6,7 @@ import { Lightbulb, Loader2, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { getStorageScope } from "@/lib/local-user-storage";
+import { useVisualViewportGeometry } from "@/hooks/useVisualViewportGeometry";
 import { useOverlayInteractions } from "@/hooks/useOverlayInteractions";
 import type { ReaderTheme } from "@/hooks/useReaderSettings";
 import {
@@ -67,6 +68,8 @@ function OpenReflectionComposer({
     onClose,
     onSaved,
 }: ReflectionComposerProps & { draftKey: string; guestKey: string; ownerId: string | null }) {
+    const viewport = useVisualViewportGeometry();
+    const compact = viewport.height !== null && viewport.height <= 420;
     const dialogRef = useRef<HTMLDivElement | null>(null);
     const textareaRef = useRef<HTMLTextAreaElement | null>(null);
     const [edit, setEdit] = useState<string | null>(null);
@@ -236,8 +239,12 @@ function OpenReflectionComposer({
                 role="dialog"
                 aria-modal="true"
                 aria-labelledby="reflection-composer-title"
+                style={viewport.height === null ? undefined : {
+                    bottom: viewport.bottomInset, maxHeight: viewport.height, top: compact ? "auto" : undefined,
+                }}
                 tabIndex={-1}
                 className={cn(
+                    compact && "reflection-compact",
                     "fixed inset-x-0 bottom-0 flex max-h-[100dvh] justify-center sm:inset-0 sm:items-center sm:px-4",
                     OVERLAY_LAYER_CLASS.panel
                 )}
@@ -248,8 +255,8 @@ function OpenReflectionComposer({
                         "relative flex max-h-[88dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-[1.75rem] border border-white/10 bg-background/96 shadow-[0_-20px_60px_-28px_rgba(0,0,0,0.9)] backdrop-blur-xl sm:max-h-[80dvh] sm:rounded-[1.75rem]"
                     )}
                 >
-                    <div className="mx-auto mt-3 h-1.5 w-12 rounded-full bg-white/14 sm:hidden" />
-                    <div className="flex shrink-0 items-start justify-between gap-4 border-b reader-divider border-white/8 px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
+                    <div className="reflection-handle mx-auto mt-3 h-1.5 w-12 rounded-full bg-white/14 sm:hidden" />
+                    <div className="reflection-header flex shrink-0 items-start justify-between gap-4 border-b reader-divider border-white/8 px-5 pb-4 pt-4 sm:px-6 sm:pt-5">
                         <div className="min-w-0">
                             <div className="flex items-center gap-2 text-primary">
                                 <Lightbulb className="size-4" aria-hidden="true" />
@@ -264,14 +271,14 @@ function OpenReflectionComposer({
                             type="button"
                             onClick={closeWithDraft}
                             disabled={saveReflection.isPending}
-                            className="rounded-full p-2 text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
+                            className="flex size-11 shrink-0 items-center justify-center rounded-full p-2 text-muted-foreground transition-colors hover:bg-card/60 hover:text-foreground focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50"
                             aria-label="Close reflection"
                         >
                             <X className="size-4" />
                         </button>
                     </div>
 
-                    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+                    <div className="reflection-body min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
                         <p id="reflection-composer-prompt" className="text-base font-medium leading-7 text-foreground">{REFLECTION_PROMPT}</p>
                         <textarea
                             ref={textareaRef}
@@ -310,7 +317,7 @@ function OpenReflectionComposer({
                         )}
                     </div>
 
-                    <div className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t reader-divider border-white/8 bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
+                    <div className="reflection-footer grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-t reader-divider border-white/8 bg-background/92 px-5 py-4 safe-area-pb-md sm:px-6 sm:pb-4">
                         <div className="flex flex-wrap items-center gap-2">
                             {existingReflection ? (
                                 <button

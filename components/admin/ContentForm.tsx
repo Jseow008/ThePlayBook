@@ -8,6 +8,7 @@
 
 import { summaryReadingSeconds } from "@/lib/summary-reading-time";
 import { useState, useMemo, useRef, useSyncExternalStore } from "react";
+import { RevisionConflict } from "./content-form/RevisionConflict";
 import { ContentVersionActions } from "@/components/admin/ContentVersionActions";
 import { useRouter } from "next/navigation";
 import {
@@ -187,7 +188,8 @@ export function ContentForm({
     const pendingUploads = useRef(new Set<UploadZone>());
     const uploading = isUploading || isUploadingHero || isUploadingAudio;
     const uploadFailed = Object.values(uploadErrors).some(Boolean);
-    const cannotSave = isSubmitting || publishing || uploading || uploadFailed || !formData.title;
+    const [conflictId, setConflictId] = useState<string>();
+    const cannotSave = Boolean(conflictId) || isSubmitting || publishing || uploading || uploadFailed || !formData.title;
     const [activeDropZone, setActiveDropZone] = useState<UploadZone | null>(null);
     const [persistedAudioUrl, setPersistedAudioUrl] = useState(() => initialData?.audio_url?.trim() ?? "");
 
@@ -649,7 +651,10 @@ export function ContentForm({
                 router.refresh();
                 navigating = true;
             } else {
-                if (data.error?.details && Array.isArray(data.error.details)) {
+                if (response.status === 409 && isEditing && formData.id &&
+                    (data.error?.details?.reason === "revision_conflict" || data.error?.details?.draftId)) {
+                    setConflictId(data.error.details.draftId || formData.id);
+                } else if (data.error?.details && Array.isArray(data.error.details)) {
                     const errors: Record<string, string> = {};
                     data.error.details.forEach((err: { path: string[]; message: string }) => {
                         const fieldName = err.path.join('.');
@@ -1346,12 +1351,15 @@ export function ContentForm({
             {reviewNotice && <p role="status" className="text-sm text-zinc-700">{reviewNotice}</p>}
             {uploading && <p role="status" className="text-sm text-zinc-700">Wait for uploads to finish before saving.</p>}
             {uploadFailed && <p className="text-sm text-red-600">Resolve the failed upload before saving.</p>}
+            {conflictId && <RevisionConflict latestId={conflictId} edits={formData} />}
             {/* Actions */}
             <div className="flex flex-wrap items-center justify-end gap-3">
                 <button
                     type="button"
                     disabled={isSubmitting || publishing}
-                    onClick={() => router.push(safeReturnTo)}
+                    onClick={() => {
+                        if (!conflictId || window.confirm("Discard your unsaved edits and leave this page?")) router.push(safeReturnTo);
+                    }}
                     className="px-4 py-2 text-zinc-600 hover:text-zinc-900 font-medium transition-colors"
                 >
                     Cancel

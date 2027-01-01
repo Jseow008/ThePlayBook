@@ -86,6 +86,7 @@ describe("AuthorChat", () => {
         render(chat(0, 1));
         expect(input()).toHaveValue("How do I apply this?");
         vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
+        expect(screen.getByRole("button", { name: "New chat" })).toHaveClass("touch-target-44");
         fireEvent.click(screen.getByRole("button", { name: "New chat" }));
         expect(input()).toHaveValue("How do I apply this?");
         fireEvent.click(screen.getByRole("button", { name: "New chat" }));
@@ -227,6 +228,17 @@ describe("AuthorChat", () => {
                 top: "12px",
             });
         });
+    });
+
+    it("compacts the full Author composer when a keyboard leaves a short viewport", async () => {
+        vi.stubGlobal("innerHeight", 390);
+        vi.stubGlobal("visualViewport", {
+            height: 230, offsetTop: 0, scale: 1,
+            addEventListener: vi.fn(), removeEventListener: vi.fn(),
+        });
+        render(<AuthorChat {...defaultProps} />);
+        await waitFor(() => expect(screen.getByTestId("author-chat-dialog"))
+            .toHaveClass("reader-compact-chat", "reader-short-chat"));
     });
 
     it("allows a saved reply preview to grow past the starter panel until dismissed", async () => {

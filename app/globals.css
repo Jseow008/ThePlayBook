@@ -1101,6 +1101,94 @@ mark[data-highlight-spotlight="true"] {
   bottom: max(0.75rem, var(--safe-area-bottom));
 }
 
+/* Measure the visible chat area even when a keyboard leaves the layout viewport unchanged. */
+.ask-page {
+  container: ask / size;
+}
+
+@container ask (max-height: 32rem) {
+  .ask-page > header,
+  .ask-transcript {
+    padding-block: 0.25rem;
+  }
+
+  .ask-body {
+    padding-block: 0.25rem max(0.25rem, var(--safe-area-bottom));
+  }
+
+  .ask-footer {
+    padding-block: 0.25rem 0;
+  }
+
+  .ask-composer {
+    padding: 0.25rem 0.5rem;
+  }
+
+  .ask-extras {
+    max-height: 3rem;
+    overflow-y: auto;
+  }
+
+  .ask-extras > div {
+    margin-bottom: 0;
+  }
+
+  .ask-composer textarea {
+    min-height: 3.25rem;
+    max-height: 6rem;
+    padding-block: 0.5rem;
+  }
+
+  /* A changed scope is also shown beside the input. */
+  .ask-scope-banner,
+  .ask-hint {
+    display: none;
+  }
+}
+
+@container ask (max-height: 22rem) {
+  /* Avoid clipping the last fraction of a line in WebKit at compact heights. */
+  .ask-composer textarea {
+    max-height: 3.5rem;
+  }
+
+  .ask-extras > div:not(:has(button, [role])) {
+    display: none;
+  }
+
+  .ask-composer form > div {
+    margin-bottom: 0.25rem;
+  }
+}
+
+.reflection-compact {
+  height: 100dvh;
+
+  > div {
+    max-height: 100%;
+  }
+
+  .reflection-handle,
+  .reflection-header > div > :not(h2) {
+    display: none;
+  }
+
+  .reflection-header,
+  .reflection-body,
+  .reflection-footer {
+    padding-block: 0.25rem;
+  }
+
+  .reflection-footer {
+    padding-bottom: max(0.25rem, var(--safe-area-bottom));
+  }
+
+  textarea {
+    margin-top: 0.25rem;
+    min-height: 5rem;
+  }
+}
+
 /* Keyboard changes can shrink the visual viewport without resizing the page. */
 .reader-compact-chat {
   .author-chat-header {

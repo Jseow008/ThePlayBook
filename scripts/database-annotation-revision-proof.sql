@@ -95,7 +95,7 @@ BEGIN
     BEGIN
         PERFORM public.admin_save_content_revision(original,'{"quick_mode_json":{"hook":"Conflicting work","big_idea":"Idea","key_takeaways":["One"]}}',NULL,NULL);
         RAISE EXCEPTION 'existing draft overwritten';
-    EXCEPTION WHEN SQLSTATE '40001' THEN NULL; END;
+    EXCEPTION WHEN SQLSTATE 'PT409' THEN NULL; END;
     ASSERT (SELECT quick_mode_json->>'hook'='Linked rewrite' FROM public.content_item WHERE id=target),'existing draft text changed';
     -- Explicit creation must work under the actual service-role privileges.
     SET LOCAL ROLE service_role;

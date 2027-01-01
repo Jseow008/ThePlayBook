@@ -1,3 +1,29 @@
+## 2027-01-01 | PR #464 revision response migration
+
+Same worktree and branch. Applied the function-only correction once after disposable verification of `be67affe`. Renamed the tested migration to match its recorded version `20270101121718`. SQL is unchanged. The compact Ask and tablet audio probes passed after using whole-pixel heights and a longer synthetic article. The extra WebKit account-switch check observed background requests on one tablet. Disable automatic filter prefetch for URLs containing a search term. Confirm the six two-account checks on the final tree. Do not replay. Rerun the final checks, inspect scope, squash and verify deployment. Record results in the PR.
+
+## 2027-01-01 | PR #464 device rehearsal
+
+Same release worktree and branch. On `f5794caa` lint, typecheck, security and 15 read-only preview checks passed. Both disposable runs found an Admin save timeout followed by pool exhaustion, a clipped nine-line Author draft at 230px and a tablet fixture that left the full player onscreen. The first three compiled signed-in journeys passed. WebKit needs secure loopback transport for Auth and PostgREST.
+
+The original plan assumed no migration. The [Supabase retry issue](https://supabase.com/kb/troubleshooting/high-cpu-and-infinite-transaction-retries-when-using-custom-error-codes-in-rpc-functions-77326b) requires a function-only correction. Change the three explicit save conflicts from 40001 to PT409. Keep signature, grants, row and advisory locks and exact save receipts. Preserve client compatibility with both codes. The live function body matches migration 20261227144527. Recover the prior definition from that migration if necessary. Extend the compact composer to Author chat and the landscape test to nine lines. Local lint, types, 84 focused tests and 135 unique migration versions passed.
+
+Before promotion, repeat database and browser checks including real conflicts, verify the exact migration and compare history, permissions and definition after application. Record the assigned version, final tree, production verification and limitations in the PR. Use the approved one-time hosted branch exception. No production fixtures.
+
+## 2027-01-01 | PR #464 security check
+
+Same worktree and branch. First candidate `c93c1e3e` matched tree `1a20ed88` and GitHub scope. The [production dependency audit](https://github.com/Jseow008/ThePlayBook/actions/runs/53131060534) blocked four ws advisories. Update only the two transitive lockfile entries to 8.23.4 and 7.5.16, keeping audit policy unchanged. Re-run checks on the final candidate. Production preflight matched 134 migration versions and recorded SQL, and five read-only permission checks passed.
+
+The initial local Node 24 suite had 3,358 passes, 329 skips and 11 failures. The two audio tests passed using system FFmpeg, which was missing from the cached modules. Recheck the multipart upload suite and the Landing timing failure under CI Node 22 without increasing timeouts. Verify both engines, signed-in P1 and the preview before promotion. Record results in the PR.
+
+## 2027-01-01 | Device review follow-up for Phases 1 to 5
+
+Worktree `release`, branch `codex/device-review-rectification`. The GitHub connector supplied main `c9330c28` (#463). The local archive plus the 35 main patches reproduced tree `f62eb7f9` after direct Git TLS failed. Publish against the verified GitHub parent and match the entire application tree. Phase 6 already named the mobile Admin controls and expanded the Reader New chat touch area.
+
+Reset pending and settled Search intent when the confirmed reader changes. Keep unsaved Admin edits in the original tab, guard reload, support manual copying and open the latest revision separately. Distinguish revision conflicts in the existing 409 response. Keep sending and reflection controls visible on short screens and ignore synthetic sidebar hover on touch tablets. No schema, write semantics, dependencies, AI providers, indexing or retrieval changes.
+
+Seven new assertions failed on the previous tree. Isolated a shared pointer mock and pending filter state in the tests. The focused reruns passed, including all 48 Search and navigation cases. Lint, types, 34 capacity tests and 134 unique migrations passed. Next verify full CI, the compiled P1 journeys, both browser engines, preview and production. Record final commits and outcomes in the PR. The owner approved the hosted Supabase branch exception for this release only. Use disposable services and offline embeddings. No production fixtures, paid branch or metered provider calls. Rollback by reverting the application squash.
+
 ## 2026-12-28 | Phase 6 compact layout follow-up
 
 Same worktree and branch, PR #463. The [first candidate rehearsal](https://github.com/Jseow008/ThePlayBook/actions/runs/52205071941) passed all three P1 journeys, simulated retries, passage focus return and the 320 × 460 composer checks. Its 36 scans found a remaining 4.39:1 Admin contrast ratio, a scrollable tour panel without a keyboard stop and motion outside the app shell. The application did not request a snapshot during initial hydration. The explicit availability probe returned 429 and mobile Library sync observed a separate 429.

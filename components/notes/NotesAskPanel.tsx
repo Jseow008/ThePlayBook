@@ -552,14 +552,14 @@ function VerifiedNotesAskPanel({
             <section className="flex h-full min-h-0 flex-1 flex-col">
                 <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-border/50 bg-card/35 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur-sm">
                     {hasScopeChanged && (
-                        <div className="border-b app-divider px-4 pt-4 sm:px-6">
+                        <div className="ask-scope-banner border-b app-divider px-4 pt-4 sm:px-6">
                             <div className="mx-auto w-full max-w-4xl pb-4">
                                 <ScopeChangedBanner onSync={() => syncToCurrentScope()} compact disabled={Boolean(notesFiltersScope && !currentNotesScope.scope)} />
                             </div>
                         </div>
                     )}
 
-                    <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-7">
+                    <div className="ask-transcript mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-7">
                         {responseStatus}
                         <div ref={messagesContainerRef} role="region" aria-label="Notes conversation" tabIndex={0} className="min-h-0 flex-1 overflow-y-auto pr-1 [overflow-anchor:none]">
                             <div className="space-y-5 pb-2">
@@ -702,31 +702,33 @@ function VerifiedNotesAskPanel({
                     </div>
                 </div>
 
-                <div className="flex-shrink-0 bg-gradient-to-b from-transparent via-background/90 to-background/95 px-0 pt-4 safe-area-pb-lg sm:px-0">
-                    <div className="mx-auto w-full max-w-4xl rounded-[24px] border border-border/45 bg-card/30 px-3 pt-3 pb-2 shadow-[0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-sm">
-                        {hasScopeChanged && (
-                            <div className="mb-3">
-                                <ScopeChangedBanner onSync={() => syncToCurrentScope()} compact disabled={Boolean(notesFiltersScope && !currentNotesScope.scope)} />
-                            </div>
-                        )}
+                <div className="ask-footer flex-shrink-0 bg-gradient-to-b from-transparent via-background/90 to-background/95 px-0 pt-4 safe-area-pb-lg sm:px-0">
+                    <div className="ask-composer mx-auto w-full max-w-4xl rounded-[24px] border border-border/45 bg-card/30 px-3 pt-3 pb-2 shadow-[0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-sm">
+                        <div className="ask-extras">
+                            {hasScopeChanged && (
+                                <div className="mb-3">
+                                    <ScopeChangedBanner onSync={() => syncToCurrentScope()} compact disabled={Boolean(notesFiltersScope && !currentNotesScope.scope)} />
+                                </div>
+                            )}
 
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[0.68rem] font-medium text-foreground/88">
-                                    {notesLabel}
-                                </span>
+                            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[0.68rem] font-medium text-foreground/88">
+                                        {notesLabel}
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    {exportButton}
+                                    <span className="hidden text-[0.65rem] text-muted-foreground sm:inline">
+                                        Enter to send · Shift+Enter for newline
+                                    </span>
+                                </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                                {exportButton}
-                                <span className="hidden text-[0.65rem] text-muted-foreground sm:inline">
-                                    Enter to send · Shift+Enter for newline
-                                </span>
-                            </div>
+
+                            {!sessionReady && <div className="mb-2"><ChatSessionStatus state={verificationState} onRetry={retryVerification} /></div>}
+                            {sessionReady && activeScope.scope && !isStreaming && <InsightFollowUp ownerKey={ownerKey}
+                                source={{ kind: "notes", scope: activeScope.scope, summary: activeScope.summary }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
                         </div>
-
-                        {!sessionReady && <div className="mb-2"><ChatSessionStatus state={verificationState} onRetry={retryVerification} /></div>}
-                        {sessionReady && activeScope.scope && !isStreaming && <InsightFollowUp ownerKey={ownerKey}
-                            source={{ kind: "notes", scope: activeScope.scope, summary: activeScope.summary }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
                         <form
                             onSubmit={onSubmit}
                             className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"
@@ -751,7 +753,7 @@ function VerifiedNotesAskPanel({
                                 <button
                                     type="submit"
                                     disabled={!sessionReady || !input.trim() || isStreaming || !activeScope.scope}
-                                    className="app-focus touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                    className="app-focus flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                     aria-label="Send notes question"
                                 >
                                     {isStreaming ? (
@@ -763,7 +765,7 @@ function VerifiedNotesAskPanel({
                             </div>
                         </form>
                         {draftRecoveryMessage}
-                        <p className="mt-2 text-center text-xs text-muted-foreground">
+                        <p className="ask-hint mt-2 text-center text-xs text-muted-foreground">
                             { "Notes-scoped assistant · Grounded only in the notes currently in scope."}
                         </p>
                     </div>
@@ -1119,7 +1121,7 @@ function VerifiedNotesAskPanel({
                         <button
                             type="submit"
                             disabled={!sessionReady || !input.trim() || isStreaming || !activeScope.scope}
-                            className="app-focus touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="app-focus flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label="Send notes question"
                         >
                             {isStreaming ? (

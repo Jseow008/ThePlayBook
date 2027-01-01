@@ -1,7 +1,8 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SearchFilterLink } from "@/components/ui/SearchFilterLink";
 import { SearchInput } from "@/components/ui/SearchInput";
-import { beginSearchJourney } from "@/lib/search-journey-measurement";
+import { beginSearchJourney, resetSearchIdentity } from "@/lib/search-journey-measurement";
 
 const { routerPushMock, routerReplaceMock } = vi.hoisted(() => ({
     routerPushMock: vi.fn(),
@@ -10,6 +11,12 @@ const { routerPushMock, routerReplaceMock } = vi.hoisted(() => ({
 
 const identity = vi.hoisted(() => ({ user: null as { id: string } | null | undefined }));
 vi.mock("@/hooks/useAuthUser", () => ({ useAuthUser: () => identity.user }));
+
+vi.mock("next/link", () => ({
+    default: ({ href, prefetch, children }: { href: string; prefetch?: boolean; children: React.ReactNode }) =>
+        <a href={href} data-prefetch={String(prefetch)}>{children}</a>,
+    useLinkStatus: () => ({ pending: false }),
+}));
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({
@@ -21,9 +28,22 @@ vi.mock("next/navigation", () => ({
 describe("SearchInput", () => {
     beforeEach(() => {
         vi.clearAllMocks();
+        resetSearchIdentity();
         identity.user = null;
         vi.useRealTimers();
         window.history.replaceState(null, "", "/");
+    });
+
+    it("does not prefetch filter links carrying a reader's search term", () => {
+        const link = (href: string) => <SearchFilterLink href={href} filterParam="type">Books</SearchFilterLink>;
+        const view = render(link("/search?type=book"));
+        const books = screen.getByRole("link", { name: "Books" });
+        expect(books).toHaveAttribute("data-prefetch", "undefined");
+        for (const href of ["/search?q=Previous&type=book", "/search?inside=1&q=Previous"]) {
+            view.rerender(link(href));
+            expect(books).toHaveAttribute("data-prefetch", "false");
+            expect(books).toHaveAttribute("href", href);
+        }
     });
 
     it("isolates an open dropdown across unresolved, guest and account changes", () => {
@@ -48,6 +68,67 @@ describe("SearchInput", () => {
         expect(screen.getByText("guest term")).toBeVisible();
         expect(screen.queryByText("private term")).toBeNull();
         expect(localStorage.getItem).not.toHaveBeenCalledWith("netflux_recent_searches");
+    });
+
+    it.each(["switch", "sign out", "sign in"])("drops the draft and pending navigation on %s", change => {
+        vi.useFakeTimers();
+        identity.user = change === "sign in" ? null : { id: "a" };
+        window.history.replaceState(null, "", "/search");
+        const view = render(<SearchInput inside={false} />);
+        const field = screen.getByRole("searchbox");
+        fireEvent.focus(field);
+        fireEvent.change(field, { target: { value: "Old account" } });
+        act(() => vi.advanceTimersByTime(500));
+        identity.user = change === "sign out" ? null : { id: "b" };
+        view.rerender(<SearchInput inside={false} />);
+        expect(field).toHaveValue("");
+        act(() => vi.advanceTimersByTime(800));
+        expect(routerReplaceMock).not.toHaveBeenCalled();
+        fireEvent.submit(field.closest("form")!);
+        expect(localStorage.setItem).not.toHaveBeenCalled();
+        expect(routerPushMock).toHaveBeenLastCalledWith("/search");
+        fireEvent.click(screen.getByRole("checkbox"));
+        expect(routerPushMock).toHaveBeenLastCalledWith("/search?inside=1", { scroll: false });
+    });
+
+    it("discards settled and in-flight queries and ignores a late route on account replacement", () => {
+        vi.useFakeTimers();
+        identity.user = { id: "a" };
+        window.history.replaceState(null, "", "/search?q=Settled");
+        const view = render(<SearchInput initialQuery="Settled" inside={false} />);
+        const field = screen.getByRole("searchbox");
+        fireEvent.change(field, { target: { value: "Pending" } });
+        act(() => vi.advanceTimersByTime(650));
+        expect(routerReplaceMock).toHaveBeenCalledWith("/search?q=Pending");
+        identity.user = undefined;
+        view.rerender(<SearchInput initialQuery="Settled" inside={false} />);
+        identity.user = { id: "b" };
+        view.rerender(<SearchInput initialQuery="Settled" inside={false} />);
+        expect(routerReplaceMock).toHaveBeenLastCalledWith("/search");
+        view.rerender(<SearchInput initialQuery="Pending" inside={false} />);
+        expect(field).toHaveValue("");
+        window.history.replaceState(null, "", "/search");
+        view.rerender(<SearchInput inside={false} />);
+        fireEvent.click(screen.getByRole("checkbox"));
+        expect(routerPushMock).toHaveBeenLastCalledWith("/search?inside=1", { scroll: false });
+        fireEvent.change(field, { target: { value: "New account" } });
+        fireEvent.submit(field.closest("form")!);
+        expect(localStorage.setItem).toHaveBeenLastCalledWith("netflux_recent_searches:v2:user:b", '["New account"]');
+    });
+
+    it("keeps a typed draft through bootstrap and a same-reader refresh", () => {
+        vi.useFakeTimers();
+        identity.user = undefined;
+        const view = render(<SearchInput />);
+        const field = screen.getByRole("searchbox");
+        fireEvent.change(field, { target: { value: "Still mine" } });
+        for (const user of [{ id: "a" }, undefined, { id: "a" }]) {
+            identity.user = user;
+            view.rerender(<SearchInput />);
+        }
+        expect(field).toHaveValue("Still mine");
+        act(() => vi.advanceTimersByTime(610));
+        expect(routerReplaceMock).toHaveBeenCalledWith("/search?q=Still+mine");
     });
 
     it("still navigates when storage is disabled", () => {
