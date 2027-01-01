@@ -1,3 +1,11 @@
+## 2027-01-01 | Device review follow-up for Phases 1 to 5
+
+Worktree `release`, branch `codex/device-review-rectification`. The GitHub connector supplied main `c9330c28` (#463). The local archive plus the 35 main patches reproduced tree `f62eb7f9` after direct Git TLS failed. Publish against the verified GitHub parent and match the entire application tree. Phase 6 already named the mobile Admin controls and expanded the Reader New chat touch area.
+
+Reset pending and settled Search intent when the confirmed reader changes. Keep unsaved Admin edits in the original tab, guard reload, support manual copying and open the latest revision separately. Distinguish revision conflicts in the existing 409 response. Keep sending and reflection controls visible on short screens and ignore synthetic sidebar hover on touch tablets. No schema, write semantics, dependencies, AI providers, indexing or retrieval changes.
+
+Seven new assertions failed on the previous tree. Isolated a shared pointer mock and pending filter state in the tests. The focused reruns passed, including all 48 Search and navigation cases. Lint, types, 34 capacity tests and 134 unique migrations passed. Next verify full CI, the compiled P1 journeys, both browser engines, preview and production. Record final commits and outcomes in the PR. The owner approved the hosted Supabase branch exception for this release only. Use disposable services and offline embeddings. No production fixtures, paid branch or metered provider calls. Rollback by reverting the application squash.
+
 ## 2026-12-28 | Phase 6 compact layout follow-up
 
 Same worktree and branch, PR #463. The [first candidate rehearsal](https://github.com/Jseow008/ThePlayBook/actions/runs/52205071941) passed all three P1 journeys, simulated retries, passage focus return and the 320 × 460 composer checks. Its 36 scans found a remaining 4.39:1 Admin contrast ratio, a scrollable tour panel without a keyboard stop and motion outside the app shell. The application did not request a snapshot during initial hydration. The explicit availability probe returned 429 and mobile Library sync observed a separate 429.

@@ -430,6 +430,44 @@ describe("ContentForm", () => {
         expect(fetch).toHaveBeenCalledTimes(2);
     });
 
+    it("keeps a conflicted draft available beside Save and blocks stale publication", async () => {
+        const item = createInitialData();
+        vi.mocked(fetch).mockResolvedValueOnce(Response.json({
+            success: false, error: { code: "CONFLICT", details: { reason: "revision_conflict" }, message: "Summary changed" },
+        }, { status: 409 }));
+        const view = render(<ContentForm initialData={item} isEditing isVersionDraft />);
+        const field = screen.getByLabelText("Big Idea");
+        fireEvent.change(field, { target: { value: "My unsaved change" } });
+        saveReview();
+        const copy = await screen.findByRole("button", { name: "Copy edits" });
+        expect(screen.getByRole("alert")).toHaveFocus();
+        expect(screen.getByRole("link", { name: /Open latest/ })).toHaveAttribute("href", `/admin/content/${item.id}/edit`);
+        expect(screen.getByRole("button", { name: "Save as Draft" })).toBeDisabled();
+        expect(screen.getByRole("button", { name: "Save and review updated version" })).toBeDisabled();
+        expect(publishVersion()).toBeNull();
+        expect(field).toHaveValue("My unsaved change");
+        fireEvent.change(field, { target: { value: "Even newer" } });
+        const writeText = vi.fn().mockRejectedValueOnce(new Error("Denied")).mockResolvedValueOnce(undefined);
+        const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+        try {
+            fireEvent.click(copy);
+            const fallback = await screen.findByLabelText("Unsaved edits");
+            expect(fallback).toHaveValue(writeText.mock.calls[0][0]);
+            expect(JSON.parse(writeText.mock.calls[0][0]).quick_mode_json.big_idea).toBe("Even newer");
+            fireEvent.click(copy);
+            expect(await screen.findByText("Edits copied.")).toBeVisible();
+            expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(false);
+            expect(fetch).toHaveBeenCalledTimes(1);
+            expect(routerPushMock).not.toHaveBeenCalled();
+            view.unmount();
+            expect(window.dispatchEvent(new Event("beforeunload", { cancelable: true }))).toBe(true);
+        } finally {
+            if (clipboard) Object.defineProperty(navigator, "clipboard", clipboard);
+            else Reflect.deleteProperty(navigator, "clipboard");
+        }
+    });
+
     it("retains newer edits while advancing only the confirmed revision for a delayed save", async () => {
         const item = createInitialData();
         let finish!: (response: Response) => void;

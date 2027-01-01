@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, useOptimistic, useTransition } from "react";
+import { useState, useEffect, useLayoutEffect, useRef, useCallback, useOptimistic, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { X, Clock } from "lucide-react";
 import { SearchBox } from "@/components/ui/SearchBox";
 import { cn } from "@/lib/utils";
-import { beginSearchJourney, resolveSearchFilterHref, resolveSearchQueryHref, setSearchDraftQuery } from "@/lib/search-journey-measurement";
+import { beginSearchJourney, resetSearchIdentity, resolveSearchFilterHref, resolveSearchQueryHref, setSearchDraftQuery } from "@/lib/search-journey-measurement";
 
 import { useAuthUser } from "@/hooks/useAuthUser";
 import { getStorageScope } from "@/lib/local-user-storage";
@@ -74,6 +74,32 @@ export function SearchInput({
     const pendingSearchQueryRef = useRef<string | null>(null);
     const draftQueryRef = useRef<string | null>(null);
 
+    const resettingRoute = useRef(false);
+    const confirmedOwner = useRef(historyKey);
+
+    useLayoutEffect(() => {
+        // A loading session is not a sign-out. Preserve the first lookup and token refreshes.
+        if (!historyKey) return;
+        const previous = confirmedOwner.current;
+        confirmedOwner.current = historyKey;
+        if (!previous || previous === historyKey) return;
+
+        if (debounceRef.current !== null) clearTimeout(debounceRef.current);
+        debounceRef.current = null;
+        const resetRoute = Boolean(initialQuery || pendingSearchQueryRef.current || new URLSearchParams(window.location.search).has("q"));
+        pendingSearchQueryRef.current = null;
+        latestQueryRef.current = "";
+        resetSearchIdentity();
+        // Treat the clear as a newer draft until the old results have left the route.
+        resettingRoute.current = resetRoute;
+        draftQueryRef.current = resetRoute ? "" : null;
+        if (resetRoute) {
+            setSearchDraftQuery("");
+            router.replace("/search");
+        }
+        setQuery("");
+    }, [historyKey, initialQuery, router]);
+
     useEffect(() => () => {
         if (blurTimerRef.current !== null) clearTimeout(blurTimerRef.current);
         setSearchDraftQuery(null);
@@ -103,6 +129,7 @@ export function SearchInput({
     }, [history, historyKey]);
 
     useEffect(() => {
+        if (!initialQuery) resettingRoute.current = false;
         const normalizedInitialQuery = normalizeQuery(initialQuery);
         const normalizedCurrentQuery = normalizeQuery(latestQueryRef.current);
         const pendingSearchQuery = pendingSearchQueryRef.current;
@@ -160,6 +187,7 @@ export function SearchInput({
             trigger?: "submit" | "debounced" | "recent" | "clear";
         } = {}
     ) => {
+        resettingRoute.current = false;
         const normalizedSearchQuery = normalizeQuery(searchQuery);
         pendingSearchQueryRef.current = normalizedSearchQuery === normalizeQuery(initialQuery)
             ? null
@@ -187,6 +215,7 @@ export function SearchInput({
             clearTimeout(debounceRef.current);
         }
 
+        if (latestQueryRef.current !== query || resettingRoute.current) return;
         if (query.trim() !== initialQuery.trim()) {
             debounceRef.current = setTimeout(() => {
                 debounceRef.current = null;
@@ -252,6 +281,7 @@ export function SearchInput({
                         type="search"
                         value={query}
                         onChange={(e) => {
+                            resettingRoute.current = false;
                             latestQueryRef.current = e.target.value;
                             draftQueryRef.current = e.target.value;
                             setSearchDraftQuery(e.target.value);

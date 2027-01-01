@@ -105,6 +105,15 @@ export function resolveSearchFilterHref(href: string, filterParam: SearchFilterP
     return routeKey(target);
 }
 
+// Search intent and analytics correlation IDs belong to the previous reader.
+export function resetSearchIdentity() {
+    pendingJourney = null;
+    settledJourney = null;
+    completedQuery = null;
+    draftQuery = null;
+    documentMeasurementConsumed = true;
+}
+
 export function setSearchDraftQuery(query: string | null) {
     draftQuery = query === null ? null : query.trim();
 }

@@ -2263,6 +2263,21 @@ describe("Admin content series support", () => {
         expect(revalidatePath).not.toHaveBeenCalled();
     });
 
+    it("distinguishes stale revisions from other correctable validation conflicts", async () => {
+        const rpc = vi.fn().mockResolvedValue({ data: null, error: { code: "40001", message: "Summary changed" } });
+        vi.mocked(getAdminClient).mockReturnValue({
+            from: () => ({ select: () => ({ eq: () => ({ single: async () => ({ data: { status: "draft" }, error: null }) }) }) }),
+            rpc,
+        } as unknown as ReturnType<typeof getAdminClient>);
+        const id = "123e4567-e89b-12d3-a456-426614174000";
+        const res = await updateAdminContent(new NextRequest(`http://localhost/api/admin/content/${id}`, {
+            method: "PUT", body: JSON.stringify({ source_updated_at: sourceStamp, status: "draft" }),
+        }), { params: Promise.resolve({ id }) });
+        expect(res.status).toBe(409);
+        expect(await res.json()).toMatchObject({ error: { code: "CONFLICT", details: { reason: "revision_conflict" } } });
+        expect(revalidatePath).not.toHaveBeenCalled();
+    });
+
     it("returns an existing-draft conflict without claiming the edits were saved", async () => {
         const draftId = "223e4567-e89b-42d3-a456-426614174000";
         const rpc = vi.fn().mockResolvedValue({ data:null,error:{code:"40001",message:"Open the existing draft",hint:draftId} });

@@ -86,6 +86,7 @@ describe("AuthorChat", () => {
         render(chat(0, 1));
         expect(input()).toHaveValue("How do I apply this?");
         vi.stubGlobal("confirm", vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true));
+        expect(screen.getByRole("button", { name: "New chat" })).toHaveClass("touch-target-44");
         fireEvent.click(screen.getByRole("button", { name: "New chat" }));
         expect(input()).toHaveValue("How do I apply this?");
         fireEvent.click(screen.getByRole("button", { name: "New chat" }));

@@ -72,7 +72,9 @@ it("lets the reader retry a refused device write without leaving the article", (
     state.status = "storage_error";
     const retry = vi.fn();
     render(<ReaderSyncStatus itemId="article" hasProgress={false} saveQueued={false} retrySave={retry} />);
-    fireEvent.click(screen.getByRole("button", { name: "Retry save" }));
+    const retryButton = screen.getByRole("button", { name: "Retry save" });
+    expect(retryButton).toHaveClass("min-h-11", "min-w-11");
+    fireEvent.click(retryButton);
     expect(retry).toHaveBeenCalledOnce();
     expect(screen.queryByRole("link")).toBeNull();
 });

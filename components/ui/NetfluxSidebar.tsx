@@ -57,8 +57,10 @@ export function NetfluxSidebar() {
     };
 
     const handleMouseEnter = () => {
-        isPointerInsideRef.current = true;
         clearHoverTimeout();
+        // Touch browsers can leave a synthetic mouse parked over the collapsed rail.
+        if (window.matchMedia("(hover: none), (pointer: coarse)").matches) return;
+        isPointerInsideRef.current = true;
         hoverTimeoutRef.current = setTimeout(() => {
             setIsExpanded(true);
         }, 300); // 300ms delay

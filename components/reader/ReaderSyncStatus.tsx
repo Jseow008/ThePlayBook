@@ -28,11 +28,11 @@ export function ReaderSyncStatus({ itemId, hasProgress, saveQueued, retrySave }:
     return <div className="mb-5 rounded-xl border border-border bg-card/60 px-4 py-3 text-sm" role="status" aria-live="polite">
         <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-foreground">{label}</span>
-            {status === "unavailable" && hydrationIssue?.kind !== "rate_limited" && <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={retryHydration}>Refresh library</button>}
+            {status === "unavailable" && hydrationIssue?.kind !== "rate_limited" && <button type="button" className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2 hover:text-foreground" onClick={retryHydration}>Refresh library</button>}
             {status === "storage_error" && (retrySave
-                ? <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={retrySave}>Retry save</button>
-                : <Link className="underline underline-offset-2 hover:text-foreground" href="/settings">Open Library sync</Link>)}
-            {status === "needs_review" && change && <button type="button" className="underline underline-offset-2 hover:text-foreground" onClick={() => setReviewOpen(open => !open)}>{reviewOpen ? "Hide review" : "Review change"}</button>}
+                ? <button type="button" className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2 hover:text-foreground" onClick={retrySave}>Retry save</button>
+                : <Link className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2 hover:text-foreground" href="/settings">Open Library sync</Link>)}
+            {status === "needs_review" && change && <button type="button" className="inline-flex min-h-11 min-w-11 items-center underline underline-offset-2 hover:text-foreground" onClick={() => setReviewOpen(open => !open)}>{reviewOpen ? "Hide review" : "Review change"}</button>}
         </div>
         {status === "unavailable" && <p className="mt-1 text-muted-foreground">{saveQueued ? "Keep this tab open until your library can be checked." : "This device has a progress copy, but the current library could not be checked."}{hydrationIssue?.kind === "rate_limited" && hydrationIssue.retryAt ? ` Sync will retry after ${new Date(hydrationIssue.retryAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}.` : ""}</p>}
         {status === "storage_error" && <p className="mt-1 text-muted-foreground">{retrySave ? "Progress could not be saved. Check browser storage and try again." : "This device could not safely keep a change. Review Library sync in Settings."}</p>}

@@ -14,6 +14,7 @@ import ReactMarkdown from "react-markdown";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useChatAutoScroll } from "@/hooks/useChatAutoScroll";
+import { useVisualViewportGeometry } from "@/hooks/useVisualViewportGeometry";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { ChatExportButton } from "@/components/chat/ChatExportButton";
 import type { HighlightsPage } from "@/hooks/useHighlights";
@@ -184,6 +185,7 @@ function VerifiedAskClientPage({
     const setInput = recovery.changeDraft;
     const textareaRef = useRef<HTMLTextAreaElement>(null);
     // Full Ask layout follows lg app chrome behavior, not generic content desktop.
+    const viewport = useVisualViewportGeometry();
     const isAskFullLayout = useMediaQuery(VIEWPORT_QUERIES.askFullLayout);
     const resolvedScope = scope;
 
@@ -322,7 +324,10 @@ function VerifiedAskClientPage({
     );
 
     return (
-        <div className="flex h-[100dvh] flex-col bg-background">
+        <div className="ask-page relative flex h-[100dvh] flex-col bg-background"
+            style={viewport.height === null ? undefined : {
+                height: `min(100dvh, ${viewport.height}px)`, top: viewport.offsetTop,
+            }}>
             <header className="flex-shrink-0 border-b app-divider px-4 py-3 sm:px-6">
                 <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-4">
                     <div className="flex min-w-0 items-center gap-3">
@@ -383,10 +388,10 @@ function VerifiedAskClientPage({
 
             {isLibraryScope ? (
                 <div className="min-h-0 flex-1 overflow-hidden">
-                    <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-4 pt-4 safe-area-pb-md sm:px-6 sm:pt-6">
+                    <div className="ask-body mx-auto flex h-full w-full max-w-5xl flex-col px-4 pt-4 safe-area-pb-md sm:px-6 sm:pt-6">
                         <section className="flex h-full min-h-0 flex-1 flex-col">
                             <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-border/50 bg-card/35 shadow-[0_0_0_1px_rgba(255,255,255,0.02)] backdrop-blur-sm">
-                                <div className="mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-7">
+                                <div className="ask-transcript mx-auto flex min-h-0 w-full max-w-4xl flex-1 flex-col px-4 py-6 sm:px-6 sm:py-7">
                                     <ChatResponseStatus scope="Library" status={status}
                                         error={hasError ? displayErrorMessage : undefined} hasAnswer={!!latestAssistantMessageId}/>
                                     <div ref={messagesContainerRef} role="region" aria-label="Library conversation" tabIndex={0}
@@ -536,28 +541,30 @@ function VerifiedAskClientPage({
                                 </div>
                             </div>
 
-                            <div className="flex-shrink-0 bg-gradient-to-b from-transparent via-background/90 to-background/95 px-0 pt-4 safe-area-pb-lg sm:px-0">
-                                <div className="mx-auto w-full max-w-4xl rounded-[24px] border border-border/45 bg-card/30 px-3 pt-3 pb-2 shadow-[0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-sm">
-                                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
-                                        <div className="flex flex-wrap items-center gap-2">
-                                            <span className="rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[0.68rem] font-medium text-foreground/88">
-                                                {libraryComposerLabel}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center gap-2">
-                                            <div className="flex items-center gap-2 sm:hidden">
-                                                {!isEmptyState && renderNewChatButton()}
-                                                {renderLibraryExportButton()}
+                            <div className="ask-footer flex-shrink-0 bg-gradient-to-b from-transparent via-background/90 to-background/95 px-0 pt-4 safe-area-pb-lg sm:px-0">
+                                <div className="ask-composer mx-auto w-full max-w-4xl rounded-[24px] border border-border/45 bg-card/30 px-3 pt-3 pb-2 shadow-[0_-1px_0_rgba(255,255,255,0.02)] backdrop-blur-sm">
+                                    <div className="ask-extras">
+                                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <span className="rounded-full border border-border/70 bg-card/60 px-2.5 py-1 text-[0.68rem] font-medium text-foreground/88">
+                                                    {libraryComposerLabel}
+                                                </span>
                                             </div>
-                                            <span className="hidden text-[0.65rem] text-muted-foreground sm:inline">
-                                                Enter to send · Shift+Enter for newline
-                                            </span>
+                                            <div className="flex items-center gap-2">
+                                                <div className="flex items-center gap-2 sm:hidden">
+                                                    {!isEmptyState && renderNewChatButton()}
+                                                    {renderLibraryExportButton()}
+                                                </div>
+                                                <span className="hidden text-[0.65rem] text-muted-foreground sm:inline">
+                                                    Enter to send · Shift+Enter for newline
+                                                </span>
+                                            </div>
                                         </div>
-                                    </div>
 
-                                    {blocked && <ChatSessionStatus state={verificationState} onRetry={retryVerification}/>}
-                                    {!blocked && !isStreaming && <InsightFollowUp ownerKey={ownerKey}
-                                        source={{ kind: "library" }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
+                                        {blocked && <ChatSessionStatus state={verificationState} onRetry={retryVerification}/>}
+                                        {!blocked && !isStreaming && <InsightFollowUp ownerKey={ownerKey}
+                                            source={{ kind: "library" }} draft={input} change={setInput} focus={() => textareaRef.current?.focus()}/>}
+                                    </div>
                                     <form
                                         onSubmit={onSubmit}
                                         className="relative flex items-end gap-2 overflow-hidden rounded-2xl border app-composer app-field bg-card shadow-sm transition-colors"
@@ -581,7 +588,7 @@ function VerifiedAskClientPage({
                                             <button
                                                 type="submit"
                                                 disabled={!input.trim() || blocked || isStreaming}
-                                                className="app-focus touch-target-44 flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+                                                className="app-focus flex size-11 items-center justify-center rounded-xl bg-primary text-primary-foreground transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
                                                 aria-label="Send message"
                                             >
                                                 {isStreaming ? (
@@ -592,7 +599,7 @@ function VerifiedAskClientPage({
                                             </button>
                                         </div>
                                     </form>
-                                    <p className="mt-2 text-center text-xs text-muted-foreground">
+                                    <p className="ask-hint mt-2 text-center text-xs text-muted-foreground">
                                         Library-scoped assistant · Grounded in your library metadata, reading history, and saved passages when relevant.
                                     </p>
                                     {!recovery.durable && (input || messages.length > 0) && (
@@ -607,7 +614,7 @@ function VerifiedAskClientPage({
                 </div>
             ) : (
                 <div className="min-h-0 flex-1 overflow-hidden">
-                    <div className="mx-auto flex h-full w-full max-w-5xl flex-col px-4 pt-4 safe-area-pb-md sm:px-6 sm:pt-6">
+                    <div className="ask-body mx-auto flex h-full w-full max-w-5xl flex-col px-4 pt-4 safe-area-pb-md sm:px-6 sm:pt-6">
                             <NotesAskPanel
                                 currentScope={notesChatScope}
                                 onClose={() => {}}

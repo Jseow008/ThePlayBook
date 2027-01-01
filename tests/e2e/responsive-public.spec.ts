@@ -268,6 +268,24 @@ test.describe('responsive public routes', () => {
         expect(await page.evaluate(() => document.body.style.position)).not.toBe('fixed');
         expect(Math.abs((await page.evaluate(() => window.scrollY)) - scrollYBeforeChat)).toBeLessThanOrEqual(4);
 
+        if (viewport?.width === 844 && viewport.height === 390) {
+            await page.setViewportSize({ width: 568, height: 320 });
+            const last = page.locator('[data-reader-segment-id] button[aria-expanded]').last();
+            if (await last.getAttribute('aria-expanded') !== 'true') await last.click();
+            await page.getByRole('button', { name: 'Finish Reading', exact: true }).click();
+            await page.getByRole('button', { name: 'Capture a reflection' }).click();
+            const dialog = page.getByRole('dialog', { name: 'Take a moment to reflect' });
+            const field = dialog.getByRole('textbox');
+            await expect.poll(() => field.evaluate(element => {
+                const box = element.getBoundingClientRect();
+                const clip = element.parentElement!.getBoundingClientRect();
+                return Math.min(box.bottom, clip.bottom, innerHeight) - Math.max(box.top, clip.top, 0);
+            })).toBeGreaterThanOrEqual(72);
+            const close = dialog.getByRole('button', { name: 'Close reflection' });
+            expect((await close.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+            await close.click();
+        }
+
         guard.assertNoCriticalErrors();
     });
 });
