@@ -21,7 +21,8 @@ const reviewedSources = new Map([
     // matching, private note exclusion and the ordinary author request path.
     // Local Author Chat review, 1 Jan. The selector checks whole-work starters
     // and the writer can continue a verified turn. No new hosted qualification.
-    ["app/api/chat/author/route.ts", "903110937f032d7347a7258e6e4bed30fee11b7efd860d332d49b070273cf6aa"],
+    // 2 Jan local examples review focuses a verified example on one clear section.
+    ["app/api/chat/author/route.ts", "b7a0931a25ce929b0cd18325528cae97d361eed03c267b6812d02b21a8a81ac9"],
     // 2 Jan local review adds one isolated section check after two empty overview results.
     ["lib/server/author-evidence.ts", "7c140d333963adc5d468d951bf6d4c515a089a4c2e5c46650d58a483461cb817"],
     // Phase 7.4 separates list and create rate limits only. No retrieval or indexing changes.
@@ -81,9 +82,18 @@ describe("Luna recorded decisions remain bound to evaluated requests and adapter
             deployed: false, productionWrites: false, model: local.model, reasoningEffort: local.reasoningEffort });
         const revised = ["lib/server/author-chat-memory.ts", "lib/server/author-evidence.ts"];
         expect(Object.keys(revision.codeHashes).sort()).toEqual(revised);
+        const examples = read("docs/evidence/author-chat-examples-local-20270102.json");
+        expect(sha(examples)).toBe("251777b904251fc741791d2547c4f02feb8493d5bf6d12d8fd4735e8d2736dd8");
+        const focus = JSON.parse(examples);
+        expect(focus).toMatchObject({ priorLocalReviewSha256: sha(followUp), hostedVerification: false,
+            deployed: false, productionWrites: false, model: local.model, reasoningEffort: local.reasoningEffort });
+        const focused = ["app/api/chat/author/route.ts", "lib/server/author-chat-memory.ts"];
+        expect(Object.keys(focus.codeHashes).sort()).toEqual(focused);
         for (const [path, digest] of Object.entries(local.codeHashes)) {
             if (revised.includes(path)) expect(revision.previousHashes[path], path).toBe(digest);
-            expect(sha(read(path)), path).toBe(revised.includes(path) ? revision.codeHashes[path] : digest);
+            const before = revised.includes(path) ? revision.codeHashes[path] : digest;
+            if (focused.includes(path)) expect(focus.previousHashes[path], path).toBe(before);
+            expect(sha(read(path)), path).toBe(focused.includes(path) ? focus.codeHashes[path] : before);
         }
     });
     it("preserves every historical low-reasoning response without relabeling it as none", () => {

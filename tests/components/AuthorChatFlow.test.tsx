@@ -5,6 +5,7 @@ import { NextRequest } from "next/server";
 import { AuthorChat } from "@/components/reader/AuthorChat";
 import { POST } from "@/app/api/chat/author/route";
 import { FOLLOW_UP_ACTIONS, STARTER_PROMPTS } from "@/lib/author-chat-suggestions";
+import { cases as examples } from "../../docs/evidence/author-chat-examples-local-20270102.json";
 
 // Exercise both button clicks, recovery, the SDK stream and the actual route.
 // Stub the catalog, admission and provider boundaries. Never call a live service in CI.
@@ -41,6 +42,16 @@ vi.mock("@/lib/server/personal-evidence-selector", async importOriginal => ({
     selectPersonalEvidence: fixture.select,
 }));
 vi.mock("@ai-sdk/openai", () => ({ openai: fixture.model }));
+// Keep the real word chunks and completion event. Sleeping 20 ms per word
+// makes the controls race the assertion deadline on a busy test worker.
+vi.mock("ai", async importOriginal => {
+    const sdk = await importOriginal<typeof import("ai")>();
+    return {
+        ...sdk,
+        smoothStream: (options: Parameters<typeof sdk.smoothStream>[0]) =>
+            sdk.smoothStream({ ...options, delayInMs: null }),
+    };
+});
 
 const contentId = "123e4567-e89b-12d3-a456-426614174000";
 const sources = [
@@ -51,6 +62,11 @@ const sources = [
 ];
 const reader = () => render(<AuthorChat contentId={contentId} authorName={fixture.source.author}
     contentTitle={fixture.source.title} onClose={vi.fn()} />);
+async function waitForFollowUp(label: string) {
+    // Don't compute accessible names for the whole dialog on each text delta.
+    await screen.findByText(label, { selector: "button" });
+    return screen.getByRole("button", { name: label });
+}
 const first = "Attention stays with the previous task.";
 const next = "Urgent coordination could justify the switch.";
 
@@ -103,7 +119,7 @@ it.each(pairs)("$type ($speaker) continues $starter → $label", async ({ type, 
     fixture.model.mockReturnValue(model);
     const view = reader();
     fireEvent.click(await screen.findByRole("button", { name: starter }));
-    await screen.findByRole("button", { name: label });
+    await waitForFollowUp(label);
     if (starter === "What's the core argument?" && label === "What's the counterargument?") {
         view.unmount();
         reader(); // Same-tab reload must preserve the completed turn, including its metadata.
@@ -170,6 +186,67 @@ it.each([
         ["assistant", [{ type: "text", text: challenge }]],
         ["user", [{ type: "text", text: counter.prompt }]],
     ]);
+});
+
+it.each(examples)("keeps the complete reply on reload and sends the verified example focus for $label",
+    async ({ question, previousAnswer, followUp, writerExcerpt }) => {
+        const model = provider([previousAnswer, next]);
+        fixture.model.mockReturnValue(model);
+        const view = reader();
+        fireEvent.click(await screen.findByRole("button", { name: question }));
+        const label = FOLLOW_UP_ACTIONS[1].label;
+        await waitForFollowUp(label);
+        view.unmount();
+        reader();
+        fireEvent.click(await screen.findByRole("button", { name: label }));
+        await screen.findByText(next);
+        for (const paragraph of previousAnswer.split("\n\n")) expect(document.body.textContent).toContain(paragraph);
+        expect(fixture.segments).toHaveBeenCalledTimes(2);
+        expect(fixture.select).toHaveBeenCalledTimes(1);
+        const [opening, reply] = model.doStreamCalls;
+        expect(reply.prompt[0]).toEqual(opening.prompt[0]);
+        expect(reply.prompt.slice(1).map(turn => [turn.role, turn.content])).toEqual([
+            ["user", [{ type: "text", text: question }]],
+            ["assistant", [{ type: "text", text: writerExcerpt }]],
+            ["user", [{ type: "text", text: followUp }]],
+        ]);
+    });
+
+const target = "Reviewers audited the reasoning behind the forecasts. A review cannot guarantee success.";
+const different = "Delivery planning uses supplier lead times.";
+it.each([
+    { name: "clear match", other: different, narrow: true },
+    { name: "tie", other: "Reviewers audit the reasoning behind forecasts about deliveries.", narrow: false },
+    { name: "close match", other: "Reviewers audit the reasoning in delivery forecasts.", narrow: false },
+    { name: "multiple speakers", other: different, narrow: false, panel: true },
+    { name: "different follow-up", other: different, narrow: false, deeper: true },
+    { name: "weak overlap", other: different, narrow: false, weak: true },
+    { name: "long source", other: different.repeat(400), narrow: false },
+])("selects a complete section only for a clear example focus ($name)", async test => {
+    if (test.panel) {
+        fixture.source.type = sources[2].type;
+        fixture.source.author = sources[2].author;
+    }
+    fixture.segments.mockReturnValue([
+        { ...fixture.segment, markdown_body: target },
+        { id: "b", title: "Planning", order_index: 1, markdown_body: test.other },
+    ]);
+    const point = test.weak ? "Check your reasoning and forecasts before committing."
+        : "Reviewers can audit the reasoning behind forecasts, especially when the stakes are high.";
+    const model = provider(["Plan your work.\n\nReview the assumptions. " + point, next]);
+    fixture.model.mockReturnValue(model);
+    reader();
+    fireEvent.click(await screen.findByRole("button", { name: STARTER_PROMPTS[2] }));
+    fireEvent.click(await waitForFollowUp(FOLLOW_UP_ACTIONS[test.deeper ? 0 : 1].label));
+    await screen.findByText(next);
+    const [opening, reply] = model.doStreamCalls;
+    const system = String(opening.prompt[0].content);
+    expect(system).toContain("## Planning");
+    const focused = system.replace(/<SOURCE_MATERIAL_START>[\s\S]*?<SOURCE_MATERIAL_END>/,
+        "<SOURCE_MATERIAL_START>\n## Attention\n" + target + "\n<SOURCE_MATERIAL_END>");
+    expect(reply.prompt[0].content).toBe(test.narrow ? focused : system);
+    expect(fixture.segments).toHaveBeenCalledTimes(2);
+    expect(fixture.select).toHaveBeenCalledTimes(1);
 });
 
 it("follows the newest point through successive clicks without spending another overview check", async () => {

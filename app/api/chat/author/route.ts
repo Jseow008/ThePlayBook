@@ -139,10 +139,29 @@ function getBalancedIndices(segmentCount: number, desiredCount: number): number[
     );
 }
 
-function buildSourceContext(segments: SourceSegment[], latestUserMessage: string): string {
+// For an illustration, look for the main clause of the verified last point.
+// A neighbouring section can describe a different procedure for the same
+// topic. Never trim the matched section or break ties in favour of one.
+function exampleSection(segments: SourceSegment[], point: string) {
+    const terms = getQueryTerms(point.split(/[,;:]/, 1)[0]).filter(term =>
+        term.length >= 5 && !/^(?:before|through|rather|without|those|other|source)$/.test(term));
+    if (terms.length < 3 || segments.length < 2) return;
+    const [best, second] = segments.map(({ markdown_body }, index) => {
+        const words = new Set(markdown_body.toLowerCase().match(/[\p{L}\p{N}]+/gu));
+        const matches = terms.filter(term => words.has(term) || words.has(term + "s") || words.has(term + "ed"));
+        return { index, count: matches.length };
+    }).sort((a, b) => b.count - a.count);
+    // Require a majority of the terms, at least three, and a two-term lead.
+    if (best.count >= 3 && best.count * 2 > terms.length && best.count >= second.count + 2) {
+        return formatSegment(segments[best.index], best.index);
+    }
+}
+
+function buildSourceContext(segments: SourceSegment[], latestUserMessage: string, examplePoint?: string): string {
     const separator = "\n\n---\n\n";
     const completeContext = segments.map(formatSegment).join(separator);
     if (completeContext.length <= MAX_CONTEXT_CHARS) {
+        if (examplePoint) return exampleSection(segments, examplePoint) ?? completeContext;
         return completeContext;
     }
 
@@ -412,7 +431,10 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
         const resolveComparison = (question: string) => currentQuestion !== originalQuestion && question.endsWith(originalQuestion)
             ? question.slice(0, -originalQuestion.length) + currentQuestion : question;
         const resolvedQuestion = passage && questionContext.contextMissing ? lastMsg.content : resolveComparison(questionContext.semanticQuestion);
-        const availableContext = excerpt ?? buildSourceContext(segmentRows, resolveComparison(questionContext.embeddingQuestion));
+        // Keep full coverage for attribution, multiple voices and fresh evidence checks.
+        const continuingOverview = wholeWork && needsPrevious && memory?.previous && replySpeaker !== null;
+        const availableContext = excerpt ?? buildSourceContext(segmentRows, resolveComparison(questionContext.embeddingQuestion),
+            continuingOverview && credits.length <= 1 ? memory?.examplePoint : undefined);
 
         if (!process.env.OPENAI_API_KEY) {
             logApiError({ requestId, route: "/api/chat/author", message: "API Keys not configured", error: new Error("Missing env") });
@@ -459,7 +481,6 @@ async function handlePost(req: NextRequest, signal: AbortSignal) {
             // operations can reuse its admission. We just reloaded the same
             // source and verified its revision, reader and whole transcript.
             // New facts and neutral attribution checks always go to the selector.
-            const continuingOverview = wholeWork && needsPrevious && memory?.previous && replySpeaker !== null;
             evidence = continuingOverview ? null : await checkAuthorEvidence({ contentId, title: contentTitle, contextText: availableContext,
                 question: resolvedQuestion, currentQuestion, speakerName, wholeWork,
                 neutralNarration: replySpeaker === null,

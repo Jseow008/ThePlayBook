@@ -12,7 +12,22 @@ function controlText(text: string) {
 const actions = new Set(FOLLOW_UP_ACTIONS.flatMap(action => [controlText(action.prompt), controlText(action.label)]));
 const starters = new Set(STARTER_PROMPTS.map(controlText));
 const skepticQuestion = controlText(STARTER_PROMPTS[1]);
+const example = new Set([FOLLOW_UP_ACTIONS[1].prompt, FOLLOW_UP_ACTIONS[1].label].map(controlText));
 const counterargument = new Set([FOLLOW_UP_ACTIONS[2].prompt, FOLLOW_UP_ACTIONS[2].label].map(controlText));
+const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
+
+// "Give me an example" asks for the last point. Keep the complete answer
+// when the ending is a fragment, a list item or needs its antecedent.
+function exampleExcerpt(answer: string) {
+    const paragraphs = answer.trim().split(/\n\s*\n/);
+    const paragraph = paragraphs.at(-1);
+    if (!paragraph || paragraphs.length < 2 || /\n|(?:^|\s)\d+[.)]\s/.test(paragraph)) return;
+    const parts = Array.from(sentences.segment(paragraph), ({ segment }) => segment.trim());
+    const point = parts.pop();
+    if (!point || !parts.length || !/^\p{Lu}.*[.!?]$/u.test(point) || point.split(/\s+/).length < 6
+        || /^(?:it|they|this|these|that|those|and|but|then|afterwards?|later|the source does not)\b/i.test(point)) return;
+    return point;
+}
 
 // A skeptic reply can end with the author's own defence. A counterargument
 // to that defence would just repeat the objection. Only narrow the writer's
@@ -27,7 +42,7 @@ function discussionExcerpt(question: string, answer: string, followUp: string) {
     let start = 0;
     let end = 0;
     let canIncludeReason = false;
-    for (const { segment, index } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(answer)) {
+    for (const { segment, index } of sentences.segment(answer)) {
         const sentence = segment.trim();
         // Normalize the auxiliary for recognition only. Slice the original reply.
         const attributed = objection.exec(sentence.replace(/^they['’]d\s+/i, "They would "));
@@ -105,14 +120,17 @@ export function authorTurnMemory(scope: {
     const question = messages.at(-3);
     const verified = token && current?.role === "user" && prior?.role === "assistant" && question?.role === "user"
         && timingSafeEqual(Buffer.from(sign(messages.slice(0, -1))), Buffer.from(token));
+    const examplePoint = verified && !scope.savedReplyId && example.has(controlText(current.content))
+        && starters.has(controlText(question.content)) ? exampleExcerpt(prior.content) : undefined;
     let text = "";
     let failed = false;
     return {
         // Verify the complete transcript first. Only the writer sees an excerpt.
+        examplePoint,
         previous: verified ? {
             question: question.content,
             answer: scope.savedReplyId ? prior.content
-                : discussionExcerpt(question.content, prior.content, current.content),
+                : examplePoint ?? discussionExcerpt(question.content, prior.content, current.content),
         } : undefined,
         capture(part: { type: string; text?: string; finishReason?: string }) {
             if (part.type === "error" || part.type === "abort") failed = true;

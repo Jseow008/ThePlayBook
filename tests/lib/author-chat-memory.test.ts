@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authorDiscussion, authorTurnMemory } from "@/lib/server/author-chat-memory";
 import { authorTurnToken, CORE_ARGUMENT, FOLLOW_UP_ACTIONS, STARTER_PROMPTS } from "@/lib/author-chat-suggestions";
 import { regressions } from "../../docs/evidence/author-chat-skeptic-local-20270102.json";
+import { cases as examples } from "../../docs/evidence/author-chat-examples-local-20270102.json";
 
 const user = (content: string) => ({ role: "user" as const, content });
 const assistant = (content: string) => ({ role: "assistant" as const, content });
@@ -78,6 +79,44 @@ describe("Author Chat reply continuity", () => {
             expect(writerExcerpt).not.toBe(previousAnswer);
             expect(history[1].content).toBe(previousAnswer);
         });
+
+    const example = FOLLOW_UP_ACTIONS[1];
+    it.each(examples)("anchors the example to $label without editing history", ({ question, previousAnswer, followUp, writerExcerpt }) => {
+        const opening = user(question);
+        expect(followUp).toBe(example.prompt);
+        for (const request of [user(followUp), user(example.label)]) {
+            const { previous, history, scope, metadata } = replay(previousAnswer, request, opening);
+            expect(previous).toEqual({ question, answer: writerExcerpt });
+            expect(history[1].content).toBe(previousAnswer);
+            expect(previousAnswer).toContain(writerExcerpt);
+            const modified = assistant(previousAnswer.slice(1));
+            expect(authorTurnMemory(scope, [opening, modified, request], metadata)?.previous).toBeUndefined();
+        }
+    });
+
+    it.each([
+        "This matters more than it seems at first.",
+        "Afterward, ask a colleague to review your findings.",
+        "Then share the results with your team.",
+        "They tell us very little about the real problem.",
+        "It depends on the work.",
+        "A different opinion.",
+        "The source does not tell us whether it works for everyone.",
+        "One more thing to consider is",
+        "2. The second option is much harder to evaluate in practice.",
+    ])("preserves the context for a dependent or incomplete ending (%s)", ending => {
+        const text = "A meeting needs a purpose.\n\nSet the deadline first. " + ending;
+        expect(replay(text, user(example.prompt)).previous?.answer).toBe(text);
+    });
+
+    it("does not narrow saved, free-form or other requests to an example", () => {
+        const text = "A meeting needs a purpose.\n\nSet the deadline first. Allow time for everyone to review the plan.";
+        const request = user(example.prompt);
+        expect(replay(text, request, skeptic, "saved").previous?.answer).toBe(text);
+        expect(replay(text, request, user("What are the two options?")).previous?.answer).toBe(text);
+        expect(replay(text, user(example.label + " about my deadline.")).previous?.answer).toBe(text);
+        expect(replay(text, user("Go deeper")).previous?.answer).toBe(text);
+    });
 
     it.each([action.content, "What’s the counterargument?", "What is the counter argument?"])(
         "retains the objection and its supporting reason for %s", question => {

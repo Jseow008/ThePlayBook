@@ -1,0 +1,74 @@
+{
+  "scope": "Local Author Chat example follow-ups on verified starter replies. These recordings do not qualify a hosted deployment.",
+  "hostedVerification": false,
+  "deployed": false,
+  "productionWrites": false,
+  "base": "b86623bd8ac9fc187d18dc0165d2c299b394feaa",
+  "priorLocalReviewSha256": "9fbea93a7a1241553be4ab19cb3309d13b28332fae2f31bb534310338ca5f65d",
+  "previousHashes": {
+    "app/api/chat/author/route.ts": "903110937f032d7347a7258e6e4bed30fee11b7efd860d332d49b070273cf6aa",
+    "lib/server/author-chat-memory.ts": "d35d252d2511f6a931dbe60604008ab2beaab6a18c66a5cd374e2713f477ee44"
+  },
+  "codeHashes": {
+    "app/api/chat/author/route.ts": "b7a0931a25ce929b0cd18325528cae97d361eed03c267b6812d02b21a8a81ac9",
+    "lib/server/author-chat-memory.ts": "6ea4dcee21e038bd85f6e532555fbc5fd7b2338d430f2737930712463722733b"
+  },
+  "candidateHash": "133b4d0e6a1fde56cba047c63ebd0691768d035ca7163af1bf1538cdbdb07275",
+  "model": "gpt-6-luna",
+  "reasoningEffort": "none",
+  "evaluation": {
+    "criteria": "Each example should be concrete, match the final substantive point, respect time order and source attribution. Direct means it satisfies these criteria. Partial means useful but a missed qualification, mixed timeline or tangential detail. Miss includes no response, addressing a different issue, fabricated source claims or a wrong speaker. An explicit change between two moments is fine. Do not confuse a planned choice with evaluation of its known result. For the friendship case show a boundary or a decision about tolerating one-sided behaviour. For the book case demonstrate a review with real dissent, one coherent timeline or an explicit transition. Reject strategies which cause new misses or weaken history checks. All samples retained.",
+    "qualifications": "Real Luna calls with the application route, stubbed catalogue and authentication. Paired probes varied conversation excerpts or source selection only. No production writes. A prior response is always verified in full before a writer excerpt is chosen.",
+    "rejected": [
+      "Using the last sentence alone left mixed timelines in 2 of 5 book answers. Keeping the last paragraph left one partial in 5.",
+      "The time marker plus the point yielded 8 direct and 2 partial book answers, 10 direct friendship answers. Adding adjacent explanation or both time steps still left a partial in each development set."
+    ],
+    "sectionProbe": {
+      "comparison": "Six separate development questions with a fixed last point. Whole source gave four direct and two partial replies. The focused variant gave five direct and one partial. Both described an unfinished interruption where the constructed case asked about a finished task. One oversized-source probe stopped before dispatch, so that case used the existing long-source fallback.",
+      "matchedBook": 10,
+      "directBook": 10,
+      "disclosure": "Follow-up testing uses fixed cases, not a population estimate."
+    },
+    "verifiedRoute": {
+      "direct": 7,
+      "examples": 2,
+      "skepticCounterarguments": 5,
+      "usage": {
+        "calls": 7,
+        "usd": 0.000626965,
+        "input": 12063,
+        "cachedInput": 11099,
+        "cacheWrites": 423,
+        "output": 818
+      }
+    }
+  },
+  "cases": [
+    {
+      "title": "Thinking in Bets",
+      "label": "review timing",
+      "question": "How can I apply this in real life?",
+      "previousAnswer": "Start by treating important choices as bets, not certainties. Before deciding, write down what you believe, how confident you are, what you do not know, and what outcomes could follow. A probability such as “70 percent likely” is more useful than “definitely,” because it leaves room to update when new information arrives.\n\nAfterward, evaluate the decision separately from the result. Ask what you knew at the time, which parts were skill and which may have been luck, and what you would change next time. For bigger or emotionally charged choices, use 10-10-10, consider how you may feel in ten minutes, ten months, and ten years, then map several possible futures. A trusted group can help audit your reasoning, especially if members share relevant information, welcome dissent, and focus on accuracy rather than reassurance.",
+      "followUp": "Give me a concrete real-world example of your last point.",
+      "previousExample": "Suppose you are deciding whether to leave a stable job for a startup. Ask two or three trusted people to review your thinking before you decide. Share the full picture, including your savings, the startup’s funding and risks, your reasons for wanting to leave, and what would make you stay. Don’t just ask them to reassure you.\n\nHave each person challenge the assumptions: “What evidence supports this growth forecast?” “What might I be overlooking because I want this to work?” Also ask them to review your reasoning without first telling them how the decision turned out. The goal is not to have the group choose for you. It is to surface missing information and test your confidence before you place the bet.",
+      "writerExcerpt": "A trusted group can help audit your reasoning, especially if members share relevant information, welcome dissent, and focus on accuracy rather than reassurance.",
+      "sourceScope": "Truthseeking and the Buddy System",
+      "sourceSha256": "58966c763d1ef0480b195e1d96ff59280e7e9d1c030ccb78f101a1cca8fa236b",
+      "requestSha256": "4fd817b94c3ee0862a6b49928ea6f7ab1bf568a54e9d305593a866d1856edde3",
+      "example": "Suppose you are deciding whether to accept a job offer. Instead of asking friends to tell you it is the right move, share your reasons and uncertainties with a small group, then ask them to challenge your assumptions and point out what evidence might change your mind. Agree that the goal is to improve the decision, not to reassure you.\n\nThat is a practical application of the source’s truthseeking group. The source does not prescribe this exact job scenario, but it supports the underlying practice of inviting others to audit your logic and holding the group to accuracy over confirmation."
+    },
+    {
+      "title": "Friendship Without Scorekeeping, Creative Work, and Modern Life",
+      "label": "friendship boundaries",
+      "question": "What would a skeptic say?",
+      "previousAnswer": "A skeptic might say that “give freely” sounds lovely until one person keeps giving and the other keeps taking. A reservoir of goodwill can help a friendship through a hard patch, but it can also become an excuse to ignore a clear pattern of disrespect. The answer is not a spreadsheet, but it is not pretending your feelings carry no information either.\n\nThey might also question whether showing up, commitment, and creative effort are being romanticized. One loyal friend calling matters, but it does not fix every problem. Committing can turn a possibility into a relationship, but commitment is not proof you chose well. And “make more than you criticize” is a useful standard, not a reason to silence criticism. The source supports those cautions; it does not settle exactly where patience should end and a boundary should begin.",
+      "followUp": "Give me a concrete real-world example of your last point.",
+      "previousExample": "Say a colleague proposes a new weekly meeting to improve a struggling project. You think it will waste everyone’s time. Instead of posting, “This is pointless,” you could explain the specific problem you see, suggest a shorter trial meeting with a clear agenda, or offer a better way to share updates.\n\nThat is contributing more than you criticize: not avoiding disagreement, but making the disagreement useful. The source supports that principle, though this workplace example is mine.",
+      "writerExcerpt": "The source supports those cautions; it does not settle exactly where patience should end and a boundary should begin.",
+      "sourceScope": "Complete work",
+      "sourceSha256": "549df058f17d666d91efd972e2bc0fceda6ac3e4b0499c9652eff57c7ddae210",
+      "requestSha256": "4c6ba242798c847bcfadd523e40d0a9783f5b2a513370e57f3e406574c92674e",
+      "example": "Suppose you keep checking in on a friend who is going through a hard patch. For a while, they rarely respond or return the favor. I would not turn that into a tally, because they may simply have little to give right now.\n\nBut if the pattern continues after they are able to reconnect, and contact repeatedly leaves you feeling used or depleted, that feeling is information. It may be time to say, “I care about you, but this relationship feels one sided, and I need to step back.” The point is not to punish them for missing a deposit. It is to respond to a sustained pattern of disrespect or exploitation."
+    }
+  ]
+}
