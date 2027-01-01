@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SearchFilterLink } from "@/components/ui/SearchFilterLink";
 import { SearchInput } from "@/components/ui/SearchInput";
 import { beginSearchJourney, resetSearchIdentity } from "@/lib/search-journey-measurement";
 
@@ -10,6 +11,12 @@ const { routerPushMock, routerReplaceMock } = vi.hoisted(() => ({
 
 const identity = vi.hoisted(() => ({ user: null as { id: string } | null | undefined }));
 vi.mock("@/hooks/useAuthUser", () => ({ useAuthUser: () => identity.user }));
+
+vi.mock("next/link", () => ({
+    default: ({ href, prefetch, children }: { href: string; prefetch?: boolean; children: React.ReactNode }) =>
+        <a href={href} data-prefetch={String(prefetch)}>{children}</a>,
+    useLinkStatus: () => ({ pending: false }),
+}));
 
 vi.mock("next/navigation", () => ({
     useRouter: () => ({
@@ -25,6 +32,18 @@ describe("SearchInput", () => {
         identity.user = null;
         vi.useRealTimers();
         window.history.replaceState(null, "", "/");
+    });
+
+    it("does not prefetch filter links carrying a reader's search term", () => {
+        const link = (href: string) => <SearchFilterLink href={href} filterParam="type">Books</SearchFilterLink>;
+        const view = render(link("/search?type=book"));
+        const books = screen.getByRole("link", { name: "Books" });
+        expect(books).toHaveAttribute("data-prefetch", "undefined");
+        for (const href of ["/search?q=Previous&type=book", "/search?inside=1&q=Previous"]) {
+            view.rerender(link(href));
+            expect(books).toHaveAttribute("data-prefetch", "false");
+            expect(books).toHaveAttribute("href", href);
+        }
     });
 
     it("isolates an open dropdown across unresolved, guest and account changes", () => {

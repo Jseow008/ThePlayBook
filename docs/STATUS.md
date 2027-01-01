@@ -1,3 +1,7 @@
+## 2027-01-01 | PR #464 revision response migration
+
+Same worktree and branch. Applied the function-only correction once after disposable verification of `be67affe`. Renamed the tested migration to match its recorded version `20270101121718`. SQL is unchanged. The compact Ask and tablet audio probes passed after using whole-pixel heights and a longer synthetic article. The extra WebKit account-switch check observed background requests on one tablet. Disable automatic filter prefetch for URLs containing a search term. Confirm the six two-account checks on the final tree. Do not replay. Rerun the final checks, inspect scope, squash and verify deployment. Record results in the PR.
+
 ## 2027-01-01 | PR #464 device rehearsal
 
 Same release worktree and branch. On `f5794caa` lint, typecheck, security and 15 read-only preview checks passed. Both disposable runs found an Admin save timeout followed by pool exhaustion, a clipped nine-line Author draft at 230px and a tablet fixture that left the full player onscreen. The first three compiled signed-in journeys passed. WebKit needs secure loopback transport for Auth and PostgREST.

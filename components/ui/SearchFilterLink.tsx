@@ -40,6 +40,8 @@ export function SearchFilterLink({
         <Link
             {...props}
             href={href}
+            // An old results screen can remain mounted during an account switch.
+            prefetch={/[?&]q=/.test(href) ? false : props.prefetch}
             onNavigate={(event) => {
                 const nextHref = resolveSearchFilterHref(href, filterParam, filterValue);
                 beginSearchJourney(nextHref, "filter", "link", selectedFilterKind);
