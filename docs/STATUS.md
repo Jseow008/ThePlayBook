@@ -1,3 +1,11 @@
+## 2027-01-01 | Phase 7 nightly verification and release
+
+Worktree `netflux-phase7-release`, branch `codex/phase7-nightly-verification` from `a1e2ddbe` (#464). Keep the seven deployed rectifications intact. No product, schema, data, AI or permission changes. Do not replay #464. The one-time hosted branch exception applies to this release only.
+
+The [December 30 nightly](https://github.com/Jseow008/ThePlayBook/actions/runs/52735774981) reported 56 failures and 120 skips. Nightly lacked the local service key and restricted snapshot worker. Three sibling runs hit the 45-minute limit. Use the same disposable setup as CI and two independent shards. The compiled public journeys run once. Keep all six projects, browser timeouts, retries and per-job limit. Six new or expanded checks failed before the fix. A local Bash validation check exposed a missing-key case, now explicitly rejected. All 92 targeted checks, lint, types, migration versions and 34 capacity tests passed. Playwright discovery confirmed 456 unique cases, two disjoint sets of 228.
+
+Next verify both reports against the complete selection, repeat the nightly workflow, run the isolated device and signed-in journeys, inspect performance, required gates and preview, then squash the verified tree. Record final evidence, limitations and production checks in the PR. Revert the workflow change through a PR if needed. No database rollback is involved.
+
 ## 2027-01-01 | PR #464 revision response migration
 
 Same worktree and branch. Applied the function-only correction once after disposable verification of `be67affe`. Renamed the tested migration to match its recorded version `20270101121718`. SQL is unchanged. The compact Ask and tablet audio probes passed after using whole-pixel heights and a longer synthetic article. The extra WebKit account-switch check observed background requests on one tablet. Disable automatic filter prefetch for URLs containing a search term. Confirm the six two-account checks on the final tree. Do not replay. Rerun the final checks, inspect scope, squash and verify deployment. Record results in the PR.

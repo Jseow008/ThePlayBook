@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { load } from 'js-yaml';
 import { completedMonth, measure, summary } from '../../scripts/actions-usage.mjs';
-import { profile, renderProfile } from '../../scripts/ci-browser-profile.mjs';
+import { profile, renderProfile, skipReason } from '../../scripts/ci-browser-profile.mjs';
 
 const workflow = name => load(readFileSync('.github/workflows/' + name + '.yml', 'utf8'));
 const period = completedMonth('', new Date('2027-01-01T01:00:00Z'));
@@ -58,6 +58,19 @@ it('schedules a read-only report on main without billing credentials', () => {
   expect(usage.jobs.usage.if).toBe("github.ref == 'refs/heads/main'");
   expect(usage.jobs.usage.permissions).toEqual({ actions: 'read', contents: 'read' });
   expect(JSON.stringify(usage)).not.toContain('secrets.');
+});
+
+it('accounts for both nightly shards without exposing arbitrary job labels', async () => {
+  const result = await measure(period, async path => path.includes('/jobs?')
+    ? { total_count: 2, jobs: [1, 2].map(id => ({ ...job(id, 0, 60), name: 'responsive-e2e (' + id + ')' })) }
+    : { total_count: 1, workflow_runs: [{ ...run, path: '.github/workflows/nightly-e2e.yml' }] });
+  expect(summary(result)).toContain('| nightly-e2e.yml / responsive-e2e | 2 | 2 | 0 | 0 |');
+});
+
+it('classifies the landscape and local Admin viewport restrictions', () => {
+  for (const description of ['Landscape keyboard regression', 'Only for the disposable local desktop and mobile suite']) {
+    expect(skipReason({ annotations: [{ type: 'skip', description }] })).toBe('Viewport or engine restriction');
+  }
 });
 
 it('profiles retries by viewport and keeps arbitrary output and skip text out of reports', () => {

@@ -24,6 +24,8 @@ const known = new Set(['ci.yml', 'security.yml', 'nightly-e2e.yml', 'pr-scope.ym
 function group(run, job) {
   const workflow = run.path?.split('/').at(-1);
   if (!known.has(workflow)) return 'Other workflows';
+  if (workflow === 'nightly-e2e.yml' && /^responsive-e2e \([12]\)$/.test(job.name))
+    return 'nightly-e2e.yml / responsive-e2e';
   return workflow + ' / ' + (jobs.has(job.name) ? job.name : 'other jobs');
 }
 
