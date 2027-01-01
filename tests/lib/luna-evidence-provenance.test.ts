@@ -19,7 +19,12 @@ const reviewedSources = new Map([
     // and explicit saved-exchange context. Live qualification remains deferred.
     // tests/api/author-chat.test.ts covers excerpt validation, owner and source
     // matching, private note exclusion and the ordinary author request path.
-    ["app/api/chat/author/route.ts", "dbe9d67060fd44fd90f63e68c7f954577455b2519daf9543f8af1a8f5b9fc829"],
+    // Local Author Chat review, 1 Jan. The selector checks whole-work starters
+    // and the writer can continue a verified turn. No new hosted qualification.
+    // 2 Jan local examples review focuses a verified example on one clear section.
+    ["app/api/chat/author/route.ts", "b7a0931a25ce929b0cd18325528cae97d361eed03c267b6812d02b21a8a81ac9"],
+    // 2 Jan local review adds one isolated section check after two empty overview results.
+    ["lib/server/author-evidence.ts", "7c140d333963adc5d468d951bf6d4c515a089a4c2e5c46650d58a483461cb817"],
     // Phase 7.4 separates list and create rate limits only. No retrieval or indexing changes.
     // Require the original verified session before deleting all notes.
     // Phase 3 retains overlap, indexing and retrieval. Database quota, timing and error redaction reviewed.
@@ -33,7 +38,8 @@ const reviewedSources = new Map([
     // Phase 5 adds confirmation and session recovery. Same prompt text, scope, transport and request bodies.
     // Phase 6 focus and chat presentation only. Requests, retrieval and models are unchanged.
     // #464 compact viewport classes only. Passage starters, provider and request remain unchanged.
-    ["components/reader/AuthorChat.tsx", "c66cd622f78e2ff3dc6b7897838e523a45e536e6ec899c25cf228e28d0c1ad12"],
+    // 1 Jan local review. Only a completed full-work turn can offer continuation.
+    ["components/reader/AuthorChat.tsx", "547f3df6abb688f0bd4015c2f3375b807c37f4c46bfc0ec552a6e4d2517196f3"],
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
     // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
     // Account changes reset the player and activity timer. No AI request changes.
@@ -62,6 +68,47 @@ describe("Luna recorded decisions remain bound to evaluated requests and adapter
             if (current !== digest) changes.set(path, current);
         }
         expect(changes).toEqual(reviewedSources);
+    });
+    it("keeps the local Author Chat suggestion review separate from hosted qualification", () => {
+        const raw = read("docs/evidence/author-chat-suggestions-local-20270101.json");
+        expect(sha(raw)).toBe("fdd6e2cc0e865ffc4afcedc2127e048294b7116091d16769e1654ecc1f1a5746");
+        const local = JSON.parse(raw);
+        expect(local.hostedVerification).toBe(false);
+        expect(local.deployed).toBe(false);
+        const followUp = read("docs/evidence/author-chat-skeptic-local-20270102.json");
+        expect(sha(followUp)).toBe("9fbea93a7a1241553be4ab19cb3309d13b28332fae2f31bb534310338ca5f65d");
+        const revision = JSON.parse(followUp);
+        expect(revision).toMatchObject({ priorLocalReviewSha256: sha(raw), hostedVerification: false,
+            deployed: false, productionWrites: false, model: local.model, reasoningEffort: local.reasoningEffort });
+        const revised = ["lib/server/author-chat-memory.ts", "lib/server/author-evidence.ts"];
+        expect(Object.keys(revision.codeHashes).sort()).toEqual(revised);
+        const examples = read("docs/evidence/author-chat-examples-local-20270102.json");
+        expect(sha(examples)).toBe("251777b904251fc741791d2547c4f02feb8493d5bf6d12d8fd4735e8d2736dd8");
+        const focus = JSON.parse(examples);
+        expect(focus).toMatchObject({ priorLocalReviewSha256: sha(followUp), hostedVerification: false,
+            deployed: false, productionWrites: false, model: local.model, reasoningEffort: local.reasoningEffort });
+        const focused = ["app/api/chat/author/route.ts", "lib/server/author-chat-memory.ts"];
+        expect(Object.keys(focus.codeHashes).sort()).toEqual(focused);
+        const objection = read("docs/evidence/author-chat-objection-local-20270102.json");
+        expect(sha(objection)).toBe("9eb0ee6345086455f1e1de73a40bae9ba4837df2ae2a7b512839ca5c6bc10d80");
+        const stance = JSON.parse(objection);
+        const memory = "lib/server/author-chat-memory.ts";
+        expect(stance).toMatchObject({ priorLocalReviewSha256: sha(examples), previousMemoryHash: focus.codeHashes[memory],
+            hostedVerification: false, deployed: false, productionWrites: false,
+            model: local.model, reasoningEffort: local.reasoningEffort });
+        const followUps = read("docs/evidence/author-chat-followups-local-20270102.json");
+        expect(sha(followUps)).toBe("c481f05c20d724c7258f7d9f22e2f6a8705a569627f98621f1d691c7565daf03");
+        const coverage = JSON.parse(followUps);
+        expect(coverage).toMatchObject({ priorLocalReviewSha256: sha(objection), previousMemoryHash: stance.memoryHash,
+            hostedVerification: false, deployed: false, productionWrites: false,
+            model: local.model, reasoningEffort: local.reasoningEffort });
+        for (const [path, digest] of Object.entries(local.codeHashes)) {
+            if (revised.includes(path)) expect(revision.previousHashes[path], path).toBe(digest);
+            const before = revised.includes(path) ? revision.codeHashes[path] : digest;
+            if (focused.includes(path)) expect(focus.previousHashes[path], path).toBe(before);
+            const reviewed = focused.includes(path) ? focus.codeHashes[path] : before;
+            expect(sha(read(path)), path).toBe(path === memory ? coverage.memoryHash : reviewed);
+        }
     });
     it("preserves every historical low-reasoning response without relabeling it as none", () => {
         const raw = read("docs/evidence/luna-low-quality-20261001.json");

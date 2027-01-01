@@ -2,10 +2,53 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 vi.mock('@/lib/server/personal-evidence-selector', async importOriginal => ({ ...await importOriginal<typeof import('@/lib/server/personal-evidence-selector')>(), selectPersonalEvidence: vi.fn() }));
 import { PersonalEvidenceSelectionError, selectPersonalEvidence } from '@/lib/server/personal-evidence-selector';
 import { checkAuthorEvidence, AUTHOR_UNSUPPORTED_CAUSE, AUTHOR_UNSUPPORTED_QUESTION } from '@/lib/server/author-evidence';
+import { CORE_ARGUMENT } from '@/lib/author-chat-suggestions';
 const args = { contentId:'book', title:'Current source', contextText:'The ledger was moved upstairs because rain entered the lower room. A compass was placed on a shelf.', speakerName: null, signal:new AbortController().signal };
 const selector = vi.mocked(selectPersonalEvidence, { partial: true });
 beforeEach(() => vi.resetAllMocks());
 describe('author evidence admission', () => {
+    const overview = {
+        ...args, wholeWork: true, question: CORE_ARGUMENT,
+        contextText: '## A long heading is not a reason to choose this section\nCredits.\n\n---\n\n## Details\nMoving the ledger prevented further rain damage.',
+    };
+    it('isolates a real section by its body only after two empty overview selections', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({ ids: [] })
+            .mockResolvedValueOnce({ ids: ['source_segment:book:1'] });
+        expect(await checkAuthorEvidence(overview)).toBeNull();
+        expect(selector).toHaveBeenCalledTimes(3);
+        expect(selector.mock.calls[2][0]).toMatchObject({
+            question: CORE_ARGUMENT,
+            candidates: [{ id: 'source_segment:book:1', title: 'Details', type: 'source_segment',
+                fields: [{ name: 'sourceText', text: '## Details\nMoving the ledger prevented further rain damage.' }] }],
+        });
+    });
+
+    it('does not promote a heading alone or an empty result into support', async () => {
+        selector.mockResolvedValue({ ids: [] });
+        const contextText = '## Claim\n\n\n---\n\n## Another claim\n ';
+        expect(await checkAuthorEvidence({ ...overview, contextText })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+        expect(selector).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+        { change: { wholeWork: false }, facets: 1 },
+        { change: { question: "What year was the building sold?" }, facets: 1 },
+        { change: { question: CORE_ARGUMENT + " Was it sold?" }, facets: 2 },
+    ])('checks all $facets parts without using the overview fallback ($change)', async ({ change, facets }) => {
+        selector.mockResolvedValue({ ids: [] });
+        expect(await checkAuthorEvidence({ ...overview, ...change })).toBe(AUTHOR_UNSUPPORTED_QUESTION);
+        expect(selector).toHaveBeenCalledTimes(facets);
+        for (const [call] of selector.mock.calls) {
+            expect(call.candidates).toMatchObject([{ title: args.title, fields: [{ text: overview.contextText }] }]);
+        }
+    });
+
+    it('propagates an unavailable section check instead of treating an error as an empty selection', async () => {
+        selector.mockResolvedValueOnce({ ids: [] }).mockRejectedValueOnce(new Error('unavailable'));
+        await expect(checkAuthorEvidence(overview)).rejects.toThrow('unavailable');
+        expect(selector).toHaveBeenCalledTimes(2);
+    });
+
     it('keeps the topic for an attached why question', async () => {
         selector.mockResolvedValue({ ids: [] });
         await checkAuthorEvidence({ ...args, question: 'When should a group hold planning meetings, and why?' });

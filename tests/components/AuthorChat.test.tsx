@@ -527,6 +527,7 @@ describe("AuthorChat", () => {
                     id: "a1",
                     role: "assistant",
                     content: "First assistant answer",
+                    metadata: { authorChatTurn: "a".repeat(43) },
                 },
                 {
                     id: "u1",
@@ -537,6 +538,7 @@ describe("AuthorChat", () => {
                     id: "a2",
                     role: "assistant",
                     content: "Latest assistant answer",
+                    metadata: { authorChatTurn: "b".repeat(43) },
                 },
             ],
             sendMessage: vi.fn(),
@@ -559,6 +561,7 @@ describe("AuthorChat", () => {
                     id: "a2",
                     role: "assistant",
                     content: "Latest assistant answer",
+                    metadata: { authorChatTurn: "b".repeat(43) },
                 },
             ],
             sendMessage: mockSendMessage,
@@ -573,6 +576,20 @@ describe("AuthorChat", () => {
         expect(mockSendMessage).toHaveBeenCalledWith({ id: expect.any(String), role: "user", parts: [{ type: "text", text: "Give me a concrete real-world example of your last point." }] });
     });
 
+    it("does not suggest discussing a clarification or revive a previous answer's controls", () => {
+        (useChat as ReturnType<typeof vi.fn>).mockReturnValue({
+            messages: [
+                { id: "a1", role: "assistant", content: "Earlier answer", metadata: { authorChatTurn: "a".repeat(43) } },
+                { id: "u2", role: "user", content: "Another topic" },
+                { id: "a2", role: "assistant", content: "Which idea are you asking about?" },
+            ],
+            sendMessage: vi.fn(), status: "ready", error: null,
+        });
+        render(<AuthorChat {...defaultProps} />);
+        expect(screen.getByText("Which idea are you asking about?")).toBeInTheDocument();
+        expect(screen.queryByRole("button", { name: "What's the counterargument?" })).not.toBeInTheDocument();
+    });
+
     it("hides follow-up actions while a response is streaming", () => {
         (useChat as any).mockReturnValue({
             messages: [
@@ -580,6 +597,7 @@ describe("AuthorChat", () => {
                     id: "a2",
                     role: "assistant",
                     content: "Latest assistant answer",
+                    metadata: { authorChatTurn: "b".repeat(43) },
                 },
                 {
                     id: "u2",

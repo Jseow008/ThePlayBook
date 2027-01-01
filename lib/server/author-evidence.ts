@@ -1,5 +1,6 @@
 import "server-only";
-import { PersonalEvidenceSelectionError, selectPersonalEvidence, type PersonalEvidenceSelectionCandidate, type PersonalEvidenceSelectionGenerator } from "./personal-evidence-selector";
+import { CORE_ARGUMENT } from "@/lib/author-chat-suggestions";
+import { PERSONAL_EVIDENCE_SELECTOR_LIMITS, PersonalEvidenceSelectionError, selectPersonalEvidence, type PersonalEvidenceSelectionCandidate, type PersonalEvidenceSelectionGenerator } from "./personal-evidence-selector";
 
 export const AUTHOR_UNSUPPORTED_CAUSE = "The source does not state a reason for that, so I cannot establish why.";
 export const AUTHOR_UNSUPPORTED_QUESTION = "I can explore the arguments and applications of this source, but the supplied text does not establish an answer to that question.";
@@ -18,6 +19,7 @@ const ATTRIBUTED_COMPARISON = /^(?:(?:was|is) [^?\n]+? who|(?:did|does) [^?\n]+?
 const CONCEPT_CREDIT = /^(?:was|is) [^?\n]+? (?:the )?(?:researcher|author|speaker|person|guest|host) who ((?:identified|introduced|coined|developed|discovered) ([^?\n]+))\?$/i;
 const CONCEPT_SUBJECT = /^((?:when|where|how|why|what) (?:exactly )?(?:is|was|does|did|can|could|would|might) )it\b/i;
 const SOURCE_SECTION_SEPARATOR = "\n\n---\n\n";
+const SOURCE_SECTION_BOUNDARY = /\n\n---\n\n(?=## )/;
 const NAMED_SUBJECT = /\b[dD](?:id|oes) (\p{Lu}[\p{L}\p{M}'’-]*(?: \p{Lu}[\p{L}\p{M}'’-]*)*)(?=\s+\p{Ll})/u;
 const SUBJECT_REFERENCE = /\b(?:he|she|his|him)\b|\bher\b(?=\s+(?:own|views?|thinking|reason|choice|qualities|confidence|work|ideas?|beliefs?)\b)/gi;
 const STATED_PURPOSE = /^what (?:is|was) its (?:stated |documented )?(purpose|goal|function|benefit)\?$/i;
@@ -137,6 +139,7 @@ type FacetEvidence = { ids: readonly string[]; failure?: PersonalEvidenceSelecti
 export async function checkAuthorEvidence(options: {
     contentId: string; title: string; contextText: string; question: string; currentQuestion?: string; speakerName: string | null;
     scopeToCausalPassages?: boolean;
+    wholeWork?: boolean;
     neutralNarration?: boolean;
     contributors?: readonly string[];
     signal: AbortSignal; generate?: PersonalEvidenceSelectionGenerator;
@@ -173,12 +176,13 @@ export async function checkAuthorEvidence(options: {
         : [contextualQuestion.length <= MAX_QUESTION_CHARACTERS ? contextualQuestion : options.question];
     const comparisonPair = isolated && parts.length === 2 && COMPARISON_REFERENCE.test(parts[1]) && ATTRIBUTED_COMPARISON.test(parts[0]);
     const sections = comparisonPair || options.scopeToCausalPassages || (isolated && parts.some(part => SPEAKER_CREDIT_QUESTION.test(part)))
-        ? options.contextText.split(/\n\n---\n\n(?=## )/)
+        ? options.contextText.split(SOURCE_SECTION_BOUNDARY)
         : [options.contextText];
-    const source: PersonalEvidenceSelectionCandidate[] = sections.map((text, index) => ({
-        id: sections.length === 1 ? `source_segment:${options.contentId}` : `source_segment:${options.contentId}:${index}`,
+    const candidatesFor = (texts: string[]): PersonalEvidenceSelectionCandidate[] => texts.map((text, index) => ({
+        id: texts.length === 1 ? `source_segment:${options.contentId}` : `source_segment:${options.contentId}:${index}`,
         type: "source_segment", title: options.title, fields: [{ name: "sourceText", text }],
     }));
+    const source = candidatesFor(sections);
     const select = (question: string, candidates = source) => selectPersonalEvidence({
         questionCharacters: MAX_QUESTION_CHARACTERS,
         question, candidates, signal: options.signal, generate: options.generate,
@@ -282,6 +286,32 @@ export async function checkAuthorEvidence(options: {
     const failure = results.find(result => result.failure)?.failure ?? partial?.failure
         ?? checkedAlternatives.find(plan => plan?.evidence.failure)?.evidence.failure;
     if (failure) throw failure;
+    // A multi-topic work may have several arguments and no single thesis.
+    // Only a fixed overview can be admitted by a directly supported section.
+    if (options.wholeWork && options.question === CORE_ARGUMENT && currentQuestion === CORE_ARGUMENT) {
+        const passages = options.contextText.split(SOURCE_SECTION_BOUNDARY);
+        if (passages.length > 1 && passages.length <= PERSONAL_EVIDENCE_SELECTOR_LIMITS.candidates) {
+            const candidates = candidatesFor(passages);
+            const sectionEvidence = await select(CORE_ARGUMENT, candidates);
+            if (sectionEvidence.ids.length) return attributionInfo;
+
+            // The selector can reject every section because the question does
+            // not specify which one. Bound the last check to one named section.
+            // Body length chooses what to inspect. Only direct support admits it.
+            let focus: PersonalEvidenceSelectionCandidate | undefined;
+            let longest = 0;
+            for (const candidate of candidates) {
+                const text = candidate.fields[0].text;
+                const heading = /^## ([^\n]+)\n/.exec(text);
+                if (!heading) continue;
+                const length = text.slice(heading[0].length).trim().length;
+                if (length <= longest) continue;
+                longest = length;
+                focus = { ...candidate, title: heading[1] };
+            }
+            if (focus && (await select(CORE_ARGUMENT, [focus])).ids.length) return attributionInfo;
+        }
+    }
     return /\b(why|reasons?|motives?|motivations?|causes?|caused|because)\b/i.test(currentQuestion)
         ? AUTHOR_UNSUPPORTED_CAUSE : AUTHOR_UNSUPPORTED_QUESTION;
 }
