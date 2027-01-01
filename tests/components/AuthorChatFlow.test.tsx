@@ -130,6 +130,48 @@ it.each(pairs)("$type ($speaker) continues $starter → $label", async ({ type, 
     ]);
 });
 
+it.each([
+    {
+        source: sources[2],
+        challenge: "A skeptic would question the strategy.\n\nThey might ask whether bundles trap customers.",
+        closing: "The products reinforce each other.",
+        rebuttal: "Each product offers distinct value.",
+    },
+    {
+        source: sources[3],
+        challenge: "A skeptic might say unity is social. They might question divine action.",
+        closing: "The speaker appeals to Scripture.",
+        rebuttal: "Social bonds do not exclude divine action.",
+    },
+])("keeps the full $source.type reply across reload but challenges the skeptic's point", async ({ source, challenge, closing, rebuttal }) => {
+    fixture.source.type = source.type;
+    fixture.source.author = source.author;
+    const full = challenge + "\n\n" + closing;
+    const model = provider([full, rebuttal]);
+    fixture.model.mockReturnValue(model);
+    const view = reader();
+    const opener = STARTER_PROMPTS[1];
+    const counter = FOLLOW_UP_ACTIONS[2];
+    fireEvent.click(await screen.findByRole("button", { name: opener }));
+    // Wait for the streamed text before looking for the post-completion actions.
+    await screen.findByText(closing, { exact: false });
+    await screen.findByRole("button", { name: counter.label });
+    view.unmount();
+    reader();
+    fireEvent.click(await screen.findByRole("button", { name: counter.label }));
+    await screen.findByText(rebuttal);
+    expect(document.body.textContent).toContain(closing);
+    expect(fixture.segments).toHaveBeenCalledTimes(2);
+    expect(fixture.select).toHaveBeenCalledTimes(1);
+    const [firstCall, secondCall] = model.doStreamCalls;
+    expect(secondCall.prompt[0]).toEqual(firstCall.prompt[0]);
+    expect(secondCall.prompt.slice(1).map(turn => [turn.role, turn.content])).toEqual([
+        ["user", [{ type: "text", text: opener }]],
+        ["assistant", [{ type: "text", text: challenge }]],
+        ["user", [{ type: "text", text: counter.prompt }]],
+    ]);
+});
+
 it("follows the newest point through successive clicks without spending another overview check", async () => {
     const answers = [first, "Attention has to shift twice.", "A call can interrupt a calculation.", next];
     const model = provider(answers);
@@ -202,17 +244,21 @@ it("does not carry a previous answer across a source revision", async () => {
     expect(model.doStreamCalls).toHaveLength(1);
 });
 
-it.each([true, false])("requires direct section support if the work has no unified thesis (%s)", async supported => {
+it.each(["sections", "isolated", "neither"])("requires direct section support if the work has no unified thesis (%s)", async support => {
+    const supported = support !== "neither";
+    const checks = support === "sections" ? 2 : 3;
     const model = provider();
     fixture.model.mockReturnValue(model);
     fixture.segments.mockReturnValue([fixture.segment, second]);
-    fixture.select.mockResolvedValueOnce({ ids: [] }).mockResolvedValueOnce({
-        ids: supported ? ["source_segment:" + contentId + ":0"] : [],
-    });
+    const direct = { ids: ["source_segment:" + contentId + ":0"] };
+    fixture.select.mockResolvedValueOnce({ ids: [] })
+        .mockResolvedValueOnce(support === "sections" ? direct : { ids: [] });
+    if (checks === 3) fixture.select.mockResolvedValueOnce(supported ? direct : { ids: [] });
     reader();
-    fireEvent.click(await screen.findByRole("button", { name: STARTER_PROMPTS[3] }));
+    const starter = support === "isolated" ? STARTER_PROMPTS[1] : STARTER_PROMPTS[3];
+    fireEvent.click(await screen.findByRole("button", { name: starter }));
     await screen.findByText(supported ? first : /supplied text does not establish/);
-    expect(fixture.select).toHaveBeenCalledTimes(2);
+    expect(fixture.select).toHaveBeenCalledTimes(checks);
     expect(fixture.select.mock.calls[0][0].candidates).toHaveLength(1);
     expect(fixture.select.mock.calls[1][0]).toMatchObject({
         question: STARTER_PROMPTS[0],
@@ -220,12 +266,21 @@ it.each([true, false])("requires direct section support if the work has no unifi
             fields: [{ name: "sourceText", text: `## ${title}\n${markdown_body}` }],
         })),
     });
+    if (checks === 3) {
+        expect(fixture.select.mock.calls[2][0]).toMatchObject({
+            question: STARTER_PROMPTS[0],
+            candidates: [{ id: direct.ids[0], title: fixture.segment.title,
+                fields: [{ name: "sourceText", text: `## ${fixture.segment.title}\n${fixture.segment.markdown_body}` }] }],
+        });
+    }
     expect(model.doStreamCalls).toHaveLength(supported ? 1 : 0);
     if (supported) {
-        fireEvent.click(await screen.findByRole("button", { name: FOLLOW_UP_ACTIONS[2].label }));
+        expect(model.doStreamCalls[0].prompt[0].content).toContain(second.markdown_body);
+        const followUp = support === "isolated" ? FOLLOW_UP_ACTIONS[0] : FOLLOW_UP_ACTIONS[2];
+        fireEvent.click(await screen.findByRole("button", { name: followUp.label }));
         await screen.findByText(next);
         expect(fixture.segments).toHaveBeenCalledTimes(2);
-        expect(fixture.select).toHaveBeenCalledTimes(2);
+        expect(fixture.select).toHaveBeenCalledTimes(checks);
         expect(model.doStreamCalls[1].prompt.at(-2)?.role).toBe("assistant");
     }
 });

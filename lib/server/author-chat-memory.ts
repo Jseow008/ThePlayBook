@@ -11,6 +11,44 @@ function controlText(text: string) {
 }
 const actions = new Set(FOLLOW_UP_ACTIONS.flatMap(action => [controlText(action.prompt), controlText(action.label)]));
 const starters = new Set(STARTER_PROMPTS.map(controlText));
+const skepticQuestion = controlText(STARTER_PROMPTS[1]);
+const counterargument = new Set([FOLLOW_UP_ACTIONS[2].prompt, FOLLOW_UP_ACTIONS[2].label].map(controlText));
+
+// A skeptic reply can end with the author's own defence. A counterargument
+// to that defence would just repeat the objection. Only narrow the writer's
+// context when the previous turn explicitly gives the skeptic a voice.
+const objection = /^(?:(?:a|the) (?:[\p{L}-]+ )?s[ck]eptic|s[ck]eptics|(they))\s+(?:would|could|might|may)\s+(?:(?:also|further|[a-z]+ly)\s+)?(?:say|argue|ask|object|question|challenge|point out|suggest|contend|respond|counter|note|wonder)\b/iu;
+const narrator = /^(?:I|my|we|our|that|those|this|the (?:source|text|book|passage|author|speaker|account))\b/i;
+// A reply can be attributed to any person or work. It changes sides even
+// when the same paragraph continues and there is no first-person marker.
+const explicitReply = /\b(?:answer|response|reply|rebuttal|defen[cs]e)\s+(?:is|would be)\s+that\b/i;
+function discussionExcerpt(question: string, answer: string, followUp: string) {
+    if (controlText(question) !== skepticQuestion || !counterargument.has(controlText(followUp))) return answer;
+    let start = 0;
+    let end = 0;
+    let canIncludeReason = false;
+    for (const { segment, index } of new Intl.Segmenter("en", { granularity: "sentence" }).segment(answer)) {
+        const sentence = segment.trim();
+        // Normalize the auxiliary for recognition only. Slice the original reply.
+        const attributed = objection.exec(sentence.replace(/^they['’]d\s+/i, "They would "));
+        if (attributed && (!attributed[1] || end) && /[.!?][”"’')*]*$/.test(sentence)) {
+            // A question on its own can depend on an earlier paragraph.
+            start = 0;
+            end = index + segment.length;
+            canIncludeReason = !segment.includes("\n");
+        } else if (canIncludeReason) {
+            // When the reason follows, keep the objection and reason together
+            // without introducing a second, competing argument.
+            if (sentence && !narrator.test(sentence) && !explicitReply.test(sentence)) {
+                start = answer.lastIndexOf("\n", index - 1) + 1;
+                end = index + segment.length;
+            }
+            canIncludeReason = false;
+        }
+    }
+    return end ? answer.slice(start, end).trim() : answer;
+}
+
 // A bare application of the previous point is an operation on it. An
 // additional situation, person, date or other premise needs its own check.
 const applyPrevious = /^how (?:can|could|do|should|would) (?:i|we) (?:apply|use) (?:it|(?:this|that)(?: (?:idea|point|lesson|principle|advice))?)(?: in (?:real life|practice))?[?.!]*$/i;
@@ -62,14 +100,20 @@ export function authorTurnMemory(scope: {
         .update("netflux:author-chat:turn:v1\0").update(source).update("\0")
         .update(JSON.stringify(turns.map(turn => [turn.role, turn.content]))).digest("base64url");
     const token = authorTurnToken(metadata);
+    const current = messages.at(-1);
     const prior = messages.at(-2);
     const question = messages.at(-3);
-    const verified = token && prior?.role === "assistant" && question?.role === "user"
+    const verified = token && current?.role === "user" && prior?.role === "assistant" && question?.role === "user"
         && timingSafeEqual(Buffer.from(sign(messages.slice(0, -1))), Buffer.from(token));
     let text = "";
     let failed = false;
     return {
-        previous: verified ? { question: question.content, answer: prior.content } : undefined,
+        // Verify the complete transcript first. Only the writer sees an excerpt.
+        previous: verified ? {
+            question: question.content,
+            answer: scope.savedReplyId ? prior.content
+                : discussionExcerpt(question.content, prior.content, current.content),
+        } : undefined,
         capture(part: { type: string; text?: string; finishReason?: string }) {
             if (part.type === "error" || part.type === "abort") failed = true;
             if (part.type === "text-delta" && part.text) text += part.text;

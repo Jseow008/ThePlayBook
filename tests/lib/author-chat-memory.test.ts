@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authorDiscussion, authorTurnMemory } from "@/lib/server/author-chat-memory";
 import { authorTurnToken, CORE_ARGUMENT, FOLLOW_UP_ACTIONS, STARTER_PROMPTS } from "@/lib/author-chat-suggestions";
+import { regressions } from "../../docs/evidence/author-chat-skeptic-local-20270102.json";
 
 const user = (content: string) => ({ role: "user" as const, content });
 const assistant = (content: string) => ({ role: "assistant" as const, content });
@@ -51,6 +52,102 @@ describe("Author Chat reply continuity", () => {
         expect(authorTurnMemory(source, turns, metadata)?.previous).toBeUndefined();
         vi.stubEnv("ACCOUNT_DATA_CURSOR_SECRET", "");
         expect(authorTurnMemory(source, turns, metadata)).toBeUndefined();
+    });
+
+    const skeptic = user(STARTER_PROMPTS[1]);
+    const objection = "A skeptic might say that demand is weak. They could also question whether the product helps.";
+    const reason = "Customers might renew only because cancelling takes effort.";
+    const defence = "My response is that the products reinforce one another.";
+    const full = [objection, reason, defence].join(" ");
+    function replay(answer: string, request = action, opening = skeptic, savedReplyId?: string) {
+        const scope = { ...source, savedReplyId };
+        const turn = authorTurnMemory(scope, [opening])!;
+        turn.capture({ type: "text-delta", text: answer });
+        const metadata = turn.capture(finish);
+        const history = [opening, assistant(answer), request];
+        return { scope, metadata, history, previous: authorTurnMemory(scope, history, metadata)?.previous };
+    }
+
+    it.each(regressions)("preserves the verified objection from the $label ($title)",
+        ({ question, previousAnswer, writerExcerpt, followUp }) => {
+            expect(question).toBe(skeptic.content);
+            expect(followUp).toBe(action.content);
+            const { previous, history } = replay(previousAnswer, user(followUp), user(question));
+            expect(previous?.answer).toBe(writerExcerpt);
+            expect(previousAnswer).toContain(writerExcerpt);
+            expect(writerExcerpt).not.toBe(previousAnswer);
+            expect(history[1].content).toBe(previousAnswer);
+        });
+
+    it.each([action.content, "What’s the counterargument?", "What is the counter argument?"])(
+        "retains the objection and its supporting reason for %s", question => {
+            const { previous, history } = replay(full, user(question));
+            expect(previous).toEqual({ question: skeptic.content, answer: objection + " " + reason });
+            expect(history[1].content).toBe(full);
+        });
+
+    it("verifies even the omitted part of the answer and signs subsequent turns over the full history", () => {
+        const { scope, metadata, history } = replay(full);
+        const edited = [skeptic, assistant(full.replace(defence, "I made a different claim.")), action];
+        expect(authorTurnMemory(scope, edited, metadata)?.previous).toBeUndefined();
+        const next = authorTurnMemory(scope, history)!;
+        const reply = assistant("Complementary products can create real value.");
+        next.capture({ type: "text-delta", text: reply.content });
+        const proof = next.capture(finish);
+        expect(authorTurnMemory(scope, [...history, reply, action], proof)?.previous?.answer).toBe(reply.content);
+        expect(authorTurnMemory(scope, [...edited, reply, action], proof)?.previous).toBeUndefined();
+    });
+
+    it("stops before the author's explanation even when it mentions the skeptic again", () => {
+        const answer = objection + "\n\nThe skeptic may reject the evidence. I still disagree.";
+        expect(replay(answer).previous?.answer).toBe(objection);
+        expect(replay(objection + " The source presents evidence.").previous?.answer).toBe(objection);
+    });
+
+    it.each([
+        "One response would be that the service creates value.",
+        "The interviewer’s reply is that the service creates value.",
+        "Her answer is that the service creates value.",
+        "A possible defence is that the service creates value.",
+    ])("keeps an explicit switch of sides out of the objection (%s)", response => {
+        const answer = objection + " " + response;
+        expect(replay(answer).previous?.answer).toBe(objection);
+        expect(replay(answer, user("Go deeper")).previous?.answer).toBe(answer);
+    });
+
+    it("preserves a reason about unanswered questions", () => {
+        const criticism = objection + " Customers still have no clear answer about renewal costs.";
+        expect(replay(criticism + " " + defence).previous?.answer).toBe(criticism);
+    });
+
+    it("keeps the most recent objection and its reason together when several positions were discussed", () => {
+        const earlier = "A cautious sceptic would reasonably ask whether the schedule is realistic.";
+        const concern = "They could also challenge the cost. More meetings could leave less time for writing.";
+        const answer = earlier + "\n\n" + concern + " I see a different tradeoff.";
+        expect(replay(answer).previous?.answer).toBe(concern);
+        expect(replay(earlier + "\n\nThey might also ask how it scales. I disagree.").previous?.answer)
+            .toBe(earlier + "\n\nThey might also ask how it scales.");
+    });
+
+    it.each(["They would", "They'd", "They’d"])("preserves a later objection introduced with %s", subject => {
+        const challenge = `${subject} also question the schedule. Deadlines can slip when work is interrupted.`;
+        const answer = "A skeptic would challenge the price. It could be too high.\n\n" + challenge + " I disagree.";
+        expect(replay(answer).previous?.answer).toBe(challenge);
+        const unrelated = "They’d already finished testing. We still have questions.";
+        expect(replay(unrelated).previous?.answer).toBe(unrelated);
+    });
+
+    it("only narrows the immediately preceding verified skeptic reply for a bare counterargument", () => {
+        for (const request of [FOLLOW_UP_ACTIONS[0].prompt, FOLLOW_UP_ACTIONS[1].prompt,
+            action.content + " What evidence supports the conclusion?", "What would you do next?"]) {
+            expect(replay(full, user(request)).previous?.answer).toBe(full);
+        }
+        expect(replay(full, action, start).previous?.answer).toBe(full);
+        expect(replay(full, action, skeptic, "saved").previous?.answer).toBe(full);
+        for (const text of ["They might ask about cost. My answer is that price matters.",
+            "A skeptic might say:\n\nThe price is too high.", "The work presents two views. Here is a summary."]) {
+            expect(replay(text).previous?.answer).toBe(text);
+        }
     });
 
     it.each(["abort", "error", "length", "empty"])("cannot sign an incomplete answer (%s)", reason => {

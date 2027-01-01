@@ -1,0 +1,186 @@
+{
+  "scope": "Local Author Chat regression evidence. Only the skeptical reply presented to the writer and the fixed overview fallback changed after the prior local review. This is not hosted qualification.",
+  "hostedVerification": false,
+  "deployed": false,
+  "productionWrites": false,
+  "base": "238610b11a4a12b5acc9bf0000c3089068a8ce7f",
+  "priorLocalReviewSha256": "fdd6e2cc0e865ffc4afcedc2127e048294b7116091d16769e1654ecc1f1a5746",
+  "previousHashes": {
+    "lib/server/author-chat-memory.ts": "4a2a41e3e9e58d38d27a2695e08640ad611e9372bd715479daed81f57b15e4b5",
+    "lib/server/author-evidence.ts": "b64e60a615b3a5eeccd1ef225870fa3807351ce58f722ece847da622c6dd6556"
+  },
+  "codeHashes": {
+    "lib/server/author-chat-memory.ts": "d35d252d2511f6a931dbe60604008ab2beaab6a18c66a5cd374e2713f477ee44",
+    "lib/server/author-evidence.ts": "7c140d333963adc5d468d951bf6d4c515a089a4c2e5c46650d58a483461cb817"
+  },
+  "candidateHash": "94352e1a3c118135def3ad18af26fd19a72811ebb00be656bbbd272bacf532b5",
+  "model": "gpt-6-luna",
+  "reasoningEffort": "none",
+  "fixedReplies": {
+    "method": "A complete prior reply was authenticated before choosing the discussion excerpt. The 22 new follow-ups used the initial focused context. All 22 writer requests were byte-identical on the contraction revision. The overview fallback is not used in these signed continuations.",
+    "candidateHash": "f1ce7d63f2126b84b7e39262cce7f802c6ae7ab4411f997e54b713fd1ab54e6a",
+    "completed": 22,
+    "direct": 19,
+    "mixed": 2,
+    "miss": 1,
+    "limitations": "One interview reply reinforced the criticism. One creative-work reply gave a defence only after restating it. Another response answered a bundling objection without addressing the later AI compensation point.",
+    "recordsSha256": "c44ce80e159c0617ae1b464b6aa21a1abaa751a80822e665e2bcc855a22c15de"
+  },
+  "repeatComparison": {
+    "method": "Five fixed prior replies. Five follow-ups each with full and focused context, interleaved. The speaker, system, source and questions matched. Replies were reviewed in shuffled order with the variant hidden. Direct means a defence of the work against the objection, mixed includes a defence with unclear direction or scope, and a miss fails to answer the objection. These numbers describe the sample only.",
+    "full": {
+      "direct": 8,
+      "mixed": 3,
+      "miss": 14
+    },
+    "focused": {
+      "direct": 24,
+      "mixed": 0,
+      "miss": 1
+    },
+    "samples": [
+      {
+        "label": "Original podcast",
+        "full": {
+          "direct": 1,
+          "mixed": 0,
+          "miss": 4
+        },
+        "focused": {
+          "direct": 5,
+          "mixed": 0,
+          "miss": 0
+        }
+      },
+      {
+        "label": "Original video",
+        "full": {
+          "direct": 0,
+          "mixed": 0,
+          "miss": 5
+        },
+        "focused": {
+          "direct": 5,
+          "mixed": 0,
+          "miss": 0
+        }
+      },
+      {
+        "label": "Additional podcast",
+        "full": {
+          "direct": 3,
+          "mixed": 2,
+          "miss": 0
+        },
+        "focused": {
+          "direct": 5,
+          "mixed": 0,
+          "miss": 0
+        }
+      }
+    ],
+    "recordsSha256": "1ebce4c4b70fefc0ed71e65898a33616845be8ac6f49ebdff6aabcbe0fa977cf",
+    "gradesSha256": "eee778cfb8cc2b10fcb795edd3984e02bb128d1b71656223c8658bc0c3a33d6c"
+  },
+  "overviewFallback": {
+    "method": "A multi-topic episode was rejected when no single thesis was established. Force only the first two overview checks empty. Test a single real section with the unchanged selector, then call the writer for supported requests. Both the selector and writer use real Luna. Local fixture sessions.",
+    "supportedConversations": 6,
+    "expectedRefusals": 3,
+    "recordsSha256": "a0df7ef7eae3234f660d78a4111b7112bb1109395caa415d087695ef085d3fe7",
+    "limitations": "Body length chooses which section is checked, it is not a signal of truth. A direct result permits discussing the work. Factual questions still require their own evidence. This last check can add one selector call after two empty overview results.",
+    "candidateHash": "e417e9140a6a62b8235e405ee2d6f69afb62c02c0017d6c85cd17c5b4f4f7661",
+    "memoryHash": "b968a4f202d50345d43a6032c9978e4312fd13edfa06bbddc9341876add64c99"
+  },
+  "regressions": [
+    {
+      "label": "Original podcast",
+      "title": "Lessons on Risk, Bundling, and Reinvention from Business Leaders",
+      "question": "What would a skeptic say?",
+      "previousAnswer": "A skeptic would say that a strong balance sheet and acquisitions can look like disciplined risk management, but they can also leave unanswered questions about the risks taken, the public costs, and who ultimately benefits. My account of Bear Stearns, for example, recognizes both the effort to prevent a disorderly collapse and my concern about inherited claims afterward.\n\nThey might also question whether a connected portfolio or a subscription bundle truly reinforces itself, or whether it is simply a way to sell more products and lock in customers. The source describes the intended logic, but does not establish that every acquisition, investment, or bundle will succeed. That is the right challenge: test the long term value, incentives, and downside, not just the story management tells about them.",
+      "writerExcerpt": "A skeptic would say that a strong balance sheet and acquisitions can look like disciplined risk management, but they can also leave unanswered questions about the risks taken, the public costs, and who ultimately benefits. My account of Bear Stearns, for example, recognizes both the effort to prevent a disorderly collapse and my concern about inherited claims afterward.\n\nThey might also question whether a connected portfolio or a subscription bundle truly reinforces itself, or whether it is simply a way to sell more products and lock in customers.",
+      "followUp": "What's the strongest counterargument to your last point?",
+      "earlierReply": "The strongest counterargument is that “reinforcing” products can be a management story, not proof of durable value. Customers may use one product without wanting the others, and adding businesses can create complexity, distract leaders, or dilute quality. A bundle can boost subscriptions while obscuring whether each product earns loyalty on its own.\n\nI’d take that seriously. The source explains how shared customers and frequent use can strengthen a portfolio, but it does not prove those effects will occur in every case. The test is whether the parts genuinely improve one another and keep earning investment, not whether they fit a persuasive strategy deck.",
+      "reply": "The strongest counterargument is that a connected portfolio can create real value, not just sell more. At JPMorgan, consumer, commercial, wealth, and investment banking serve overlapping clients and refer business to one another. That is different from collecting unrelated businesses under one roof.\n\nThe same applies to a subscription bundle: if distinct products are useful on their own and bring people back for different reasons, they can make the service more valuable in daily life. But that case depends on the products genuinely reinforcing one another. The source describes that strategy, it does not prove every bundle succeeds."
+    },
+    {
+      "label": "Original video",
+      "title": "The Life of the Church",
+      "question": "What would a skeptic say?",
+      "previousAnswer": "A skeptic might say that describing the church as a living body united to Christ is a theological claim, not something established by observation. They might also question whether a church’s unity, moral life, or growth proves divine action, since those features could be explained by human commitment, leadership, and social bonds.\n\nThe source does not answer those objections by offering independent proof. It presents the church’s life as grounded in Scripture and in Christ, and argues that faithful teaching, service, and love display that truth. That is the claim a skeptic would need to assess, rather than treating the church’s own account of itself as proof.",
+      "writerExcerpt": "A skeptic might say that describing the church as a living body united to Christ is a theological claim, not something established by observation. They might also question whether a church’s unity, moral life, or growth proves divine action, since those features could be explained by human commitment, leadership, and social bonds.",
+      "followUp": "What's the strongest counterargument to your last point?",
+      "earlierReply": "The strongest counterargument is that the church’s claim to be grounded in Scripture and Christ is not independent evidence for that claim. A community can appeal to its own sacred texts and point to its virtues as confirmation, while other communities make similar appeals. So faithful teaching, service, and love may show that a church’s beliefs motivate meaningful conduct, but they do not by themselves establish that its theological claims are true.\n\nThat objection does not disprove the claims. It shows that the source’s account is a confession of faith, not a neutral demonstration that would compel a skeptic.",
+      "reply": "The strongest counterargument, from the source’s perspective, is that the church’s life is not explained merely by people cooperating. Its unity rests on shared realities in Christ, one body, one Spirit, one Lord, one faith, and one God and Father. Its health also depends on Christ as Head, the Word equipping believers, and each member serving with gifts given for the good of the whole.\n\nThat is a coherent theological explanation, but it does not by itself compel a skeptic, because it depends on accepting the source’s claims about Christ and the Spirit. The source presents those claims as the foundation of church life, not as a separate empirical proof of them."
+    },
+    {
+      "label": "Additional podcast",
+      "title": "Lessons on Risk, Bundling, and Reinvention from Business Leaders",
+      "question": "What would a skeptic say?",
+      "previousAnswer": "A skeptic would say I am telling a tidy story after the fact. Buying Bank One, making crisis acquisitions, and keeping investments high may look like sound judgment because they worked out, but success does not prove the risks were well controlled. The source gives my rationale, not enough detail to independently test every decision or compare it with the alternatives.\n\nThey might also challenge the claim that a connected portfolio and bundled products create lasting value. More businesses can mean more complexity, and cross selling can serve the company more than the customer. That is a fair test: do the parts strengthen one another in practice, and do customers get real value? The source argues they can, but it does not settle the question for every company or every decision.",
+      "writerExcerpt": "They might also challenge the claim that a connected portfolio and bundled products create lasting value. More businesses can mean more complexity, and cross selling can serve the company more than the customer.",
+      "followUp": "What's the strongest counterargument to your last point?",
+      "earlierReply": "The strongest counterargument is that scale and variety do not automatically create value. A connected portfolio only works if its parts genuinely serve overlapping customer needs and strengthen one another. Otherwise, it adds complexity, spreads attention, and makes it harder to see which businesses are actually earning trust.\n\nSo the test is not how many businesses or products you own. It is whether customers find them useful, whether the parts reinforce each other, and whether the company can keep investing without weakening its resilience.",
+      "reply": "The strongest counterargument is that the source does not claim that more businesses automatically create value. It says the parts must reinforce one another and serve overlapping customers. At JPMorgan, the argument is that consumer, commercial, wealth, and investment banking connect through shared clients, while businesses that did not fit were removed. At the Times, the bundle aims to give readers several useful ways in, so its value depends on making the subscription more useful, not merely adding products.\n\nThat still does not prove every bundle benefits customers or that complexity is harmless. It does show why “more businesses means more complexity” is not, by itself, a decisive objection."
+    },
+    {
+      "label": "Contracted follow-up",
+      "title": "Brutal Realities of Building Iconic Businesses",
+      "question": "What would a skeptic say?",
+      "previousAnswer": "A skeptic would say I’m turning my personal wiring into a business rule. I thrive on pressure, long hours, and staying close to the work, but that doesn’t prove every founder needs to run the same way. The source makes that qualification clear, some people reasonably want stable hours and time off.\n\nThey’d also say confidence, loyalty, and great production are not enough by themselves. The claims about UFC style execution improving boxing, or building an institution competitors cannot reproduce, are ambitions, not established results. The real test is whether fans trust the product, partners get value, and the business keeps executing.",
+      "writerExcerpt": "They’d also say confidence, loyalty, and great production are not enough by themselves. The claims about UFC style execution improving boxing, or building an institution competitors cannot reproduce, are ambitions, not established results.",
+      "followUp": "What's the strongest counterargument to your last point?",
+      "earlierReply": "The strongest counterargument is that I’m not saying everybody should live like I do. I’ve said some people value steady work, clear hours, and time off, and that’s a legitimate choice. My point is narrower: if you choose to build, you have to accept the responsibility that comes with it, and you still need talented people, a product fans trust, and the discipline to execute. My temperament may be personal, but those operating demands aren’t just a matter of temperament.",
+      "reply": "The strongest counterargument is that I’m treating uncertainty as a reason to discount the strategy. The UFC built trust by making the product worth the fan’s full investment, staying close to execution, and giving partners value. Those are demonstrated operating principles in my experience, not guarantees about boxing or any new venture, but they give me a credible basis to try. The skeptic is right that the outcome still has to be earned."
+    },
+    {
+      "label": "Explicit change of speaker",
+      "title": "Shocking Youth Message",
+      "question": "What would a skeptic say?",
+      "previousAnswer": "A skeptic might say this message risks treating visible moral change as proof of salvation, even though people can change for many reasons, and sincere believers can struggle deeply with sin. They might also question whether a person can reliably judge another’s spiritual state from clothing, entertainment, speech, or outward behavior.\n\nThey could further object that warnings about judgment and false assurance may frighten people without giving a clear way to know they are truly saved. The message’s answer is that assurance is not grounded in a past prayer or mere profession, but in living faith that perseveres in repentance, obedience, and spiritual fruit. Whether that answer persuades a skeptic is not established by the source.",
+      "writerExcerpt": "A skeptic might say this message risks treating visible moral change as proof of salvation, even though people can change for many reasons, and sincere believers can struggle deeply with sin. They might also question whether a person can reliably judge another’s spiritual state from clothing, entertainment, speech, or outward behavior.\n\nThey could further object that warnings about judgment and false assurance may frighten people without giving a clear way to know they are truly saved.",
+      "followUp": "What's the strongest counterargument to your last point?",
+      "earlierReply": "The strongest counterargument is that visible change is an imperfect measure of inner faith. People grow at different rates, struggle with persistent sins, and may show little outward fruit for a time. If assurance depends on judging that fruit, a tender conscience could mistake weakness for unbelief, while a hypocrite could mistake outward respectability for regeneration.\n\nThe source answers that genuine believers are not sinless, but it does not give a precise measure of how much fruit or how quickly it must appear. So that objection exposes a real difficulty in applying the test, even though it does not establish that a past prayer alone guarantees salvation.",
+      "reply": "The strongest counterargument is that the message does not make salvation depend on flawless behavior or on a person’s ability to measure themselves perfectly. It distinguishes a continuing struggle against sin from a settled, comfortable life of rebellion. Its claim is that genuine faith produces ongoing repentance, obedience, and spiritual fruit because God is at work in the believer.\n\nSo the answer to uncertainty is not to trust a past prayer or demand sinless perfection, but to examine whether faith in Christ is living and bearing fruit, while relying on Christ rather than one’s own merit. The source argues this is a biblical warning, not a promise that every struggle proves someone is lost."
+    }
+  ],
+  "freshComparison": {
+    "method": "Use all 11 of 72 new openers where the two approaches selected different text. Two follow-ups per approach per opener. Rate each answer with the approach hidden. Retain the existing context boundaries. A later change recognizes a contracted auxiliary without modifying what the reader wrote or the words of the excerpt. None of the 72 fresh openers used the contracted reporting verb.",
+    "candidateHash": "e417e9140a6a62b8235e405ee2d6f69afb62c02c0017d6c85cd17c5b4f4f7661",
+    "focused": {
+      "direct": 20,
+      "mixed": 2,
+      "miss": 0
+    },
+    "narrower": {
+      "direct": 18,
+      "mixed": 2,
+      "miss": 2
+    },
+    "responsesSha256": "1b722815248d3bdb8015b3d4dab165c1ce90fb329ec14d1734f0d5248f9a862d",
+    "gradesSha256": "78ac82b0fe2efad688a90e1eeff9d426f7756c43ff2ea8f8c3ceb8800bdb8d5f"
+  },
+  "finalReplays": {
+    "method": "Same 22 earlier replies and ten more from the preceding reader evaluation. Retain the full reader transcript. Only the two original cases and the contracted interview describe targeted fixes. This does not guarantee other model answers.",
+    "completed": 32,
+    "requestMatchesOnOriginal22": 22,
+    "originalRegressionsAnswered": 2,
+    "targetedExamples": [
+      "Original podcast",
+      "Original video",
+      "Contracted follow-up"
+    ],
+    "recordsSha256": "11cc144221b4843f8d7138ac1f0c1a60d64834e45889298890d25d18a6d8d851",
+    "assessment": "28 direct and four mixed. The four mixed cases involved persistence, a bundle and AI compensation, visibility and humility, and commitment to a relationship.",
+    "candidateHash": "17c58d70b5a54b910fcef2b7e02bb45bd1da896850334d10ea3203a0475ac377",
+    "memoryHash": "4f7e3e82d7964165ffa647a9b0c2f3b47e1ca467bd6529bb9eb20b13c2e6fd4f"
+  },
+  "replyBoundary": {
+    "previousReaderResult": "120 complete conversations. Ten direct core counterarguments. Nine direct skeptic rebuttals and one miss where a speaker’s answer immediately followed an objection in the same paragraph.",
+    "development": "Four constructed two-sided openers. Two fresh follow-ups per approach for each. Context choice hidden during review. Prior context gave zero direct, two mixed and six missed. Stopping at the change of sides gave six direct and two missed. Both versions missed the same small-habits question. The examples assess follow-ups only.",
+    "developmentResultsSha256": "5fe72366e68adc6d43605b33470f8529a26e419a5c3b6157e4597759a207215c",
+    "developmentGradesSha256": "fea9fd5d3bd79887d7d2befacb7848f4ed476e2eb6d00288ed5f648584343c05",
+    "unaffected": "The same unmodified excerpts were selected on the earlier 32 recorded replies and 72 fresh openers. The 12 new requests on the original four regression cases also matched the earlier provider request hashes.",
+    "replays": "Five recorded replies. Three new full-route follow-ups each. All 15 challenge the objection. This is a sample. It is not evidence that all skeptical questions or every subsequent reply will work.",
+    "responseRecordsSha256": "1fba0280fe8883e816b39c801f92e6c41063884a19f41dfe03e33dd65239f6d5"
+  }
+}

@@ -287,13 +287,29 @@ export async function checkAuthorEvidence(options: {
         ?? checkedAlternatives.find(plan => plan?.evidence.failure)?.evidence.failure;
     if (failure) throw failure;
     // A multi-topic work may have several arguments and no single thesis.
-    // For the fixed overview only, check the individual sections once. Keep
-    // the same reading context and require direct support from the selector.
+    // Only a fixed overview can be admitted by a directly supported section.
     if (options.wholeWork && options.question === CORE_ARGUMENT && currentQuestion === CORE_ARGUMENT) {
         const passages = options.contextText.split(SOURCE_SECTION_BOUNDARY);
         if (passages.length > 1 && passages.length <= PERSONAL_EVIDENCE_SELECTOR_LIMITS.candidates) {
-            const sectionEvidence = await select(CORE_ARGUMENT, candidatesFor(passages));
+            const candidates = candidatesFor(passages);
+            const sectionEvidence = await select(CORE_ARGUMENT, candidates);
             if (sectionEvidence.ids.length) return attributionInfo;
+
+            // The selector can reject every section because the question does
+            // not specify which one. Bound the last check to one named section.
+            // Body length chooses what to inspect. Only direct support admits it.
+            let focus: PersonalEvidenceSelectionCandidate | undefined;
+            let longest = 0;
+            for (const candidate of candidates) {
+                const text = candidate.fields[0].text;
+                const heading = /^## ([^\n]+)\n/.exec(text);
+                if (!heading) continue;
+                const length = text.slice(heading[0].length).trim().length;
+                if (length <= longest) continue;
+                longest = length;
+                focus = { ...candidate, title: heading[1] };
+            }
+            if (focus && (await select(CORE_ARGUMENT, [focus])).ids.length) return attributionInfo;
         }
     }
     return /\b(why|reasons?|motives?|motivations?|causes?|caused|because)\b/i.test(currentQuestion)
