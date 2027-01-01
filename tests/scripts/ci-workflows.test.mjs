@@ -62,8 +62,58 @@ it('keeps required job identities and an unconditional full nightly matrix', () 
   expect(nightly.on).toHaveProperty('workflow_dispatch');
   const browser = steps.find(({ name }) => name === 'Full responsive E2E');
   expect(browser.if).toBeUndefined();
-  expect(browser.run).toBe('npx playwright test --reporter=html,json,./scripts/ci-browser-profile.mjs');
+  const job = nightly.jobs['responsive-e2e'];
+  expect(job['timeout-minutes']).toBe(45);
+  expect(job.strategy).toEqual({ 'fail-fast': false, matrix: { shard: [1, 2] } });
+  expect(steps.find(step => step.name === 'Build').if).toBe('matrix.shard == 1');
+  expect(browser.run).toBe('npx playwright test --shard=${{ matrix.shard }}/2 --reporter=html,json,./scripts/ci-browser-profile.mjs');
+  expect(browser.env.RESPONSIVE_LOCAL_AUTH).toBe('1');
+  expect(steps.find(step => step.name === 'Upload Playwright Report').with.name)
+    .toBe('nightly-responsive-report-${{ matrix.shard }}');
   expect(steps.find(({ name }) => name === 'Report executed and skipped coverage').if).toBe('always()');
+});
+
+it('starts both nightly shards with the same isolated database and restricted worker as CI', () => {
+  const nightlySteps = nightly.jobs['responsive-e2e'].steps;
+  const stages = ['Setup local Supabase', 'Export local Supabase environment', 'Configure disposable snapshot worker'];
+  let previous = -1;
+  for (const name of stages) {
+    const index = nightlySteps.findIndex(step => step.name === name);
+    expect(index).toBeGreaterThan(previous);
+    const { run, env } = ci.jobs.validate.steps.find(step => step.name === name);
+    expect(nightlySteps[index].if).toBeUndefined();
+    expect(nightlySteps[index].run).toBe(run);
+    expect(nightlySteps[index].env).toEqual(env);
+    previous = index;
+  }
+  expect(previous).toBeLessThan(nightlySteps.findIndex(step => step.name === 'Build'));
+  expect(JSON.stringify(nightly)).not.toContain('secrets.');
+});
+
+it('exports only valid local credentials and fails before writing partial or remote credentials', () => {
+  const step = nightly.jobs['responsive-e2e'].steps.find(step => step.name === 'Export local Supabase environment');
+  const directory = mkdtempSync(join(tmpdir(), 'ci-local-export-'));
+  try {
+    const file = join(directory, 'env');
+    writeFileSync(join(directory, 'npx'), '#!/bin/sh\necho "$STATUS"\n', { mode: 0o700 });
+    const run = (status) => spawnSync('bash', ['-c', step.run], {
+      encoding: 'utf8', env: { PATH: directory + ':' + process.env.PATH, STATUS: status, GITHUB_ENV: file },
+    });
+    const base = 'NEXT_PUBLIC_SUPABASE_URL="http://127.0.0.1:54321"\nNEXT_PUBLIC_SUPABASE_ANON_KEY="anon"';
+    const valid = base + '\nSUPABASE_SERVICE_KEY="local.key"';
+    writeFileSync(file, '');
+    for (const status of [base, valid.replace('local.key', ''), valid.replace('127.0.0.1', 'example.org'),
+      valid + '\nSUPABASE_SERVICE_KEY="other"', valid.replace('SUPABASE_SERVICE_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY')]) {
+      expect(run(status).status).not.toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe('');
+    }
+    const result = run(valid + '\nDB_URL="private"');
+    expect(result.status).toBe(0);
+    expect(result.stdout + result.stderr).not.toMatch(/private|local\.key/);
+    expect(readFileSync(file, 'utf8')).toBe(valid.replaceAll('"', '') + '\n');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
 });
 
 it('reports skipped coverage and rejects empty or missing browser evidence', () => {
@@ -71,7 +121,7 @@ it('reports skipped coverage and rejects empty or missing browser evidence', () 
   try {
     const file = join(directory, 'report.json');
     const summary = join(directory, 'summary.md');
-    const run = () => spawnSync(process.execPath, ['scripts/report-e2e-coverage.mjs', file], {
+    const run = () => spawnSync(process.execPath, ['scripts/report-e2e-coverage.mjs', file, '1/2'], {
       encoding: 'utf8', env: { ...process.env, GITHUB_STEP_SUMMARY: summary },
     });
     expect(run().status).not.toBe(0);
@@ -79,6 +129,9 @@ it('reports skipped coverage and rejects empty or missing browser evidence', () 
     const result = run();
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('::warning::');
+    expect(result.stdout).toContain('shard 1/2');
+    writeFileSync(file, JSON.stringify({ stats: { expected: 1, unexpected: 1, flaky: 0, skipped: 0 } }));
+    expect(run().status).not.toBe(0);
     expect(readFileSync(summary, 'utf8')).toContain('skipped: 4');
     writeFileSync(file, JSON.stringify({ stats: { expected: 0, unexpected: 0, flaky: 0, skipped: 4 } }));
     expect(run().status).not.toBe(0);

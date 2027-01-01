@@ -116,20 +116,7 @@ jobs:
       - name: Export local Supabase environment
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'
         shell: bash
-        run: |
-          set -euo pipefail
-          status_output="$(
-            npx supabase status -o env \
-              --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
-              --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY \
-              --override-name auth.service_role_key=SUPABASE_SERVICE_KEY
-          )"
-          exported_environment="$(
-            printf '%s\n' "$status_output" \
-              | sed -nE 's/^(NEXT_PUBLIC_SUPABASE_URL|NEXT_PUBLIC_SUPABASE_ANON_KEY|SUPABASE_SERVICE_KEY)="(.*)"$/\1=\2/p'
-          )"
-          test "$(printf '%s\n' "$exported_environment" | sed '/^$/d' | wc -l)" -eq 3
-          printf '%s\n' "$exported_environment" >> "$GITHUB_ENV"
+        run: bash scripts/export-ci-supabase.sh
 
       - name: Configure disposable snapshot worker
         if: steps.scope.outcome != 'success' || steps.scope.outputs.run_browser != 'false'

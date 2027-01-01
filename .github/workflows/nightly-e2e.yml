@@ -10,6 +10,10 @@ permissions: {}
 jobs:
   responsive-e2e:
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -52,7 +56,7 @@ jobs:
       - name: Setup local Supabase
         env:
           DOCKER_CONFIG: ${{ runner.temp }}/netflux-supabase-docker
-        run: npx supabase start
+        run: node scripts/start-supabase-ci.mjs
 
       - name: Record image identities and remove registry credentials
         if: always()
@@ -70,21 +74,15 @@ jobs:
 
       - name: Export local Supabase environment
         shell: bash
-        run: |
-          set -euo pipefail
-          status_output="$(
-            npx supabase status -o env \
-              --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
-              --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY
-          )"
-          exported_environment="$(
-            printf '%s\n' "$status_output" \
-              | sed -nE 's/^(NEXT_PUBLIC_SUPABASE_(URL|ANON_KEY))="(.*)"$/\1=\3/p'
-          )"
-          test "$(printf '%s\n' "$exported_environment" | sed '/^$/d' | wc -l)" -eq 2
-          printf '%s\n' "$exported_environment" >> "$GITHUB_ENV"
+        run: bash scripts/export-ci-supabase.sh
+
+      - name: Configure disposable snapshot worker
+        run: node scripts/configure-ci-snapshot-worker.mjs
+        env:
+          SUPABASE_LOCAL: "1"
 
       - name: Build
+        if: matrix.shard == 1
         run: npm run build
         env:
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
@@ -103,7 +101,7 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
 
       - name: Save Playwright binaries
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.browsers.outcome == 'success' && steps.browsers.outputs.cache-hit != 'true'
+        if: matrix.shard == 1 && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.browsers.outcome == 'success' && steps.browsers.outputs.cache-hit != 'true'
         continue-on-error: true
         uses: actions/cache/save@cdf6c1fa76f9f475f3d7449005a359c84ca0f306 # v5.0.3
         with:
@@ -111,6 +109,7 @@ jobs:
           key: ${{ steps.browsers.outputs.cache-primary-key }}
 
       - name: Test compiled public journeys
+        if: matrix.shard == 1
         run: npx playwright test --config=playwright.compiled.config.ts
         env:
           NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: phc_ci_e2e
@@ -118,7 +117,7 @@ jobs:
           NEXT_PUBLIC_POSTHOG_CAPTURE_BOT_EVENTS: "true"
 
       - name: Full responsive E2E
-        run: npx playwright test --reporter=html,json,./scripts/ci-browser-profile.mjs
+        run: npx playwright test --shard=${{ matrix.shard }}/2 --reporter=html,json,./scripts/ci-browser-profile.mjs
         env:
           RESPONSIVE_LOCAL_AUTH: "1"
           SMOKE_READ_PATH: /read/11111111-1111-4111-8111-111111111111
@@ -129,13 +128,13 @@ jobs:
 
       - name: Report executed and skipped coverage
         if: always()
-        run: node scripts/report-e2e-coverage.mjs test-results/nightly.json
+        run: node scripts/report-e2e-coverage.mjs test-results/nightly.json ${{ matrix.shard }}/2
 
       - name: Upload Playwright Report
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: nightly-responsive-report
+          name: nightly-responsive-report-${{ matrix.shard }}
           path: |
             playwright-report/
             playwright-report-compiled/

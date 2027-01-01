@@ -13,7 +13,7 @@ export function skipReason(test) {
     [/explicit live or synthetic loopback/, 'Explicit protected smoke only'],
     [/SMOKE_READ_PATH|RESPONSIVE_READ_PATH|RESPONSIVE_PREVIEW_PATH/, 'Public route fixture missing'],
     [/two sections/, 'Second section missing'],
-    [/Touch gesture probe|bottom navigation|tablet-portrait project/, 'Viewport or engine restriction'],
+    [/Touch gesture probe|bottom navigation|tablet-portrait project|Landscape keyboard regression|Only for the disposable local desktop and mobile suite/, 'Viewport or engine restriction'],
     [/data set|feed cards|takeaways opener/i, 'Content fixture missing'],
     [/disposable local Supabase credentials/, 'Local Supabase credentials missing'],
   ]) if (pattern.test(note)) return label;
