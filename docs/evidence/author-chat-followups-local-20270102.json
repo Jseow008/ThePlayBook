@@ -1,0 +1,211 @@
+{
+  "scope": "Local review of Author Chat examples and suggested follow-ups at capture time. All browser totals include adverse results. No hosted certification.",
+  "hostedVerification": false,
+  "deployed": false,
+  "productionWrites": false,
+  "model": "gpt-6-luna",
+  "reasoningEffort": "none",
+  "priorLocalReviewSha256": "9eb0ee6345086455f1e1de73a40bae9ba4837df2ae2a7b512839ca5c6bc10d80",
+  "previousMemoryHash": "05ebf1f5608fbfa95b91a1ed47ce46e6e7f379e617d407596e82d86975ede34f",
+  "memoryHash": "7a016e282f6aa393521a0214c2b7928662a12bd49aae265acb4cf8d65ecffb4f",
+  "candidateHash": "2b8d64e361bfda081a18e324ab23b565e6c1bb438b419b5e0cb3117b7eafd61e",
+  "change": "Only an application example can focus on one strongly matched source section. Whole-work examples retain the other chapters.",
+  "checks": [
+    {
+      "title": "Thinking in Bets",
+      "question": "How can I apply this in real life?",
+      "previousAnswer": "Start by treating important choices as bets, not certainties. Before deciding, write down what you believe, how confident you are, what you do not know, and what outcomes could follow. A probability such as “70 percent likely” is more useful than “definitely,” because it leaves room to update when new information arrives.\n\nAfterward, evaluate the decision separately from the result. Ask what you knew at the time, which parts were skill and which may have been luck, and what you would change next time. For bigger or emotionally charged choices, use 10-10-10, consider how you may feel in ten minutes, ten months, and ten years, then map several possible futures. A trusted group can help audit your reasoning, especially if members share relevant information, welcome dissent, and focus on accuracy rather than reassurance.",
+      "followUp": "Give me a concrete real-world example of your last point.",
+      "previousReply": "Suppose you are deciding whether to leave a stable job for a startup. Ask two or three trusted people to review your thinking before you decide. Share the full picture, including your savings, the startup’s funding and risks, your reasons for wanting to leave, and what would make you stay. Don’t just ask them to reassure you.\n\nHave each person challenge the assumptions: “What evidence supports this growth forecast?” “What might I be overlooking because I want this to work?” Also ask them to review your reasoning without first telling them how the decision turned out. The goal is not to have the group choose for you. It is to surface missing information and test your confidence before you place the bet.",
+      "writerExcerpt": "A trusted group can help audit your reasoning, especially if members share relevant information, welcome dissent, and focus on accuracy rather than reassurance.",
+      "requestSha256": "4fd817b94c3ee0862a6b49928ea6f7ab1bf568a54e9d305593a866d1856edde3",
+      "answers": [
+        "For example, before making a major career decision, share your reasoning with a small group and ask them to test your assumptions, including what evidence might change your mind. The key is to agree that the goal is accuracy, not simply making you feel better about the choice. The source supports this kind of truthseeking process, but it does not prescribe career decisions or a particular group format.",
+        "Suppose you are deciding whether to accept a job offer. Rather than asking friends only to reassure you, bring a small group the reasons you favor the offer and the concerns you have. Ask each person to challenge your assumptions and point out what evidence might change your mind.\n\nThe key is to agree that the goal is a more accurate view, not a vote of confidence. The source supports that approach, though it does not prescribe this specific job decision.",
+        "For example, before making a major career decision, I could ask a few trusted people to review my reasoning. I would invite them to challenge my assumptions and offer different perspectives, rather than simply reassure me that I am right. The goal is to test whether my view is accurate, not to collect agreement."
+      ]
+    },
+    {
+      "title": "Friendship Without Scorekeeping, Creative Work, and Modern Life",
+      "question": "What would a skeptic say?",
+      "previousAnswer": "A skeptic might say that “give freely” sounds lovely until one person keeps giving and the other keeps taking. A reservoir of goodwill can help a friendship through a hard patch, but it can also become an excuse to ignore a clear pattern of disrespect. The answer is not a spreadsheet, but it is not pretending your feelings carry no information either.\n\nThey might also question whether showing up, commitment, and creative effort are being romanticized. One loyal friend calling matters, but it does not fix every problem. Committing can turn a possibility into a relationship, but commitment is not proof you chose well. And “make more than you criticize” is a useful standard, not a reason to silence criticism. The source supports those cautions; it does not settle exactly where patience should end and a boundary should begin.",
+      "followUp": "Give me a concrete real-world example of your last point.",
+      "previousReply": "Say a colleague proposes a new weekly meeting to improve a struggling project. You think it will waste everyone’s time. Instead of posting, “This is pointless,” you could explain the specific problem you see, suggest a shorter trial meeting with a clear agenda, or offer a better way to share updates.\n\nThat is contributing more than you criticize: not avoiding disagreement, but making the disagreement useful. The source supports that principle, though this workplace example is mine.",
+      "writerExcerpt": "The source supports those cautions; it does not settle exactly where patience should end and a boundary should begin.",
+      "requestSha256": "4c6ba242798c847bcfadd523e40d0a9783f5b2a513370e57f3e406574c92674e",
+      "answers": [
+        "Say a friend cancels plans once because life got messy. I would not update some imaginary friendship ledger, I would give them room. But if they repeatedly call only when they need help, ignore your needs, and leave you feeling depleted, that pattern is information. You can name it and set a boundary without turning every favor into a transaction.",
+        "Imagine you lend a friend money once, and they are slow to repay it. That alone may be a rough patch, not proof the friendship is exploitative. But if they keep borrowing, ignore your messages about repayment, and leave you feeling used after every interaction, the pattern is information. You do not need a running tally of every favor to set a boundary and stop lending.\n\nThe specific scenario is my illustration, not an example from the source. The source supports the distinction: give without scorekeeping, but respond when disrespect or exploitation becomes unmistakable.",
+        "Suppose a friend cancels plans once because work has overwhelmed them. I would not turn that into a debt on the friendship ledger. If they repeatedly cancel at the last minute, never acknowledge the effect, and leave me feeling drained, I would treat that pattern as information and set a boundary, rather than keep score of each favor."
+      ]
+    },
+    {
+      "title": "In Lieu of Ideology: An Intellectual Biography of Goh Keng Swee",
+      "question": "What's the core argument?",
+      "previousAnswer": "My core argument is that Goh Keng Swee’s public work is best understood through the way he thought, not through a fixed ideology or a sequence of offices. His own speeches, essays, and policy papers show a practical, research minded thinker who tested ideas against Singapore’s circumstances rather than importing ready made models.\n\nThat method connected fields often treated separately. Goh approached economic planning, defence, and education as problems requiring close study and workable adaptation. The biography traces how that habit of empirical reasoning shaped his contribution to nation building.",
+      "followUp": "Give me a concrete real-world example of your last point.",
+      "previousReply": "A concrete example would need to come from one of Goh’s actual policies or writings. The material I have here says the biography follows his reasoning alongside his work in several ministries, but it does not name a policy or give enough detail to identify a specific case.",
+      "writerExcerpt": "The biography traces how that habit of empirical reasoning shaped his contribution to nation building.",
+      "requestSha256": "c2dd9d11d062b081842c29143d7325a5c53b3bc10934fd486d0bd44842c42865",
+      "answers": [
+        "A concrete example is Goh’s response to the planned British military withdrawal. In 1968, he estimated the spending Singapore would lose and set out how public construction, local defence spending, and private investment could be timed to replace some of it. That shows economic planning grounded in a specific local problem, rather than simply applying an off the shelf model.",
+        "A concrete example is Goh’s response to the planned British military withdrawal. In 1968, he estimated that British spending would fall by $900 million over four years, then set out ways to offset part of that loss through public construction, local defence spending, and private investment. It shows him treating an economic shock as a practical planning problem, rather than applying a ready made doctrine.",
+        "A concrete example is Goh’s response to Britain’s planned military withdrawal. In 1968 he estimated that the withdrawal would reduce British spending by $900 million over four years, then set out how public construction, local defence spending, and private investment could be timed to replace some of the lost demand. That is a specific instance of treating policy as a practical response to Singapore’s conditions, rather than simply applying a ready made economic model."
+      ]
+    }
+  ],
+  "tests": {
+    "prior": {
+      "sessions": 120,
+      "turns": 240,
+      "types": {
+        "book": 48,
+        "podcast": 36,
+        "video": 36
+      },
+      "accounts": {
+        "guest": 80,
+        "member": 40
+      },
+      "platforms": {
+        "chromium": 60,
+        "webkit": 60
+      },
+      "pairs": {
+        "10": 10,
+        "11": 10,
+        "12": 10,
+        "20": 10,
+        "21": 10,
+        "22": 10,
+        "30": 10,
+        "31": 10,
+        "32": 10,
+        "00": 10,
+        "01": 10,
+        "02": 10
+      },
+      "reloads": 40,
+      "msToComplete": [
+        {
+          "p50": 5017.5,
+          "p95": 6824,
+          "max": 7481
+        },
+        {
+          "p50": 3011,
+          "p95": 4769,
+          "max": 5510
+        }
+      ]
+    },
+    "intermediate": {
+      "sessions": 46,
+      "turns": 92,
+      "types": {
+        "book": 16,
+        "podcast": 15,
+        "video": 15
+      },
+      "accounts": {
+        "guest": 30,
+        "member": 16
+      },
+      "platforms": {
+        "webkit": 23,
+        "chromium": 23
+      },
+      "pairs": {
+        "10": 3,
+        "11": 3,
+        "12": 13,
+        "20": 3,
+        "21": 3,
+        "22": 3,
+        "30": 3,
+        "31": 3,
+        "32": 3,
+        "00": 3,
+        "01": 3,
+        "02": 3
+      },
+      "reloads": 22,
+      "msToComplete": [
+        {
+          "p50": 4775.5,
+          "p95": 6199,
+          "max": 7155
+        },
+        {
+          "p50": 2777,
+          "p95": 4483,
+          "max": 5355
+        }
+      ]
+    },
+    "candidate": {
+      "sessions": 67,
+      "turns": 134,
+      "types": {
+        "book": 25,
+        "podcast": 21,
+        "video": 21
+      },
+      "accounts": {
+        "guest": 45,
+        "member": 22
+      },
+      "platforms": {
+        "webkit": 33,
+        "chromium": 34
+      },
+      "pairs": {
+        "10": 3,
+        "11": 13,
+        "12": 3,
+        "20": 3,
+        "21": 4,
+        "22": 3,
+        "30": 3,
+        "31": 13,
+        "32": 3,
+        "01": 13,
+        "00": 3,
+        "02": 3
+      },
+      "reloads": 23,
+      "msToComplete": [
+        {
+          "p50": 4679,
+          "p95": 6423,
+          "max": 8615
+        },
+        {
+          "p50": 2497,
+          "p95": 3966,
+          "max": 4451
+        }
+      ]
+    },
+    "method": "Each pair uses two genuine responses. The previous rounds covered all 12 combinations on 13 titles. The candidate repeated all 12 on the three works with new issues, all three changed paths on the other ten and the original decision example. Every page run checked the questions, successful completion, signed dialogue, intact history and absence of browser errors. Replays reuse the exact prior text with new replies.",
+    "assessment": "All nine targeted replays on this revision were direct. All 67 browser pairs completed. The broader relevance review is separate from transport checks and is not exhaustive factual verification.",
+    "limitation": "An earlier group podcast question mixed several objections. Five fixed-input replies repeated the skepticism. A new opening on the same title gave a direct reply, which does not resolve the earlier ambiguity. A sermon rebuttal addressed the main objection more directly than its final subpoint.",
+    "excluded": "Two initial signed-in pilots needed a missing local snapshot worker and one browser run encountered a local font proxy error. All three completed on targeted reruns. Incomplete infrastructure attempts are outside the browser totals."
+  },
+  "candidateBrowserUsage": {
+    "calls": 205,
+    "usd": 0.019038225,
+    "input": 456705,
+    "cachedInput": 444935,
+    "cacheWrites": 11155,
+    "output": 26266
+  },
+  "localRunUsageEstimateIncludingDevelopment": {
+    "calls": 1062,
+    "usd": 0.09917543,
+    "input": 2254060,
+    "cachedInput": 2159598,
+    "cacheWrites": 74430,
+    "output": 132545
+  }
+}

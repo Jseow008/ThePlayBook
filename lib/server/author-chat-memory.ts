@@ -12,6 +12,7 @@ function controlText(text: string) {
 const actions = new Set(FOLLOW_UP_ACTIONS.flatMap(action => [controlText(action.prompt), controlText(action.label)]));
 const starters = new Set(STARTER_PROMPTS.map(controlText));
 const skepticQuestion = controlText(STARTER_PROMPTS[1]);
+const applicationQuestion = controlText(STARTER_PROMPTS[2]);
 const example = new Set([FOLLOW_UP_ACTIONS[1].prompt, FOLLOW_UP_ACTIONS[1].label].map(controlText));
 const counterargument = new Set([FOLLOW_UP_ACTIONS[2].prompt, FOLLOW_UP_ACTIONS[2].label].map(controlText));
 const sentences = new Intl.Segmenter("en", { granularity: "sentence" });
@@ -157,7 +158,9 @@ export function authorTurnMemory(scope: {
     let failed = false;
     return {
         // Verify the complete transcript first. Only the writer sees an excerpt.
-        examplePoint,
+        // Only an application asks how to carry out a particular practice.
+        // Whole-work ideas may be illustrated far from their introduction.
+        examplePoint: verified && controlText(question.content) === applicationQuestion ? examplePoint : undefined,
         previous: verified ? {
             question: question.content,
             answer: scope.savedReplyId ? prior.content

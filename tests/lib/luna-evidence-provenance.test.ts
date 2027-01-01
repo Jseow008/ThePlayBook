@@ -96,12 +96,18 @@ describe("Luna recorded decisions remain bound to evaluated requests and adapter
         expect(stance).toMatchObject({ priorLocalReviewSha256: sha(examples), previousMemoryHash: focus.codeHashes[memory],
             hostedVerification: false, deployed: false, productionWrites: false,
             model: local.model, reasoningEffort: local.reasoningEffort });
+        const followUps = read("docs/evidence/author-chat-followups-local-20270102.json");
+        expect(sha(followUps)).toBe("c481f05c20d724c7258f7d9f22e2f6a8705a569627f98621f1d691c7565daf03");
+        const coverage = JSON.parse(followUps);
+        expect(coverage).toMatchObject({ priorLocalReviewSha256: sha(objection), previousMemoryHash: stance.memoryHash,
+            hostedVerification: false, deployed: false, productionWrites: false,
+            model: local.model, reasoningEffort: local.reasoningEffort });
         for (const [path, digest] of Object.entries(local.codeHashes)) {
             if (revised.includes(path)) expect(revision.previousHashes[path], path).toBe(digest);
             const before = revised.includes(path) ? revision.codeHashes[path] : digest;
             if (focused.includes(path)) expect(focus.previousHashes[path], path).toBe(before);
             const reviewed = focused.includes(path) ? focus.codeHashes[path] : before;
-            expect(sha(read(path)), path).toBe(path === memory ? stance.memoryHash : reviewed);
+            expect(sha(read(path)), path).toBe(path === memory ? coverage.memoryHash : reviewed);
         }
     });
     it("preserves every historical low-reasoning response without relabeling it as none", () => {

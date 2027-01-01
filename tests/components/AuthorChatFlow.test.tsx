@@ -222,6 +222,9 @@ it.each([
     { name: "different follow-up", other: different, narrow: false, deeper: true },
     { name: "weak overlap", other: different, narrow: false, weak: true },
     { name: "long source", other: different.repeat(400), narrow: false },
+    { name: "overview with examples in later chapters", other: different, narrow: false, starter: 0 },
+    { name: "skeptic's overview", other: different, narrow: false, starter: 1 },
+    { name: "most important idea", other: different, narrow: false, starter: 3 },
 ])("selects a complete section only for a clear example focus ($name)", async test => {
     if (test.panel) {
         fixture.source.type = sources[2].type;
@@ -236,7 +239,7 @@ it.each([
     const model = provider(["Plan your work.\n\nReview the assumptions. " + point, next]);
     fixture.model.mockReturnValue(model);
     reader();
-    fireEvent.click(await screen.findByRole("button", { name: STARTER_PROMPTS[2] }));
+    fireEvent.click(await screen.findByRole("button", { name: STARTER_PROMPTS[test.starter ?? 2] }));
     fireEvent.click(await waitForFollowUp(FOLLOW_UP_ACTIONS[test.deeper ? 0 : 1].label));
     await screen.findByText(next);
     const [opening, reply] = model.doStreamCalls;
