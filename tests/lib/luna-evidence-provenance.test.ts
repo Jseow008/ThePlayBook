@@ -32,7 +32,8 @@ const reviewedSources = new Map([
     // Phase 7.4 compact buttons insert the same two full questions. No request changes.
     // Phase 5 adds confirmation and session recovery. Same prompt text, scope, transport and request bodies.
     // Phase 6 focus and chat presentation only. Requests, retrieval and models are unchanged.
-    ["components/reader/AuthorChat.tsx", "4b9e40457f65d49316a9c97fd88f72e5b53fdb8efdbe3d0062333c47ab046217"],
+    // #464 compact viewport classes only. Passage starters, provider and request remain unchanged.
+    ["components/reader/AuthorChat.tsx", "c66cd622f78e2ff3dc6b7897838e523a45e536e6ec899c25cf228e28d0c1ad12"],
     ["components/reader/CompletionCard.tsx", "8a1c2d62e5764b202dd54b3e66acec7a905c2c5cb1b5cc09e30a5db1bc64458e"],
     // Playback holds the selected section until Follow. Source and reply IDs are unchanged.
     // Account changes reset the player and activity timer. No AI request changes.

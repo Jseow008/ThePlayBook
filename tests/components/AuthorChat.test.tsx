@@ -230,6 +230,17 @@ describe("AuthorChat", () => {
         });
     });
 
+    it("compacts the full Author composer when a keyboard leaves a short viewport", async () => {
+        vi.stubGlobal("innerHeight", 390);
+        vi.stubGlobal("visualViewport", {
+            height: 230, offsetTop: 0, scale: 1,
+            addEventListener: vi.fn(), removeEventListener: vi.fn(),
+        });
+        render(<AuthorChat {...defaultProps} />);
+        await waitFor(() => expect(screen.getByTestId("author-chat-dialog"))
+            .toHaveClass("reader-compact-chat", "reader-short-chat"));
+    });
+
     it("allows a saved reply preview to grow past the starter panel until dismissed", async () => {
         const ownerKey = JSON.stringify(["account", "session"]);
         vi.mocked(useVerifiedChatSession).mockReturnValue({

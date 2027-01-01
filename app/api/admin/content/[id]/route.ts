@@ -551,7 +551,7 @@ export async function PUT(request: NextRequest, { params }: RouteParams) {
         const { data: saveReceipt, error: updateGraphError } = await supabase.rpc("admin_save_content_revision", rpcArgs);
 
         if (updateGraphError) {
-            if (updateGraphError.code === "40001") {
+            if (updateGraphError.code === "PT409" || updateGraphError.code === "40001") {
                 return apiError("CONFLICT", updateGraphError.message, 409, requestId,
                     z.guid().safeParse(updateGraphError.hint).success ? { draftId: updateGraphError.hint } : { reason: "revision_conflict" });
             }

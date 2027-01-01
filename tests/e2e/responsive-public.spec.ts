@@ -262,6 +262,18 @@ test.describe('responsive public routes', () => {
 
         await expectFocusedInputVisibleAfterKeyboard(page, authorChatInput);
         await expectNoDocumentHorizontalScroll(page);
+        if (viewport?.width === 844 && viewport.height === 390) {
+            const question = Array(9).fill('Practice question').join('\n');
+            await authorChatInput.fill(question);
+            for (const height of [390, 320, 230]) {
+                await page.setViewportSize({ width: 844, height });
+                await expect(authorChatInput).toHaveValue(question);
+                await expect(authorChatInput).toBeInViewport({ ratio: 1 });
+                await expect(sendMessageButton).toBeInViewport({ ratio: 1 });
+            }
+            await authorChatInput.clear();
+            await page.setViewportSize(viewport);
+        }
         await closeChatButton.click();
         await expect(authorChat).toHaveCount(0);
         await expect(discussButton).toBeFocused();

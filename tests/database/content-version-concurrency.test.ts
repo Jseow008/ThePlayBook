@@ -25,7 +25,7 @@ suite("edition admission on an explicitly disposable database", () => {
             expect(typeof first.updated_at).toBe("string");
             const next = await save(first.updated_at, { title: "Second save", audio_url: "https://example.invalid/new.mp3" });
             expect(next.updated_at).not.toBe(first.updated_at);
-            await expect(save(first.updated_at, { title: "Stale edit" })).rejects.toMatchObject({ code: "40001" });
+            await expect(save(first.updated_at, { title: "Stale edit" })).rejects.toMatchObject({ code: "PT409" });
             const state = await db.query(`SELECT c.title, c.audio_url, c.updated_at = $2::timestamptz AS exact_stamp,
                 s.start_time_sec, s.end_time_sec FROM public.content_item c JOIN public.segment s ON c.id=s.item_id WHERE c.id=$1`, [id, next.updated_at]);
             expect(state.rows).toEqual([{ title: "Second save", audio_url: "https://example.invalid/new.mp3",
@@ -78,6 +78,8 @@ suite("edition admission on an explicitly disposable database", () => {
             );
             expect(saved.rows[0].receipt).toMatchObject({ content_id: otherId, created_version: false });
             const conflict = { code: "40001", message: "Another revision is in progress; reload and try again" };
+            await expect(saveWithDeadline("SELECT public.admin_save_content_revision($1)", [heldId]))
+                .rejects.toMatchObject({ ...conflict, code: "PT409" });
             await expect(saveWithDeadline("SELECT public.admin_create_content_version($1, now())", [heldId]))
                 .rejects.toMatchObject(conflict);
             await expect(saveWithDeadline("SELECT public.admin_replace_content($1, $2, now(), now())", [otherId, heldId]))

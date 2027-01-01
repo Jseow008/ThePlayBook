@@ -1,3 +1,11 @@
+## 2027-01-01 | PR #464 device rehearsal
+
+Same release worktree and branch. On `f5794caa` lint, typecheck, security and 15 read-only preview checks passed. Both disposable runs found an Admin save timeout followed by pool exhaustion, a clipped nine-line Author draft at 230px and a tablet fixture that left the full player onscreen. The first three compiled signed-in journeys passed. WebKit needs secure loopback transport for Auth and PostgREST.
+
+The original plan assumed no migration. The [Supabase retry issue](https://supabase.com/kb/troubleshooting/high-cpu-and-infinite-transaction-retries-when-using-custom-error-codes-in-rpc-functions-77326b) requires a function-only correction. Change the three explicit save conflicts from 40001 to PT409. Keep signature, grants, row and advisory locks and exact save receipts. Preserve client compatibility with both codes. The live function body matches migration 20261227144527. Recover the prior definition from that migration if necessary. Extend the compact composer to Author chat and the landscape test to nine lines. Local lint, types, 84 focused tests and 135 unique migration versions passed.
+
+Before promotion, repeat database and browser checks including real conflicts, verify the exact migration and compare history, permissions and definition after application. Record the assigned version, final tree, production verification and limitations in the PR. Use the approved one-time hosted branch exception. No production fixtures.
+
 ## 2027-01-01 | PR #464 security check
 
 Same worktree and branch. First candidate `c93c1e3e` matched tree `1a20ed88` and GitHub scope. The [production dependency audit](https://github.com/Jseow008/ThePlayBook/actions/runs/53131060534) blocked four ws advisories. Update only the two transitive lockfile entries to 8.23.4 and 7.5.16, keeping audit policy unchanged. Re-run checks on the final candidate. Production preflight matched 134 migration versions and recorded SQL, and five read-only permission checks passed.

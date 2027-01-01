@@ -298,8 +298,9 @@ function ReaderConversation({
         .find((message) => message.role === "assistant")?.id;
     const isEmptyState = displayMessages.length === 0;
     const isPassageIntro = !!passage && isEmptyState && !reference;
-    const compactPassage = !!passage && visualViewportHeight !== null && visualViewportHeight < 360;
-    const shortPassage = compactPassage && visualViewportHeight < 270;
+    const compactChat = visualViewportHeight !== null && visualViewportHeight < 360;
+    const compactPassage = !!passage && compactChat;
+    const shortChat = compactChat && visualViewportHeight < 270;
     const currentSpeaker = displayMessages.findLast((message) => message.speaker !== undefined)?.speaker;
     const activeSpeaker = currentSpeaker === undefined ? chatSpeaker : currentSpeaker;
     const isSourceDiscussion = !!passage || activeSpeaker === null;
@@ -323,8 +324,8 @@ function ReaderConversation({
                 `reader-${readerTheme}`,
                 `fixed inset-x-0 top-0 ${OVERLAY_LAYER_CLASS.popover} flex h-[100dvh] min-h-0 flex-col overflow-hidden overscroll-none bg-background/95 text-foreground backdrop-blur-md focus:outline-none animate-in fade-in duration-300 motion-reduce:animate-none motion-reduce:transition-none`,
                 passage && "ph-no-capture top-auto bottom-0 left-auto w-full rounded-t-3xl border border-border bg-card shadow-2xl transition-opacity sm:max-w-md",
-                compactPassage && "reader-compact-chat",
-                shortPassage && "reader-short-chat",
+                compactChat && "reader-compact-chat",
+                shortChat && "reader-short-chat",
                 passage && (isPassageIntro ? "h-auto" : "h-[46rem]"),
                 passage && (isPassageIntro && showStarters
                     ? "max-h-[min(34rem,var(--passage-viewport))]"
@@ -406,7 +407,7 @@ function ReaderConversation({
                                     selected={reference} hasMessages={!isEmptyState} busy={blocked || isStreaming}
                                     initial={initialReply} open={previewOpen} setOpen={setPreviewOpen}
                                     onUse={value => { recovery.selectReply(value); textareaRef.current?.focus(); }}/>}
-                                {isPassageIntro && showStarters && !(shortPassage && input) && (
+                                {isPassageIntro && showStarters && !(shortChat && input) && (
                                     <section className={cn("grid gap-2", compactPassage && "grid-cols-2")}>
                                         {!compactPassage && <p className="mb-1 text-base font-semibold">What would you like to know?</p>}
                                         {[
