@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useId, useRef, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,7 @@ export function ContentLane({
     showCardDesktopQuickActions = false,
     showCardUserCompletionBadge = false,
 }: ContentLaneProps) {
+    const titleId = useId();
     const scrollRef = useRef<HTMLDivElement>(null);
     const [showLeftArrow, setShowLeftArrow] = useState(false);
     const [showRightArrow, setShowRightArrow] = useState(false);
@@ -80,9 +81,10 @@ export function ContentLane({
         if (!container) return;
 
         const { scrollLeft, scrollWidth, clientWidth } = container;
-        const hasOverflow = scrollWidth > clientWidth + 20;
-        setShowLeftArrow(scrollLeft > 20);
-        setShowRightArrow(hasOverflow && scrollLeft < scrollWidth - clientWidth - 20);
+        const maxScroll = scrollWidth - clientWidth;
+        // Keep both controls mounted at the ends, allowing for fractional scrolling.
+        setShowLeftArrow(maxScroll > 1 && scrollLeft > 1);
+        setShowRightArrow(scrollLeft < maxScroll - 1);
     }, []);
 
     useEffect(() => {
@@ -131,52 +133,47 @@ export function ContentLane({
     if (items.length === 0) return null;
 
     return (
-        <section
-            className={cn("py-0.5 md:py-2 group/lane animate-in fade-in duration-500")}
-        >
-            {/* Header */}
-            <div className="mb-1.5 flex items-center justify-between px-4 md:mb-2 md:px-6 lg:px-16">
-                <h2 className="flex min-w-0 items-center gap-2 font-display text-lg font-semibold tracking-tight text-foreground md:text-2xl">
+        <section aria-labelledby={titleId} className="animate-in fade-in py-0.5 duration-500 md:py-2">
+            <div className="mb-1.5 flex items-center justify-between gap-3 px-4 md:mb-2 md:px-6 lg:pl-16 lg:pr-25">
+                <h2 id={titleId} className="min-w-0 font-display text-lg font-semibold tracking-tight wrap-anywhere text-foreground md:text-2xl">
                     {title}
+                </h2>
+                <div className="flex shrink-0 items-center">
                     {viewAllHref && (
                         <Link
                             href={viewAllHref}
-                            className="focus-ring hidden items-center rounded-sm text-sm font-normal text-muted-foreground transition-all hover:translate-x-1 hover:text-primary motion-reduce:transition-none md:inline-flex md:opacity-0 md:group-hover/lane:opacity-100 md:focus-visible:opacity-100"
+                            className="focus-ring touch-target-44 -my-2 inline-flex min-h-11 items-center gap-1 rounded-sm text-[13px] font-medium text-foreground/85 transition-colors hover:text-foreground md:-my-1.5 md:text-sm"
                         >
-                            <span className="flex items-center gap-1">
-                                Explore All <ChevronRight className="size-4" />
-                            </span>
+                            See all <ChevronRight className="size-4 md:hidden" aria-hidden="true" />
                         </Link>
                     )}
-                </h2>
-                {viewAllHref ? (
-                    <Link
-                        href={viewAllHref}
-                        className="focus-ring touch-target-44 ml-3 inline-flex shrink-0 items-center gap-0.5 rounded-sm text-xs font-medium text-muted-foreground transition-colors active:text-foreground md:hidden"
-                    >
-                        See all <ChevronRight className="size-3.5" aria-hidden="true" />
-                    </Link>
-                ) : null}
+                    {(showLeftArrow || showRightArrow) && (
+                        <div className="hidden items-center md:-my-1.5 md:flex">
+                            {viewAllHref && <span className="mx-3 h-4 w-px bg-white/20" aria-hidden="true" />}
+                            {(["left", "right"] as const).map(direction => {
+                                const Arrow = direction === "left" ? ChevronLeft : ChevronRight;
+                                const available = direction === "left" ? showLeftArrow : showRightArrow;
+                                return (
+                                    <button
+                                        key={direction}
+                                        type="button"
+                                        onClick={() => scroll(direction)}
+                                        aria-label={`Scroll ${direction}`}
+                                        disabled={!available}
+                                        className="focus-ring group grid size-11 place-items-center rounded-full disabled:opacity-40"
+                                    >
+                                        <span className="grid size-8.5 place-items-center rounded-full border border-white/25 bg-white/5 transition-colors group-enabled:group-hover:bg-white/15">
+                                            <Arrow className="size-4.5" aria-hidden="true" />
+                                        </span>
+                                    </button>
+                                );
+                            })}
+                        </div>
+                    )}
+                </div>
             </div>
 
-            {/* Carousel */}
             <div className="relative">
-                {/* Left Arrow */}
-                <button
-                    type="button"
-                    onClick={() => scroll("left")}
-                    aria-label="Scroll left"
-                    className={cn(
-                        "focus-ring absolute left-2 top-1/2 -translate-y-1/2 z-20 hidden w-11 h-11 rounded-full bg-background/70 backdrop-blur-md text-foreground border border-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.5)] items-center justify-center transition-all hover:bg-background/90 hover:scale-110 active:scale-95 md:flex",
-                        showLeftArrow
-                            ? "opacity-40 group-hover/lane:opacity-100"
-                            : "opacity-0 pointer-events-none"
-                    )}
-                >
-                    <ChevronLeft className="size-6" />
-                </button>
-
-                {/* Content */}
                 {/* Scroll Container Wrapper - Clipped to hide scrollbar */}
                 <div className="relative w-full overflow-hidden">
                     <div
@@ -207,21 +204,6 @@ export function ContentLane({
                         </div>
                     </div>
                 </div>
-
-                {/* Right Arrow */}
-                <button
-                    type="button"
-                    onClick={() => scroll("right")}
-                    aria-label="Scroll right"
-                    className={cn(
-                        "focus-ring absolute right-2 top-1/2 -translate-y-1/2 z-20 hidden w-11 h-11 rounded-full bg-background/70 backdrop-blur-md text-foreground border border-white/10 shadow-[0_4px_16px_rgba(0,0,0,0.5)] items-center justify-center transition-all hover:bg-background/90 hover:scale-110 active:scale-95 md:flex",
-                        showRightArrow
-                            ? "opacity-60 group-hover/lane:opacity-100"
-                            : "opacity-0 pointer-events-none"
-                    )}
-                >
-                    <ChevronRight className="size-6" />
-                </button>
 
                 {/* Fade edges */}
                 <div

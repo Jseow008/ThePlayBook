@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import type { FocusEvent } from "react";
 import Link from "next/link";
-import { Info, BookOpen, Clock } from "lucide-react";
+import { Info, BookOpen, ChevronLeft, ChevronRight, Clock, Pause, Play } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { buildReadPath } from "@/lib/content-paths";
 import type { ContentItem } from "@/types/database";
@@ -25,6 +25,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
     const [incomingVisible, setIncomingVisible] = useState(true);
     const [outgoingVisible, setOutgoingVisible] = useState(false);
     const [contentVisible, setContentVisible] = useState(true);
+    const [rotationStopped, setRotationStopped] = useState(false);
     const [isFocusPaused, setIsFocusPaused] = useState(false);
     const [isHeroInView, setIsHeroInView] = useState(true);
     const [isDocumentVisible, setIsDocumentVisible] = useState(true);
@@ -35,7 +36,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
     const incomingFrameRef = useRef<number | null>(null);
     const contentRevealFrameRef = useRef<number | null>(null);
     const prefersReducedMotion = usePrefersReducedMotion();
-    const isPaused = isFocusPaused || prefersReducedMotion || !isHeroInView || !isDocumentVisible;
+    const isPaused = rotationStopped || isFocusPaused || prefersReducedMotion || !isHeroInView || !isDocumentVisible;
 
     const clearAutoRotate = useCallback(() => {
         if (!autoRotateTimeoutRef.current) return;
@@ -74,48 +75,45 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
         clearContentRevealFrame();
         clearIncomingFrame();
 
-        setActiveIndex((currentIndex) => {
-            const nextIndex = getNextIndex(currentIndex);
+        const nextIndex = getNextIndex(activeIndex);
+        setActiveIndex(nextIndex);
 
-            if (nextIndex === currentIndex || prefersReducedMotion) {
-                setPreviousIndex(null);
-                setContentIndex(nextIndex);
-                setIncomingVisible(true);
-                setOutgoingVisible(false);
-                setContentVisible(true);
-                return nextIndex;
-            }
+        if (nextIndex === activeIndex || prefersReducedMotion) {
+            setPreviousIndex(null);
+            setContentIndex(nextIndex);
+            setIncomingVisible(true);
+            setOutgoingVisible(false);
+            setContentVisible(true);
+            return;
+        }
 
-            setPreviousIndex(currentIndex);
-            setIncomingVisible(false);
-            setOutgoingVisible(true);
-            setContentVisible(false);
+        setPreviousIndex(activeIndex);
+        setIncomingVisible(false);
+        setOutgoingVisible(true);
+        setContentVisible(false);
 
-            incomingFrameRef.current = requestAnimationFrame(() => {
-                incomingFrameRef.current = null;
-                setIncomingVisible(true);
-                setOutgoingVisible(false);
-            });
-
-            contentRevealTimeoutRef.current = setTimeout(() => {
-                setContentIndex(nextIndex);
-                contentRevealFrameRef.current = requestAnimationFrame(() => {
-                    contentRevealFrameRef.current = null;
-                    setContentVisible(true);
-                });
-                contentRevealTimeoutRef.current = null;
-            }, CONTENT_SWAP_DELAY_MS);
-
-            transitionTimeoutRef.current = setTimeout(() => {
-                setPreviousIndex(null);
-                setIncomingVisible(true);
-                setOutgoingVisible(false);
-                transitionTimeoutRef.current = null;
-            }, IMAGE_TRANSITION_DURATION_MS);
-
-            return nextIndex;
+        incomingFrameRef.current = requestAnimationFrame(() => {
+            incomingFrameRef.current = null;
+            setIncomingVisible(true);
+            setOutgoingVisible(false);
         });
-    }, [clearAutoRotate, clearContentReveal, clearContentRevealFrame, clearIncomingFrame, clearTransition, prefersReducedMotion]);
+
+        contentRevealTimeoutRef.current = setTimeout(() => {
+            setContentIndex(nextIndex);
+            contentRevealFrameRef.current = requestAnimationFrame(() => {
+                contentRevealFrameRef.current = null;
+                setContentVisible(true);
+            });
+            contentRevealTimeoutRef.current = null;
+        }, CONTENT_SWAP_DELAY_MS);
+
+        transitionTimeoutRef.current = setTimeout(() => {
+            setPreviousIndex(null);
+            setIncomingVisible(true);
+            setOutgoingVisible(false);
+            transitionTimeoutRef.current = null;
+        }, IMAGE_TRANSITION_DURATION_MS);
+    }, [activeIndex, clearAutoRotate, clearContentReveal, clearContentRevealFrame, clearIncomingFrame, clearTransition, prefersReducedMotion]);
 
     const handleFocus = useCallback(() => {
         setIsFocusPaused(true);
@@ -334,6 +332,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
             <div className="absolute inset-0 w-full h-full">
                 {previousItem && renderImageLayer(previousItem, "previous")}
                 {renderImageLayer(activeItem, "active")}
+                <div className="browse-hero-shade pointer-events-none absolute inset-0" />
             </div>
 
             {/* Content Layer */}
@@ -343,24 +342,59 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                     data-testid="hero-carousel-content"
                 >
                     <div className="browse-hero-copy grid min-w-0 gap-2 min-[360px]:gap-2.5 md:gap-4">
-                        <div
-                            className={cn(
-                                "flex h-7 items-center text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground transition-opacity duration-[1100ms] delay-150 md:h-8 md:text-sm md:tracking-[0.2em]",
-                                contentVisible ? "opacity-100" : "opacity-0"
-                            )}
-                        >
-                            <span>FEATURED</span>
-                            {readingTime && (
-                                <span className="ml-3.5 hidden items-center gap-1.5 border-l border-white/30 pl-3.5 font-medium normal-case tracking-normal text-white/90 md:inline-flex">
-                                    {readingTime}
-                                </span>
+                        <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-2 md:min-h-8">
+                            <div className="flex items-center text-xs font-semibold tracking-[0.16em] text-selection-ink md:text-sm">
+                                <span>FEATURED</span>
+                                {readingTime && (
+                                    <span className="ml-3.5 hidden items-center gap-1.5 border-l border-white/30 pl-3.5 font-medium normal-case tracking-normal text-white/90 md:inline-flex">
+                                        {readingTime}
+                                    </span>
+                                )}
+                            </div>
+                            {items.length > 1 && (
+                                <div className="pointer-events-auto -my-2 -mr-3 flex items-center text-xs font-medium text-white tabular-nums md:-my-1.5 lg:mr-auto lg:ml-2">
+                                    {!prefersReducedMotion && (
+                                        <button
+                                            type="button"
+                                            className="focus-ring grid size-11 place-items-center rounded-full text-white/80 hover:bg-white/10 hover:text-white"
+                                            aria-label={rotationStopped ? "Resume featured rotation" : "Pause featured rotation"}
+                                            onClick={() => {
+                                                // Explicit resume works while the toggle retains focus.
+                                                if (rotationStopped) setIsFocusPaused(false);
+                                                setRotationStopped(!rotationStopped);
+                                            }}
+                                        >
+                                            {rotationStopped ? <Play className="size-4" aria-hidden="true" /> : <Pause className="size-4" aria-hidden="true" />}
+                                        </button>
+                                    )}
+                                    <button
+                                        type="button"
+                                        className="focus-ring grid size-11 place-items-center rounded-full hover:bg-white/10 lg:hidden"
+                                        aria-label="Previous featured title"
+                                        onClick={() => queueTransition(index => (index + items.length - 1) % items.length)}
+                                    >
+                                        <ChevronLeft className="size-5" aria-hidden="true" />
+                                    </button>
+                                    <span className="lg:hidden" aria-hidden="true">{safeActiveIndex + 1} / {items.length}</span>
+                                    <button
+                                        type="button"
+                                        className="focus-ring grid size-11 place-items-center rounded-full hover:bg-white/10 lg:hidden"
+                                        aria-label="Next featured title"
+                                        onClick={() => queueTransition(index => (index + 1) % items.length)}
+                                    >
+                                        <ChevronRight className="size-5" aria-hidden="true" />
+                                    </button>
+                                    <span className="sr-only" aria-live={isPaused ? "polite" : "off"} aria-atomic="true">
+                                        {safeContentIndex + 1} of {items.length}, {contentItem.title}
+                                    </span>
+                                </div>
                             )}
                         </div>
 
                         {/* Title */}
                         <h1
                             className={cn(
-                                "browse-hero-title max-w-5xl origin-left font-display font-bold bg-clip-text text-transparent bg-gradient-to-br from-white via-white to-white/60 drop-shadow-[0_4px_12px_rgba(0,0,0,0.8)] transition-all duration-[1100ms]",
+                                "browse-hero-title max-w-5xl origin-left font-display font-bold text-white text-shadow-md transition-all duration-[1100ms]",
                                 contentVisible ? "opacity-100 scale-100 translate-y-0" : "opacity-0 scale-95 translate-y-4"
                             )}
                         >
@@ -374,7 +408,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                                 contentVisible ? "opacity-100" : "opacity-0"
                             )}
                         >
-                            <span className="flex-shrink-0 rounded bg-white/20 px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-sm md:px-2 md:py-1 md:text-sm md:tracking-wide">
+                            <span className="flex-shrink-0 rounded bg-white/5 ring-1 ring-white/20 ring-inset px-2 py-0.5 text-xs font-semibold uppercase tracking-[0.12em] text-white backdrop-blur-sm md:px-2 md:py-1 md:text-sm md:tracking-wide">
                                 {contentItem.type}
                             </span>
 
@@ -386,7 +420,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                                     </>
                                 )}
                                 {contentItem.category && (
-                                    <span className="ml-2 text-white/60">
+                                    <span className="ml-2 text-white/80">
                                         • {contentItem.category}
                                     </span>
                                 )}
@@ -396,7 +430,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                         {/* Description */}
                         <p
                             className={cn(
-                                "line-clamp-3 max-w-lg text-[0.95rem] font-medium leading-relaxed text-white/90 drop-shadow-md transition-all duration-[1100ms] delay-200 md:max-w-[27em] md:text-lg lg:text-xl",
+                                "max-w-[31em] text-[0.95rem] leading-[1.42] text-pretty text-white/90 transition-all duration-[1100ms] delay-200 md:text-lg md:leading-[1.52] lg:text-xl",
                                 contentVisible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-2"
                             )}
                         >
@@ -413,7 +447,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                             <Link prefetch={false}
                                 href={buildReadPath(contentItem)}
                                 aria-label="Read Summary"
-                                className="focus-ring pointer-events-auto flex min-h-11 items-center gap-2 rounded-full bg-white px-4.5 py-2 text-sm font-bold text-black shadow-[0_0_20px_rgba(255,255,255,0.2)] transition-all hover:scale-105 hover:bg-white/95 hover:shadow-[0_0_30px_rgba(255,255,255,0.4)] active:scale-95 md:min-h-0 md:gap-2.5 md:px-6 md:py-2.5 md:text-base lg:px-6 lg:py-2.5"
+                                className="focus-ring pointer-events-auto flex min-h-11 items-center gap-2 rounded-full bg-white px-4.5 py-2 text-sm font-bold text-black transition-all hover:scale-105 hover:bg-white/95 active:scale-95 md:gap-2.5 md:px-6 md:py-2.5 md:text-base lg:px-6 lg:py-2.5"
                             >
                                 <BookOpen className="h-4 w-4 fill-black md:h-5 md:w-5" />
                                 <span className="md:hidden">Read</span>
@@ -422,7 +456,7 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                             <Link prefetch={false}
                                 href={`/preview/${contentItem.id}`}
                                 aria-label="Preview Takeaways"
-                                className="focus-ring pointer-events-auto flex min-h-11 items-center gap-2 rounded-full border border-white/20 bg-black/20 px-4.5 py-2 text-sm font-semibold text-white shadow-[0_4px_20px_rgba(0,0,0,0.4)] backdrop-blur-md transition-all hover:scale-105 hover:border-white/40 hover:bg-black/40 active:scale-95 md:min-h-0 md:gap-2.5 md:px-6 md:py-2.5 md:text-base lg:px-6 lg:py-2.5"
+                                className="focus-ring pointer-events-auto flex min-h-11 items-center gap-2 rounded-full border border-white/35 bg-white/10 px-4.5 py-2 text-sm font-semibold text-white backdrop-blur-md transition-all hover:scale-105 hover:border-white/40 hover:bg-black/40 active:scale-95 md:gap-2.5 md:px-6 md:py-2.5 md:text-base lg:px-6 lg:py-2.5"
                             >
                                 <Info className="h-4 w-4 md:h-5 md:w-5" />
                                 <span className="md:hidden">Preview</span>
@@ -438,33 +472,34 @@ export function HeroCarousel({ items }: HeroCarouselProps) {
                 </div>
             </div>
 
-            {/* Right Side Carousel Indicators (Optional, purely aesthetic or functional) */}
-            <div className="absolute right-0 top-1/2 z-40 hidden -translate-y-1/2 flex-col gap-1 pr-6 lg:flex">
-                {items.map((_, index) => (
-                    <button
-                        key={index}
-                        type="button"
-                        onClick={() => {
-                            if (index === activeIndex) return;
-                            queueTransition(() => index);
-                        }}
-                        className={cn(
-                            "group flex h-8 w-20 cursor-pointer items-center justify-end rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-background"
-                        )}
-                        aria-label={`Go to item ${index + 1}`}
-                        aria-current={index === activeIndex ? "true" : undefined}
-                    >
-                        <span
+            {items.length > 1 && (
+                <div className="absolute right-0 top-1/2 z-40 hidden -translate-y-1/2 flex-col pr-6 lg:flex">
+                    {items.map((_, index) => (
+                        <button
+                            key={index}
+                            type="button"
+                            onClick={() => {
+                                if (index === activeIndex) return;
+                                queueTransition(() => index);
+                            }}
                             className={cn(
-                                "h-1.5 rounded-full transition-all duration-500 ease-in-out",
-                                index === activeIndex
-                                    ? "w-16 bg-selection-ink opacity-100"
-                                    : "w-8 bg-white/40 opacity-50 group-hover:w-10 group-hover:bg-white/70 group-hover:opacity-100"
+                                "group flex h-11 w-16 cursor-pointer items-center justify-end rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-4 focus-visible:ring-offset-background"
                             )}
-                        />
-                    </button>
-                ))}
-            </div>
+                            aria-label={`Go to item ${index + 1}`}
+                            aria-current={index === activeIndex ? "true" : undefined}
+                        >
+                            <span
+                                className={cn(
+                                    "h-1 rounded-full shadow transition-all duration-500 ease-in-out",
+                                    index === activeIndex
+                                        ? "w-12 bg-selection-ink"
+                                        : "w-6 bg-white/65 group-hover:w-9 group-hover:bg-white"
+                                )}
+                            />
+                        </button>
+                    ))}
+                </div>
+            )}
 
             {/* Bottom Gradient for seamless merge with content below */}
             <div className="absolute bottom-0 left-0 right-0 h-32 bg-gradient-to-t from-background to-transparent z-10" />

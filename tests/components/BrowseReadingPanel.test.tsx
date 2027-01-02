@@ -88,6 +88,8 @@ describe("BrowseReadingPanel", () => {
         );
         expect(screen.getByRole("progressbar", { name: /reading progress for deep work/i }))
             .toHaveAttribute("aria-valuenow", "60");
+        expect(screen.getByText("3 of 5 sections")).toBeVisible();
+        expect(screen.getByRole("link", { name: "Continue reading Deep Work" })).toHaveClass("absolute", "inset-0", "lg:static");
         expect(screen.getByTestId("browse-reading-panel")).not.toHaveClass("md:hidden");
         expect(screen.getByRole("progressbar").firstElementChild).toHaveClass("bg-selection-ink");
         expect(screen.getByRole("region", { name: "Continue reading" })).toBeInTheDocument();
@@ -368,6 +370,7 @@ describe("BrowseReadingPanel", () => {
         render(<BrowseReadingPanel />);
         expect(mockUseBatchContentItems).toHaveBeenCalledExactlyOnceWith([resumeId, nextResumeId], { enabled: true });
         expect(screen.getByText("33% complete")).toBeVisible();
+        expect(screen.getByText("1 of 3 sections")).toBeVisible();
     });
 
     it.each([

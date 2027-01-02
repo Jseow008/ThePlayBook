@@ -440,7 +440,7 @@ function BaseContentCard({
             <div className="content-card-motion-overlay pointer-events-none absolute inset-0 rounded-md bg-black/40 opacity-0 transition-opacity duration-300 max-md:group-active:opacity-25 md:group-hover:opacity-100 md:group-focus-within:opacity-100 motion-reduce:transition-none" />
 
             <div ref={captionRef} className={cn(
-                "pointer-events-none absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/92 via-black/62 to-transparent px-3.5 pb-3.5 pt-14 md:p-4 md:pb-5 md:pt-20",
+                "card-caption pointer-events-none absolute inset-x-0 bottom-0 z-30 bg-gradient-to-t from-black/92 via-black/62 to-transparent px-3.5 pb-3.5 pt-14 md:p-4 md:pb-5 md:pt-20",
                 reduceDesktopGradient && "md:bg-none",
             )}>
                 {reduceDesktopGradient ? (
@@ -473,7 +473,7 @@ function BaseContentCard({
 
                     <div
                         className={cn(
-                            "relative w-full max-h-14 overflow-hidden md:max-h-12",
+                            "card-metadata relative w-full max-h-14 overflow-hidden md:max-h-12",
                             showDesktopQuickActions && "md:min-h-7",
                         )}
                     >
@@ -527,7 +527,7 @@ function BaseContentCard({
                         </div>
 
                         {showDesktopQuickActions ? (
-                            <div className="pointer-events-auto absolute inset-0 hidden items-end gap-1.5 opacity-0 transition-opacity duration-200 md:flex md:group-hover:opacity-100 md:group-focus-within:opacity-100 motion-reduce:transition-none">
+                            <div className="card-quick-actions pointer-events-auto absolute inset-0 hidden items-end gap-1.5 opacity-0 transition-opacity duration-200 md:flex md:group-hover:opacity-100 md:group-focus-within:opacity-100 motion-reduce:transition-none">
                                 {desktopQuickAction === "resume" ? (
                                     <Link
                                         prefetch={prefetchOnIntent ? null : false}

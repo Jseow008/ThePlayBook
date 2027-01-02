@@ -921,6 +921,143 @@ mark[data-highlight-spotlight="true"] {
   }
 }
 
+/* Limit the denser shelf treatment to Browse. Search and Library share ContentCard. */
+.browse-feed .card-byline:not(.card-byline-below-badge) {
+  top: 14px;
+}
+
+.browse-feed .card-byline p {
+  font-size: 11px;
+  line-height: 1.28;
+  font-weight: 550;
+  letter-spacing: -0.015em;
+  text-transform: none;
+  text-wrap: balance;
+  text-shadow: 0 1px 4px #000a;
+}
+
+.browse-feed .content-card-expanded-title {
+  font-weight: 600;
+  line-height: 1.21;
+  color: white;
+  text-wrap: balance;
+  text-shadow: 0 1px 5px black;
+  -webkit-line-clamp: 4;
+}
+
+.browse-feed .card-caption {
+  padding-inline: 12px;
+  background: linear-gradient(to top, #060609, #060609eb 32%, #06060999 62%, transparent 92%);
+}
+
+.browse-feed .card-duration {
+  color: var(--selection-ink);
+  font-weight: 600;
+}
+
+.browse-feed .card-details {
+  margin-top: 3px;
+}
+
+.browse-feed .card-save {
+  box-shadow: inset 0 0 0 1px #ffffff47;
+}
+
+@media (min-width: 768px) {
+  .browse-feed .card-byline:not(.card-byline-below-badge) {
+    top: 16px;
+  }
+
+  .browse-feed .card-byline p {
+    font-size: 13px;
+    letter-spacing: normal;
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+  }
+
+  .browse-feed .content-card-expanded-title {
+    line-height: 1.24;
+    text-wrap: pretty;
+  }
+
+  .browse-feed .card-caption {
+    padding-inline: 16px;
+    background: linear-gradient(to top, #060609, #060609ed 26%, #060609a8 53%, transparent 84%);
+  }
+
+  .browse-feed .card-caption > [aria-hidden] {
+    display: none;
+  }
+
+  .browse-feed .content-card-motion-hook {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #ebebee;
+  }
+
+  .browse-feed .card-metadata {
+    min-height: 44px;
+  }
+
+  /* A first tap on the metadata must not activate an invisible action. */
+  .browse-feed .content-card-motion-surface:not(:hover, :focus-within) .card-quick-actions {
+    pointer-events: none;
+  }
+
+  .browse-feed .card-quick-actions a {
+    height: 44px;
+    gap: 6px;
+    font-size: 12px;
+    border-radius: 999px;
+  }
+
+  .browse-feed .card-quick-actions svg {
+    width: 14px;
+    height: 14px;
+  }
+
+  .browse-feed .content-card-motion-surface:is(:hover, :focus-within) .content-card-motion-border.border-2 {
+    border-color: color-mix(in srgb, var(--selection-ink) 70%, transparent);
+  }
+
+  .browse-feed .card-quick-actions a:focus-visible {
+    outline-offset: -4px;
+  }
+}
+
+@media (width < 1024px) and (orientation: portrait) {
+  .has-mobile-nav:has(.browse-feed) .mobile-header-motion {
+    container: browse-header / inline-size;
+    padding-inline: min(1rem, 5vw);
+  }
+
+  /* Preserve both header labels when the reader enlarges text on a phone. */
+  @container browse-header (width < 16rem) {
+    .app-focus > span {
+      padding-inline: 8px;
+    }
+
+    .app-focus > span > svg {
+      display: none;
+    }
+  }
+
+  .has-mobile-nav:has(.browse-feed) .mobile-nav::before {
+    position: absolute;
+    inset: -9px 0 -30px;
+    z-index: -1;
+    background: linear-gradient(to bottom, transparent, hsl(var(--background)) 14px);
+    content: "";
+    pointer-events: none;
+  }
+}
+
 /* Keep the mobile controls within one row at 320px. Allow wrapping at
    larger text sizes instead of obscuring the last type. */
 @media (width < 375px) {
@@ -1550,6 +1687,17 @@ mark[data-highlight-spotlight="true"] {
   overflow-wrap: anywhere;
 }
 
+.browse-hero-shade {
+  background: linear-gradient(to bottom, transparent 8%, #09090b35 21%, #09090bb8 40%, #09090bf0 63%, hsl(var(--background)));
+}
+
+.browse-hero-copy > p {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
 .browse-hero-title {
   font-size: clamp(2rem, min(5.2vw, 7.4svh), 4.75rem);
   line-height: 1.02;
@@ -1587,7 +1735,19 @@ mark[data-highlight-spotlight="true"] {
   }
 }
 
+/* Leave room above the bottom navigation for multi-line features on short phones. */
+@media (width < 360px) and (height <= 620px) {
+  .browse-hero-title {
+    font-size: 1.75rem;
+    line-height: 1.06;
+  }
+}
+
 @media (width < 360px) {
+  .browse-hero-copy > p {
+    -webkit-line-clamp: 5;
+  }
+
   .browse-hero-meta > span {
     font-size: 0.75rem;
   }
@@ -1601,6 +1761,14 @@ mark[data-highlight-spotlight="true"] {
 @media (min-width: 768px) {
   .browse-hero-shell {
     --hero-height: max(464px, 51vh);
+  }
+
+  .browse-hero-shade {
+    background: linear-gradient(to right, #09090b92, #09090b55 44%, transparent 67%);
+  }
+
+  .browse-hero-copy > p {
+    -webkit-line-clamp: 5;
   }
 
   .browse-hero-content {
@@ -1639,6 +1807,10 @@ mark[data-highlight-spotlight="true"] {
     --hero-height: clamp(466px, 56vh, 680px);
   }
 
+  .browse-hero-copy > p {
+    -webkit-line-clamp: 3;
+  }
+
   .browse-hero-copy {
     max-width: 54%;
   }
@@ -1649,6 +1821,12 @@ mark[data-highlight-spotlight="true"] {
 
   .browse-portrait img {
     object-position: 50% 35%;
+  }
+}
+
+@media (768px <= width < 1024px) and (orientation: portrait) {
+  .browse-hero-shell {
+    --hero-height: max(464px, 45svh);
   }
 }
 
@@ -1683,7 +1861,8 @@ mark[data-highlight-spotlight="true"] {
     font-size: 1.9375rem;
   }
 
-  .browse-hero-copy p {
+  .browse-hero-copy > p {
+    -webkit-line-clamp: 3;
     line-height: 1.4;
     font-size: 0.875rem;
     max-width: 100%;

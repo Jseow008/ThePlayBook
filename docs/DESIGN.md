@@ -92,6 +92,12 @@ The [route policy](../lib/route-chrome-policy.ts) determines which controls appe
 
 On desktop the hero targets 56vh with a 466px floor and a 680px cap on that target. Allow longer copy to expand the layout so both actions stay reachable. Show available reading time beside Featured from 768px and beside the actions on phones. Keep portrait artwork toward the upper right on phones. Use muted gold for the active carousel indicator and reading progress. Keep Continue reading available on tablets.
 
+On portrait tablets from 768px to 1023px, target 45svh with a 464px floor. Use a solid title over a shaded image. For multiple titles, show previous and next controls and the position below 1024px, with direct slide selectors on desktop. Offer pause and resume when automatic rotation is enabled. Respect reduced motion and pause for keyboard focus.
+
+Keep See all beside the shelf heading when a complete listing exists. On overflowing shelves from 768px, put the two scroll buttons in that same row and disable the unavailable direction. Phones retain native swipe. On Browse only, allow four title lines, up to three desktop credit lines, muted gold durations and two lines of excerpt on hover or keyboard focus. Give quick actions a 44px target.
+
+Continue reading keeps the completed-section rule. Show the completed count beside the percentage when the total is known. On phones and tablets, place the action above the title and make the card a single link. Keep retry independently operable. On desktop retain the separate action on the right.
+
 ### 3.4 Responsive Content Cards
 
 Content cards use a consistent 2:3 cover/card ratio across public discovery, reader context, and focus surfaces. Keep sizing changes local to the relevant family instead of copying one surface's dimensions into another.
@@ -107,7 +113,7 @@ Content cards use a consistent 2:3 cover/card ratio across public discovery, rea
 
 See [shared card dimensions](../components/ui/content-card-standards.ts) and [Focus cover sizing](../components/focus/focus-feed-layout.ts).
 
-Browse shelves, expanded shelves and Search results share the `discovery-cards` treatment. Align credits to the upper left, below any NEW badge. Keep the bookmark visible on a circular background. Preserve category casing and separate the type on the left from the white clock and duration on the right. Library management controls keep their own layout.
+Browse shelves, expanded shelves and Search results share the `discovery-cards` treatment. Align credits to the upper left, below any NEW badge. Keep the bookmark visible on a circular background. Preserve category casing and separate the type on the left from the clock and duration on the right. Keep these white outside the Browse feed. Library management controls keep their own layout.
 
 All shared `ContentCard` cover cards (including Browse, Search, Library views,
 Library search, recommendations and recent activity) use width-aware title caps
@@ -120,7 +126,7 @@ controls. On narrow screens, author credits allow two lines when there is room
 above the title, falling back to one line on crowded cards. Resizing and font
 readiness update that fit without changing title limits. A hidden full-credit
 sizing copy preserves the original backdrop footprint. The visible accessible
-credit retains its full text. Desktop author rendering remains untruncated.
+credit retains its full text. Desktop author rendering remains untruncated outside the Browse feed.
 Keep fonts, card sizing, backdrop footprints and actions unchanged. Other card
 families retain their own title treatment. Explicit `showMoreTitleLines={false}`
 keeps the legacy three-line rendering.
