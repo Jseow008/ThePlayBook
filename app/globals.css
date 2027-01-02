@@ -1735,6 +1735,14 @@ mark[data-highlight-spotlight="true"] {
   }
 }
 
+/* Leave room above the bottom navigation for multi-line features on short phones. */
+@media (width < 360px) and (height <= 620px) {
+  .browse-hero-title {
+    font-size: 1.75rem;
+    line-height: 1.06;
+  }
+}
+
 @media (width < 360px) {
   .browse-hero-copy > p {
     -webkit-line-clamp: 5;
