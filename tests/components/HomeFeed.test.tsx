@@ -259,7 +259,7 @@ describe("HomeFeed", () => {
         const searchLink = screen.getByRole("link", { name: "Search all summaries" });
 
         expect(searchLink).toHaveAttribute("href", "/search");
-        expect(searchLink).toHaveClass("min-h-10");
+        expect(searchLink).toHaveClass("min-h-11", "border");
         expect(recoverySection!.querySelector('a[href="/ask"]')).toBeNull();
         expect(recommendations.compareDocumentPosition(recoverySection!) & Node.DOCUMENT_POSITION_FOLLOWING)
             .toBeTruthy();

@@ -135,6 +135,7 @@ describe("ContentLane", () => {
             });
         });
         scroller.scrollTo = vi.fn();
+        fireEvent.resize(window);
         fireEvent.click(screen.getByRole('button', { name: 'Scroll right' }));
         expect(scroller.scrollTo).toHaveBeenCalledWith({ left: 240, behavior: reducedMotion ? 'auto' : 'smooth' });
         expect(scroller).toHaveClass('scroll-smooth', 'motion-reduce:scroll-auto');
@@ -143,7 +144,7 @@ describe("ContentLane", () => {
     it("recalculates arrow visibility based on actual overflow", () => {
         const { container } = render(<ContentLane title="Test Lane" items={items} />);
         const scroller = container.querySelector(".overflow-x-auto") as HTMLDivElement;
-        const rightArrow = screen.getByRole("button", { name: "Scroll right" });
+
 
         Object.defineProperty(scroller, "clientWidth", { configurable: true, value: 800 });
         Object.defineProperty(scroller, "scrollWidth", { configurable: true, value: 800 });
@@ -153,7 +154,7 @@ describe("ContentLane", () => {
             window.dispatchEvent(new Event("resize"));
         });
 
-        expect(rightArrow.className).toContain("pointer-events-none");
+        expect(screen.queryByRole("button", { name: "Scroll right" })).not.toBeInTheDocument();
 
         Object.defineProperty(scroller, "scrollWidth", { configurable: true, value: 1200 });
 
@@ -161,9 +162,14 @@ describe("ContentLane", () => {
             window.dispatchEvent(new Event("resize"));
         });
 
-        expect(rightArrow.className).not.toContain("pointer-events-none");
-        expect(rightArrow.className).not.toContain("lg:-right-4");
-        expect(rightArrow).toHaveClass("hidden", "md:flex");
+        const rightArrow = screen.getByRole("button", { name: "Scroll right" });
+        const leftArrow = screen.getByRole("button", { name: "Scroll left" });
+        expect(rightArrow).toBeEnabled();
+        expect(leftArrow).toBeDisabled();
+        Object.defineProperty(scroller, "scrollLeft", { configurable: true, value: 400 });
+        fireEvent.scroll(scroller);
+        expect(rightArrow).toBeDisabled();
+        expect(leftArrow).toBeEnabled();
     });
 
     it("starts and stops arrow measurements when crossing the desktop breakpoint", () => {
@@ -182,7 +188,7 @@ describe("ContentLane", () => {
         Object.defineProperty(desktop, "matches", { value: true });
         act(() => change?.());
         expect(observe).toHaveBeenCalledTimes(3); // Container plus two cards.
-        expect(screen.getByRole("button", { name: "Scroll right" }).className).not.toContain("pointer-events-none");
+        expect(screen.getByRole("button", { name: "Scroll right" })).toBeEnabled();
 
         Object.defineProperty(desktop, "matches", { value: false });
         act(() => change?.());
@@ -235,13 +241,12 @@ describe("ContentLane", () => {
     it("shows responsive lane links only when a complete collection exists", () => {
         render(<ContentLane title="Topic Lane" items={items} viewAllHref="/search?category=Productivity" />);
 
-        const desktopLink = screen.getByRole("link", { name: "Explore All" });
-        const mobileLink = screen.getByRole("link", { name: "See all" });
-
-        expect(desktopLink).toHaveAttribute("href", "/search?category=Productivity");
-        expect(desktopLink).toHaveClass("hidden", "md:inline-flex", "md:group-hover/lane:opacity-100");
-        expect(mobileLink).toHaveAttribute("href", "/search?category=Productivity");
-        expect(mobileLink).toHaveClass("inline-flex", "md:hidden", "touch-target-44");
+        const link = screen.getByRole("link", { name: "See all" });
+        expect(link).toHaveAttribute("href", "/search?category=Productivity");
+        expect(link).toHaveClass("inline-flex", "touch-target-44");
+        expect(link.className).not.toMatch(/hidden|opacity-0/);
+        expect(screen.getByRole("region", { name: "Topic Lane" })).toContainElement(link);
+        expect(screen.getAllByRole("link")).toHaveLength(1);
     });
 
     it("omits responsive lane links when every matching item is already shown", () => {

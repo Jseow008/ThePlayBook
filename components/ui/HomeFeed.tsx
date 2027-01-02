@@ -33,7 +33,7 @@ export function HomeFeed({
 
 }: HomeFeedProps) {
     return (
-        <div className="flex min-h-screen flex-col bg-background">
+        <div className="browse-feed flex min-h-screen flex-col bg-background">
             <div className="flex-1">
                 {/* Hero Carousel */}
                 <HeroCarousel items={featuredItems} />
@@ -115,7 +115,7 @@ export function HomeFeed({
 
                             <Link prefetch={false}
                                 href="/search"
-                                className="focus-ring touch-target-44 inline-flex min-h-10 shrink-0 items-center justify-center rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+                                className="focus-ring touch-target-44 inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/5 px-5 text-sm font-semibold text-foreground transition-colors hover:bg-white/15"
                             >
                                 Search all summaries
                             </Link>
@@ -125,23 +125,23 @@ export function HomeFeed({
             </div>
 
             {/* Footer */}
-            <footer className="mt-8 border-t app-divider bg-card/10 px-4 py-8 backdrop-blur-sm md:mt-0 md:px-6 lg:px-16 lg:py-8">
+            <footer className="mt-3 border-t app-divider bg-card/10 px-4 py-6 backdrop-blur-sm md:mt-0 md:px-6 md:py-8 lg:px-16">
                 <div className="flex flex-col md:flex-row items-center justify-between gap-6 text-sm text-muted-foreground">
                     <div className="flex flex-col items-center gap-3 md:items-start">
                         <Link prefetch={false} href="/browse" className="focus-ring touch-target-44 inline-flex rounded-sm">
                             <Logo height={26} />
                         </Link>
-                        <div className="space-y-1 text-center md:text-left">
+                        <div className="max-w-[275px] space-y-1 text-center text-balance md:max-w-none md:text-left">
                             <p>Turn what you read into a personal knowledge library.</p>
                             <p>© 2026 {APP_NAME}. All rights reserved.</p>
                         </div>
                     </div>
-                    <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
-                        <Link prefetch={false} href="/browse" className="focus-ring touch-target-44 inline-flex rounded-sm transition-colors hover:text-foreground">Browse</Link>
-                        <Link prefetch={false} href="/about" className="focus-ring touch-target-44 inline-flex rounded-sm transition-colors hover:text-foreground">About</Link>
-                        <Link prefetch={false} href="mailto:javierseowww@gmail.com" className="focus-ring touch-target-44 inline-flex rounded-sm transition-colors hover:text-foreground">Contact</Link>
-                        <Link prefetch={false} href="/privacy" className="focus-ring touch-target-44 inline-flex rounded-sm transition-colors hover:text-foreground">Privacy</Link>
-                        <Link prefetch={false} href="/terms" className="focus-ring touch-target-44 inline-flex rounded-sm transition-colors hover:text-foreground">Terms</Link>
+                    <nav aria-label="Footer navigation" className="flex max-w-[260px] flex-wrap items-center justify-center gap-x-7 text-foreground/80 lg:max-w-none">
+                        <Link prefetch={false} href="/browse" className="focus-ring touch-target-44 inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground">Browse</Link>
+                        <Link prefetch={false} href="/about" className="focus-ring touch-target-44 inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground">About</Link>
+                        <Link prefetch={false} href="mailto:javierseowww@gmail.com" className="focus-ring touch-target-44 inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground">Contact</Link>
+                        <Link prefetch={false} href="/privacy" className="focus-ring touch-target-44 inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground">Privacy</Link>
+                        <Link prefetch={false} href="/terms" className="focus-ring touch-target-44 inline-flex min-h-11 items-center rounded-sm transition-colors hover:text-foreground">Terms</Link>
                     </nav>
                 </div>
             </footer>

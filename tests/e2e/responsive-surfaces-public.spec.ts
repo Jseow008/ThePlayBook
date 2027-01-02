@@ -104,12 +104,23 @@ test.describe('responsive public high-risk surfaces', () => {
     test('browse hero and content lanes keep horizontal scrolling scoped', async ({ page }) => {
         const guard = installResponsiveErrorGuard(page);
 
+        await page.emulateMedia({ reducedMotion: 'reduce' });
         await page.goto('/browse', { waitUntil: 'domcontentloaded' });
         await expect(page.locator('main').first()).toBeVisible({ timeout: 20_000 });
 
         const heroContent = page.getByTestId('hero-carousel-content');
         if (await heroContent.count() > 0) {
             await expectElementContainedInViewport(heroContent, { tolerance: 2 });
+            const next = heroContent.getByRole('button', { name: 'Next featured title' });
+            if (await next.isVisible()) {
+                const preview = heroContent.getByRole('link', { name: 'Preview Takeaways' });
+                const first = await preview.getAttribute('href');
+                expect(first).toBeTruthy();
+                await next.click();
+                await expect(preview).not.toHaveAttribute('href', first!);
+                await heroContent.getByRole('button', { name: 'Previous featured title' }).click();
+                await expect(preview).toHaveAttribute('href', first!);
+            }
         }
 
         const laneScroller = await firstOverflowingLocator(page, 'content-lane-scroller');
@@ -118,6 +129,12 @@ test.describe('responsive public high-risk surfaces', () => {
             return;
         }
 
+        const lane = laneScroller.locator('xpath=ancestor::section[1]');
+        const seeAll = lane.getByRole('link', { name: 'See all', exact: true });
+        if (await seeAll.count()) {
+            await expect(seeAll).toHaveCSS('opacity', '1');
+            await expect(seeAll).toBeVisible();
+        }
         await expectIntentionalHorizontalScroller(page, laneScroller);
 
         const viewport = page.viewportSize();
@@ -126,14 +143,17 @@ test.describe('responsive public high-risk surfaces', () => {
                 element.scrollLeft = 0;
             });
 
-            const rightArrow = page.getByLabel('Scroll right').first();
+            const rightArrow = lane.getByRole('button', { name: 'Scroll right' });
+            const leftArrow = lane.getByRole('button', { name: 'Scroll left' });
             await expect(rightArrow).toBeVisible();
+            await expect(leftArrow).toBeDisabled();
             await rightArrow.click();
             await expect
                 .poll(async () => laneScroller.evaluate((element) => element.scrollLeft), {
                     message: 'Content lane right arrow did not advance the lane',
                 })
                 .toBeGreaterThan(0);
+            await expect(leftArrow).toBeEnabled();
         }
 
         guard.assertNoCriticalErrors();

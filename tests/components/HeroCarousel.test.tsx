@@ -162,6 +162,35 @@ describe("HeroCarousel", () => {
         vi.useRealTimers();
     });
 
+    it("wraps in either direction and updates the destination without motion", () => {
+        mockMatchMedia(true);
+        render(<HeroCarousel items={items} />);
+        expect(screen.queryByRole("button", { name: "Pause featured rotation" })).not.toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Previous featured title" }));
+        expect(screen.getByRole("heading", { name: "Third Feature" })).toBeVisible();
+        expect(screen.getByRole("link", { name: "Preview Takeaways" })).toHaveAttribute("href", `/preview/${items[2].id}`);
+        fireEvent.click(screen.getByRole("button", { name: "Next featured title" }));
+        expect(screen.getByRole("heading", { name: "First Feature" })).toBeVisible();
+        expect(screen.getByText("1 / 3")).toBeVisible();
+    });
+
+    it("keeps rotation stopped until explicitly resumed", () => {
+        render(<HeroCarousel items={items} />);
+        const toggle = screen.getByRole("button", { name: "Pause featured rotation" });
+        fireEvent.focusIn(toggle);
+        fireEvent.click(toggle);
+        act(() => vi.advanceTimersByTime(7000));
+        expect(screen.getByRole("heading", { name: "First Feature" })).toBeVisible();
+        fireEvent.click(screen.getByRole("button", { name: "Resume featured rotation" }));
+        act(() => vi.advanceTimersByTime(6000));
+        expect(screen.getByRole("heading", { name: "Second Feature" })).toBeVisible();
+    });
+
+    it("omits navigation when only one feature exists", () => {
+        render(<HeroCarousel items={[items[0]]} />);
+        expect(screen.queryByRole("button")).not.toBeInTheDocument();
+    });
+
     it("keeps a manual selection if clicked right before autoplay triggers", () => {
         render(<HeroCarousel items={items} />);
 

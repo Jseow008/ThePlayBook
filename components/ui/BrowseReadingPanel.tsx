@@ -18,7 +18,7 @@ export function BrowseReadingPanel() {
     const isAuthenticated = Boolean(authUser);
     const isReady = isAuthenticated && isLoaded && user?.id === authUser?.id;
     const resumeProgress = useMemo(() => {
-        const candidates = new Map<string, number | null>();
+        const candidates = new Map<string, { count: number; total: number } | null>();
         if (!isReady) return candidates;
         // Opening a section saves a position. Only completed sections qualify
         // a title for Browse, before the existing three-title batch limit.
@@ -29,7 +29,7 @@ export function BrowseReadingPanel() {
             if (!Array.isArray(completed) || !completed.length) continue;
             const count = new Set(completed.filter(section => typeof section === "string" && section.trim())).size;
             if (!count || (totalSegments !== undefined && count >= totalSegments)) continue;
-            candidates.set(id, totalSegments ? count * 100 / totalSegments : null);
+            candidates.set(id, totalSegments ? { count, total: totalSegments } : null);
             if (candidates.size === 3) break;
         }
         return candidates;
@@ -73,7 +73,8 @@ export function BrowseReadingPanel() {
         : hydrationIssue?.kind === "configuration" ? "Library sync needs service attention."
             : hydrationIssue?.kind === "preparing" ? "Your library is still preparing."
                 : "Could not check current reading progress.";
-    const progressPercent = resumeItem ? resumeProgress.get(resumeItem.id) ?? null : null;
+    const sections = resumeItem ? resumeProgress.get(resumeItem.id) : null;
+    const progressPercent = sections ? sections.count * 100 / sections.total : null;
     const progressLabel = progressPercent === null ? null
         : progressPercent < 1 ? "<1" : progressPercent > 99 ? ">99" : Math.round(progressPercent);
     const showResumeCard = Boolean(resumeItem) || (resumeIds.length > 0 && (resumePending || resumeIsPlaceholder || resumeError || progressError));
@@ -81,41 +82,37 @@ export function BrowseReadingPanel() {
     return (
         <div className="px-4 md:px-6 lg:px-16" data-testid="browse-reading-panel">
             <div className={cn(
-                "grid gap-2",
+                "grid grid-cols-1 gap-2 wrap-anywhere",
                 showResumeCard && "lg:items-center lg:rounded-2xl lg:border lg:border-border lg:bg-card/70 lg:shadow-[0_10px_30px_rgba(0,0,0,0.15)]",
             )}>
                 {showResumeCard ? (
                     <section aria-labelledby="browse-resume-title" className="relative rounded-2xl border border-border bg-card/70 p-3 shadow-[0_10px_30px_rgba(0,0,0,0.15)] lg:min-h-0 lg:border-0 lg:bg-transparent lg:p-4 lg:shadow-none">
-                        <div className={cn("flex items-center gap-2", resumeItem ? "absolute right-3 top-3 justify-end" : "justify-between")}>
-                            <h2 id="browse-resume-title" className={resumeItem ? "sr-only" : "font-display text-base font-semibold text-foreground lg:text-lg"}>Continue reading</h2>
-                            {resumeItem ? (
-                                <Link href={buildReadPath(resumeItem)} aria-label={`Continue reading ${resumeItem.title}`} className="focus-ring touch-target-44 inline-flex shrink-0 items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors hover:text-foreground lg:hidden">
-                                    <span className="hidden min-[360px]:inline">Continue reading</span> <ArrowRight className="size-4" aria-hidden="true" />
-                                </Link>
-                            ) : null}
-                        </div>
+                        <h2 id="browse-resume-title" className={resumeItem ? "sr-only" : "font-display text-base font-semibold text-foreground lg:text-lg"}>Continue reading</h2>
                         {progressError && !resumeItem ? (
-                            <div className="mt-3 flex min-h-20 items-center gap-3 text-sm text-muted-foreground" role="alert">
+                            <div className="mt-3 flex min-h-20 flex-wrap items-center gap-3 text-sm text-muted-foreground" role="alert">
                                 <span>{recoveryMessage}</span>
                                 {!rateLimited && <button type="button" onClick={retryHydration} className="focus-ring touch-target-44 rounded-sm font-medium text-foreground hover:underline">Retry</button>}
                             </div>
                         ) : resumeItem ? (
                             <div className="flex min-w-0 items-center gap-3 lg:gap-4">
-                                <div className="relative aspect-[2/3] w-10 shrink-0 overflow-hidden rounded-md bg-secondary lg:w-11">
+                                <div className="relative aspect-[2/3] w-[48px] shrink-0 overflow-hidden rounded-md bg-secondary lg:w-[44px]">
                                     {resumeItem.cover_image_url ? (
                                         <ResilientImage
                                             src={resumeItem.cover_image_url}
                                             alt=""
                                             fill
-                                            sizes="(max-width: 767px) 40px, 44px"
+                                            sizes="(max-width: 1023px) 48px, 44px"
                                             surface="content-card"
                                             className="object-cover"
                                             fallback={<BookOpen className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />}
                                         />
                                     ) : <BookOpen className="absolute left-1/2 top-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted-foreground" />}
                                 </div>
-                                <div className="min-w-0 flex-1">
-                                    <p className="line-clamp-2 break-words pr-7 min-[360px]:pr-32 lg:pr-0 font-display text-sm font-semibold leading-5 text-foreground lg:text-base lg:leading-normal xl:text-lg" title={resumeItem.title}>{resumeItem.title}</p>
+                                <div className="flex min-w-0 flex-1 flex-col">
+                                    <div aria-hidden="true" className="mb-1 flex items-center justify-between text-xs font-semibold text-selection-ink lg:hidden">
+                                        Continue reading <ArrowRight className="size-4" />
+                                    </div>
+                                    <p className="line-clamp-3 font-display text-sm leading-snug font-semibold text-pretty wrap-anywhere text-foreground lg:line-clamp-2 lg:text-base xl:text-lg" title={resumeItem.title}>{resumeItem.title}</p>
                                     {hydrationStatus === "hydrating" && (
                                         <p role="status" className="text-xs text-muted-foreground">Checking latest progress…</p>
                                     )}
@@ -124,17 +121,21 @@ export function BrowseReadingPanel() {
                                             <div role="progressbar" aria-label={`Reading progress for ${resumeItem.title}`} aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100} className="mt-2 h-1.5 overflow-hidden rounded-full bg-secondary">
                                                 <div className="h-full rounded-full bg-selection-ink" style={{ width: `${progressPercent}%` }} />
                                             </div>
-                                            <p className="mt-1 text-xs text-muted-foreground">{progressLabel}% complete{progressError ? " · Last known progress" : ""}</p>
+                                            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-foreground/80 tabular-nums lg:order-first lg:mt-0 lg:mb-1 lg:justify-start">
+                                                <p className="lg:font-semibold lg:text-selection-ink">{progressLabel}% complete{progressError ? " · Last known progress" : ""}</p>
+                                                {sections && <p>{sections.count} of {sections.total} sections</p>}
+                                            </div>
                                         </>
                                     ) : <p className="mt-2 text-xs text-muted-foreground">{progressError ? "Last known progress" : "Pick up where you left off"}</p>}
-                                    {progressError && <p className="mt-1 text-xs text-muted-foreground" role="status">{recoveryMessage} {!rateLimited && <button type="button" onClick={retryHydration} className="focus-ring rounded-sm font-medium text-foreground hover:underline">Retry</button>}</p>}
+                                    {progressError && <p className="mt-1 text-xs text-muted-foreground" role="status">{recoveryMessage} {!rateLimited && <button type="button" onClick={retryHydration} className="focus-ring touch-target-44 relative z-10 rounded-sm font-medium text-foreground hover:underline">Retry</button>}</p>}
                                 </div>
-                                <Link href={buildReadPath(resumeItem)} aria-label={`Continue reading ${resumeItem.title}`} className="focus-ring touch-target-44 ml-auto hidden shrink-0 items-center gap-2 rounded-full bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 lg:inline-flex xl:px-5">
-                                    Continue reading <ArrowRight className="size-4" aria-hidden="true" />
+                                <Link href={buildReadPath(resumeItem)} aria-label={`Continue reading ${resumeItem.title}`} className="focus-ring absolute inset-0 rounded-2xl lg:static lg:ml-auto lg:inline-flex lg:min-h-11 lg:shrink-0 lg:items-center lg:gap-2 lg:rounded-full lg:bg-primary lg:px-4 lg:py-2 lg:text-sm lg:font-semibold lg:text-primary-foreground lg:transition-colors lg:hover:bg-primary/90 xl:px-5">
+                                    <span className="hidden lg:inline">Continue reading</span>
+                                    <ArrowRight className="hidden size-4 lg:block" aria-hidden="true" />
                                 </Link>
                             </div>
                         ) : resumeError ? (
-                            <div className="mt-3 flex min-h-20 items-center gap-3 text-sm text-muted-foreground" role="alert">
+                            <div className="mt-3 flex min-h-20 flex-wrap items-center gap-3 text-sm text-muted-foreground" role="alert">
                                 <span>Continue reading is unavailable.</span>
                                 <button type="button" onClick={() => void refetchResume()} className="focus-ring touch-target-44 rounded-sm font-medium text-foreground hover:underline">Retry</button>
                             </div>
@@ -178,7 +179,7 @@ export function BrowseReadingPanel() {
                             <p className="mt-1 text-xs text-muted-foreground">Could not refresh activity. <button type="button" onClick={() => void refetchActivity()} className="focus-ring rounded-sm font-medium text-foreground hover:underline">Retry</button></p>
                     ) : null}
                     {progressError && resumeIds.length === 0 ? (
-                        <p className="mt-2 text-xs text-muted-foreground" role="alert">{recoveryMessage} {!rateLimited && <button type="button" onClick={retryHydration} className="focus-ring rounded-sm font-medium text-foreground hover:underline">Retry</button>}</p>
+                        <p className="mt-2 text-xs text-muted-foreground" role="alert">{recoveryMessage} {!rateLimited && <button type="button" onClick={retryHydration} className="focus-ring touch-target-44 relative z-10 rounded-sm font-medium text-foreground hover:underline">Retry</button>}</p>
                     ) : snapshotBuilding && resumeIds.length === 0 ? (
                         <p className="mt-2 text-xs text-muted-foreground" role="status">Preparing your library…</p>
                     ) : null}
